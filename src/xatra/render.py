@@ -33,11 +33,13 @@ HTML_TEMPLATE = Template(
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <link rel="stylesheet" href="https://unpkg.com/leaflet-control-geocoder@2.4.0/dist/Control.Geocoder.css" />
-    <link rel="stylesheet" href="https://unpkg.com/leaflet-search@4.0.0/dist/leaflet-search.min.css" />
+    <link rel="preload" as="script" href="https://unpkg.com/leaflet-control-geocoder@2.4.0/dist/Control.Geocoder.js" />
+    <link rel="stylesheet" media="print" onload="this.media='all'" href="https://unpkg.com/leaflet-control-geocoder@2.4.0/dist/Control.Geocoder.css" />
+    <link rel="preload" as="script" href="https://unpkg.com/leaflet-search@4.0.0/dist/leaflet-search.min.js" />
+    <link rel="stylesheet" media="print" onload="this.media='all'" href="https://unpkg.com/leaflet-search@4.0.0/dist/leaflet-search.min.css" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400..700;1,400..700&family=Inter:wght@400..650&display=swap" />
+    <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400..700;1,400..700&family=Inter:wght@400..650&display=swap" />
     <style>
       /* ── Design tokens (override any of these in your own CSS) ── */
       :root {
@@ -193,8 +195,6 @@ HTML_TEMPLATE = Template(
     <div id="controls"></div>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="https://unpkg.com/leaflet-control-geocoder@2.4.0/dist/Control.Geocoder.js"></script>
-    <script src="https://unpkg.com/leaflet-search@4.0.0/dist/leaflet-search.min.js"></script>
     <script>
       const payload = {{ payload | safe }};
       const geometryRegistry = payload.geometry_registry || {};
@@ -1608,6 +1608,7 @@ HTML_TEMPLATE = Template(
       }
       // Web fonts change label widths once they load.
       if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => scheduleDeclutter());
+      if (document.fonts?.addEventListener) document.fonts.addEventListener("loadingdone", scheduleDeclutter);
 
       // Rotate labels only for clearly elongated territories, and gently.
       function flagLabelAngle(geometry) {
@@ -3357,10 +3358,21 @@ HTML_TEMPLATE = Template(
         return null;
       }
 
+      // Search is optional. A slow plugin CDN must not delay the first map frame.
       function setupSearch() {
+        function loadPlugin(src, ready) {
+          const script = document.createElement('script');
+          script.src = src;
+          script.onload = ready;
+          document.head.appendChild(script);
+        }
+        loadPlugin('https://unpkg.com/leaflet-search@4.0.0/dist/leaflet-search.min.js', setupFeatureSearch);
+        loadPlugin('https://unpkg.com/leaflet-control-geocoder@2.4.0/dist/Control.Geocoder.js', setupPlaceSearch);
+      }
+
+      function setupFeatureSearch() {
         const featuresContainer = document.getElementById('search-features-container');
-        const geocoderContainer = document.getElementById('search-geocoder-container');
-        if (!featuresContainer && !geocoderContainer) return;
+        if (!featuresContainer) return;
 
         const searchableFeatures = [];
         const add = (label, lat, lng, type, note) => {
@@ -3420,6 +3432,10 @@ HTML_TEMPLATE = Template(
           featuresContainer.appendChild(searchEl);
         }
 
+      }
+
+      function setupPlaceSearch() {
+        const geocoderContainer = document.getElementById('search-geocoder-container');
         if (geocoderContainer && typeof L.Control !== 'undefined' && L.Control.Geocoder) {
           let geocoderInstance;
           const provider = (payload.geocoder_provider || 'nominatim').toLowerCase();

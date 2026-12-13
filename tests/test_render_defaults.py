@@ -177,3 +177,10 @@ def test_tilted_labels_only_claim_the_space_they_cover():
     """
     out = subprocess.run([node, "-e", script], capture_output=True, text=True, check=True).stdout
     assert json.loads(out) == [False, True, False]
+
+
+def test_search_plugins_do_not_block_first_map_frame():
+    html = xatra.Map().to_html_string()
+    assert '<script src="https://unpkg.com/leaflet-search' not in html
+    assert '<script src="https://unpkg.com/leaflet-control-geocoder' not in html
+    assert 'script.onload = ready' in html

@@ -1,0 +1,52 @@
+"""Export a trusted, precompiled territorial timeline as a portable canvas atlas."""
+
+import base64
+import gzip
+import hashlib
+import html
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).parent
+
+
+def encode(data):
+    return base64.b64encode(data).decode("ascii")
+
+
+def pack(obj):
+    raw = json.dumps(obj, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    return gzip.compress(raw.encode(), compresslevel=7, mtime=0)
+
+
+def export(data, articles, relief, output, *, split=False):
+    """Write one offline HTML, or defer article download with split=True.
+
+    Article values are trusted editorial HTML. Shape paths are in thousandths
+    of a degree, x east and y south. Positions are [latitude, longitude].
+    Periods use Xatra's inclusive start and exclusive end.
+    """
+    output = Path(output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    archive = pack(articles)
+    if split:
+        filename = f"articles-{hashlib.sha256(archive).hexdigest()[:16]}.bin"
+        (output.parent / filename).write_bytes(archive)
+        archive_url = filename
+    else:
+        archive_url = "data:application/octet-stream;base64," + encode(archive)
+    template = (ROOT / "chronicle.html").read_text()
+    result = (
+        template.replace("@@TITLE@@", html.escape(data["title"]))
+        .replace(
+            "@@FONT@@", encode((ROOT / "lora-latin-wght-normal.woff2").read_bytes())
+        )
+        .replace(
+            "@@EXT@@", encode((ROOT / "lora-latin-ext-wght-normal.woff2").read_bytes())
+        )
+        .replace("@@LICENSE@@", (ROOT / "Lora-OFL.txt").read_text())
+        .replace("@@RELIEF@@", encode(Path(relief).read_bytes()))
+        .replace("@@DATA@@", encode(pack(data)))
+        .replace("@@ARTICLES@@", archive_url)
+    )
+    output.write_text(result, encoding="utf-8")
