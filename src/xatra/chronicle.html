@@ -464,6 +464,23 @@
       margin: 1.4em 0 0.6em;
       scroll-margin-top: 70px;
     }
+    article .locator,
+    .passages a {
+      display: inline-block;
+      padding: 1px 7px;
+      background: #d9a65520;
+      border: 1px solid #daab5b66;
+      border-radius: 5px;
+      text-decoration: none;
+    }
+    .passages {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .passages a {
+      padding: 5px 12px;
+    }
     article a {
       color: #166268;
       text-underline-offset: 3px;
@@ -492,6 +509,27 @@
     #compact {
       display: none;
     }
+    #trace {
+      position: fixed;
+      top: 74px;
+      right: 92px;
+      padding: 9px 16px;
+      max-width: 48vw;
+      font-size: 13px;
+      border: 1px solid #ffd28a77;
+      background: #0d212ce8;
+      color: #ffd28a;
+      border-radius: 18px;
+    }
+    @media (max-width: 760px) {
+      #trace {
+        top: 112px;
+        right: 58px;
+        font-size: 11px;
+        padding: 6px 10px;
+      }
+    }
+    .clean #trace,
     .clean aside,
     .clean #key,
     .clean .bar,
@@ -699,8 +737,67 @@
         animation: none;
       }
     }
+    #paths {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    #paths path {
+      animation: current 3.2s linear infinite;
+    }
+    @keyframes current {
+      to {
+        stroke-dashoffset: -48;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #paths path {
+        animation: none;
+      }
+    }
+    .places {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .places button {
+      padding: 12px;
+      text-align: left;
+      font:
+        15px Lora,
+        serif;
+      color: #ffebba;
+      border: 1px solid #eac07942;
+      background: #203440;
+      border-radius: 5px;
+    }
+    .places button:hover {
+      background: #335367;
+    }
+    #key span.low {
+      opacity: 1;
+      background: radial-gradient(#f9e5bb 1px, transparent 1.2px) 0 0/4px 4px
+        #e0b47155;
+    }
+    #key {
+      background: #071b27b8;
+      padding: 8px 10px;
+      border-radius: 6px;
+      line-height: 1.6;
+    }
+    @media (max-width: 420px) {
+      nav button {
+        width: 26px;
+      }
+      .brand small {
+        display: none;
+      }
+    }
   </style>
   <canvas id="map" aria-label="Political map"></canvas>
+  <svg id="paths" aria-hidden="true"></svg>
   <canvas id="fade" hidden></canvas>
   <div id="veil"></div>
   <div id="pulse" hidden></div>
@@ -721,6 +818,7 @@
       id="search"
       title="Find a kingdom, ruler, event or year (/)"
     ></button>
+    <button id="compass" title="Explore regions and journeys (G)"></button>
     <button id="chapters" title="Chapters"></button
     ><button id="tour" title="Play major events from here (T)"></button>
     <button id="options" title="Map layers and sources"></button>
@@ -756,6 +854,7 @@
     </select>
     <button id="full" title="Fullscreen"></button>
   </footer>
+  <button id="trace" hidden></button>
   <button id="compact" title="Exit presentation"></button>
   <div id="tip" hidden></div>
   <dialog id="panel">
@@ -784,6 +883,8 @@
       prev: "M6 5V19 M19 5L9 12 19 19Z",
       next: "M18 5V19 M5 5L15 12 5 19Z",
       search: "M17 17L22 22 M18 10A8 8 0 1 1 2 10A8 8 0 1 1 18 10",
+      compass:
+        "M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12 M16.6 7.4L14 14 7.4 16.6 10 10Z",
       chapters: "M9 5H21 M9 12H21 M9 19H21 M3 5H4 M3 12H4 M3 19H4",
       options: "M2 7L12 2 22 7 12 12Z M2 12L12 17 22 12 M2 17L12 22 22 17",
       cinema: "M2 4H22V20H2Z M2 8H22 M2 16H22",
@@ -852,7 +953,27 @@
         hits = [],
         hover = null,
         selected = null;
+      const views = D.views || [[D.title, ...D.center, D.width, D.height]];
+      let view = views[0],
+        routes = [],
+        cities = [],
+        tracks = [];
+      const guide = (x) =>
+        x.status === "region" ||
+        x.status === "sphere" ||
+        x.status === "interpolated";
+      const routeInk = (e) =>
+        ({ Trade: "#79f5e3", Migration: "#ffd998", Transmission: "#e2b7ff" })[
+          e.kind
+        ] || color(e.id);
       const layers = {
+        Cities: true,
+        Campaigns: true,
+        Trade: true,
+        Transmission: true,
+        Migration: true,
+        "Historical regions": true,
+        "Outer centres": true,
         Names: true,
         Capitals: true,
         Events: true,
@@ -862,8 +983,12 @@
       };
       const active = (x) => x.period[0] <= year && year < x.period[1];
       const contested = (x) =>
-        x.status === "claimed" || x.status === "contested";
+        x.status === "claimed" ||
+        x.status === "contested" ||
+        x.status === "influence";
       const visible = (x) =>
+        (layers["Historical regions"] || x.status !== "region") &&
+        (layers["Outer centres"] || !x.context) &&
         (layers["Claims and disputes"] || !contested(x)) &&
         (layers["Low confidence"] || x.confidence !== "low");
       const path = (i) => (D.shapes[i].path ??= new Path2D(D.shapes[i][2]));
@@ -892,10 +1017,37 @@
         for (const c of id || "") hash = (hash * 31 + c.charCodeAt(0)) >>> 0;
         return D.colors[id] || palette[hash % palette.length];
       }
+      let traceId = null;
+      const heads = new Map();
+      function head(x) {
+        let id = x.id;
+        const seen = new Set();
+        while (heads.has(id) && !seen.has(id)) {
+          seen.add(id);
+          id = heads.get(id);
+        }
+        return id;
+      }
+      function trace(id) {
+        traceId = id;
+        $("trace").hidden = !id;
+        if (id) {
+          const members = new Set(
+            areas.filter((x) => head(x) === id).map((x) => x.id),
+          );
+          $("trace").textContent =
+            (D.names[id] || id) + " · " + members.size + " mapped  ×";
+          $("trace").title = "Return to the full map";
+        }
+      }
+      $("trace").onclick = () => {
+        trace(null);
+        draw();
+      };
       function realmColor(x) {
         const own = color(x.color || x.id);
-        const parent = x.status.split(":")[1];
-        if (!parent || !layers["Group vassals by overlord"]) return own;
+        const parent = head(x);
+        if (parent === x.id || !layers["Group vassals by overlord"]) return own;
         const base = color(parent);
         // Keep the imperial hue, with slight local variation behind dashed boundaries.
         return (
@@ -903,8 +1055,8 @@
           [1, 3, 5]
             .map((i) =>
               Math.round(
-                0.78 * parseInt(base.slice(i, i + 2), 16) +
-                  0.22 * parseInt(own.slice(i, i + 2), 16),
+                0.87 * parseInt(base.slice(i, i + 2), 16) +
+                  0.13 * parseInt(own.slice(i, i + 2), 16),
               ),
             )
             .join(",") +
@@ -912,6 +1064,12 @@
         );
       }
       function status(x) {
+        if (x.kind) return x.kind + " · " + x.confidence + " confidence";
+        if (x.status === "region") return "Historical region · ruler uncertain";
+        if (x.status === "sphere")
+          return "Regional centre · approximate limits";
+        if (x.status === "interpolated")
+          return "Interpolated territory · low confidence";
         const parent = x.status.split(":")[1];
         return (
           (parent ? "Vassal of " + (D.names[parent] || parent) : x.status) +
@@ -946,6 +1104,15 @@
           );
         }).join("");
       }
+      function go(v, y = year) {
+        trace(null);
+        view = views[v] || views[0];
+        panX = panY = 0;
+        zoom = 1;
+        selected = hover = null;
+        tip.hidden = true;
+        showYear(y);
+      }
       function layout() {
         const mobile = width <= 760,
           clean = document.body.classList.contains("clean");
@@ -955,15 +1122,84 @@
         scale =
           zoom *
           Math.min(
-            (width - margin) / (mobile ? 35 : D.width),
-            Math.max(150, h) / D.height,
+            (width - margin) / (mobile && view === views[0] ? 35 : view[3]),
+            Math.max(150, h) / view[4],
           );
-        left = (width + margin) / 2 - D.center[1] * scale + panX;
+        left = (width + margin) / 2 - view[2] * scale + panX;
         top =
           (clean ? height / 2 : mobile ? height / 2 - 23 : h / 2) +
-          D.center[0] * scale +
+          view[1] * scale +
           panY;
       }
+      function drawRoutes(c) {
+        let svg = "";
+        tracks = [];
+        for (const e of routes) {
+          const pts = e.points.map(point);
+          const ink = routeInk(e),
+            bold = e.kind === "Campaigns",
+            uncertain = e.confidence === "low";
+          const thickness = bold ? 3.6 : 1.65;
+          let d = "M" + pts[0].join(",");
+          let angle;
+          for (let i = 1; i < pts.length; i++) {
+            const [x, y] = pts[i - 1],
+              [u, v] = pts[i];
+            const bend = Math.min(
+              0.15,
+              44 / Math.max(1, Math.hypot(u - x, v - y)),
+            );
+            const a = (x + u) / 2 + (v - y) * bend,
+              b = (v + y) / 2 - (u - x) * bend;
+            d += " Q" + a + "," + b + " " + u + "," + v;
+            angle = Math.atan2(v - b, u - a);
+          }
+          const line = new Path2D(d);
+          tracks.push([line, e]);
+          c.save();
+          c.lineCap = "round";
+          c.lineJoin = "round";
+          c.globalAlpha = bold || hover === e ? 1 : 0.76;
+          if (uncertain) c.setLineDash([4, 5]);
+          c.lineWidth = thickness + 2.8;
+          c.strokeStyle = "#091424b8";
+          c.stroke(line);
+          c.lineWidth = thickness;
+          c.strokeStyle = ink;
+          c.stroke(line);
+          c.setLineDash([]);
+          c.translate(...pts.at(-1));
+          c.rotate(angle);
+          c.beginPath();
+          c.moveTo(0, 0);
+          c.lineTo(-12, -5);
+          c.lineTo(-9, 0);
+          c.lineTo(-12, 5);
+          c.closePath();
+          c.strokeStyle = "#17222d";
+          c.lineWidth = 2;
+          c.stroke();
+          c.fillStyle = ink;
+          c.fill();
+          c.restore();
+          if (!uncertain)
+            svg +=
+              '<path d="' +
+              d +
+              '" stroke="#fff7dbde" stroke-dasharray="1 47" stroke-width="' +
+              (bold ? 3 : 2) +
+              '"/>';
+        }
+        $("paths").innerHTML = svg;
+      }
+      const stipple = document.createElement("canvas");
+      stipple.width = stipple.height = 6;
+      const pen = stipple.getContext("2d");
+      pen.fillStyle = "#fff5d5";
+      pen.beginPath();
+      pen.arc(2, 2, 0.85, 0, Math.PI * 2);
+      pen.fill();
+      const grain = ctx.createPattern(stipple, "repeat");
       function draw() {
         layout();
         const pulse = $("pulse");
@@ -1004,27 +1240,45 @@
         c.lineJoin = "round";
         for (const x of areas) {
           if (!area(x)) continue;
+          if (traceId && head(x) !== traceId) {
+            c.fillStyle = "#03152288";
+            c.fill(path(x.shape), "evenodd");
+            continue;
+          }
           const p = path(x.shape),
             disputed = contested(x),
             vassal = x.status.startsWith("vassal");
           const ink = realmColor(x);
           c.fillStyle = ink;
-          c.globalAlpha = disputed
-            ? 0.25
-            : x.confidence === "low"
-              ? 0.47
-              : x.confidence === "medium"
-                ? 0.75
-                : 0.9;
+          const faint = x.confidence === "low";
+          c.globalAlpha =
+            x.status === "region"
+              ? 0.21
+              : disputed
+                ? 0
+                : x.confidence === "low"
+                  ? 0.38
+                  : x.confidence === "medium"
+                    ? 0.75
+                    : 0.9;
           c.fill(p, "evenodd");
+          if (faint && !disputed && x.status !== "region" && !x.context) {
+            c.save();
+            c.clip(p, "evenodd");
+            c.setTransform(ratio, 0, 0, ratio, 0, 0);
+            c.globalAlpha = 0.65;
+            c.fillStyle = grain;
+            c.fillRect(0, 0, width, height);
+            c.restore();
+          }
           if (disputed) {
             c.save();
             c.clip(p, "evenodd");
             c.strokeStyle = ink;
             c.globalAlpha = 0.9;
-            c.lineWidth = 1.6 / s;
+            c.lineWidth = (x.status === "influence" ? 3 : 1.7) / s;
             c.beginPath();
-            for (let i = -height; i < width; i += 6) {
+            for (let i = -height; i < width; i += 8) {
               c.moveTo((i - left) / s, (height - top) / s);
               c.lineTo((i + height - left) / s, -top / s);
             }
@@ -1033,7 +1287,13 @@
           }
           c.globalAlpha = 1;
           c.setLineDash(
-            disputed ? [4 / s, 3 / s] : vassal ? [2 / s, 2 / s] : [],
+            guide(x)
+              ? [1 / s, 3 / s]
+              : disputed
+                ? [4 / s, 3 / s]
+                : vassal
+                  ? [2 / s, 2 / s]
+                  : [],
           );
           c.lineWidth = (vassal ? 0.7 : 1.45) / s;
           c.strokeStyle = disputed ? "#ffd9ab" : "#30221fc2";
@@ -1048,10 +1308,9 @@
             c.lineWidth = 2 / s;
             c.strokeStyle = "#ffefbb";
             c.stroke(path(x.shape));
-            c.fillStyle = "#ffdc8c33";
-            c.fill(path(x.shape), "evenodd");
           }
         c.restore();
+        drawRoutes(c);
         hits = [];
         const occupied = [];
         function fits(x, y, w, h) {
@@ -1089,6 +1348,8 @@
           c.stroke();
           hits.push([x, y, Math.max(size + 4, 7), e]);
         }
+        for (const e of cities)
+          dot(e, scale > 36 ? 2.6 : 1.9, "#90f5ed", "#163c47");
         if (layers.Capitals)
           for (const e of seats) dot(e, zoom > 2 ? 3 : 2, "#fff6ca", "#342119");
         for (const e of areas)
@@ -1106,7 +1367,14 @@
           let [x, y] = point(pos(e));
           if (capital || !area(e)) y += 12;
           c.letterSpacing = fontSize >= 18 ? "2px" : "0.25px";
-          c.font = (capital ? "500 " : "600 ") + fontSize + "px Lora,serif";
+          c.font =
+            (e.status === "region"
+              ? "italic 500 "
+              : capital
+                ? "500 "
+                : "600 ") +
+            fontSize +
+            "px Lora,serif";
           const w = c.measureText(text).width;
           if (!fits(x, y, w, fontSize)) {
             if (capital || fontSize < 16) return false;
@@ -1131,7 +1399,14 @@
           c.lineJoin = "round";
           c.lineWidth = capital ? 2.4 : 3.2;
           c.strokeStyle = "#191b22ad";
-          c.fillStyle = capital ? "#ffebba" : "#fff8df";
+          c.fillStyle =
+            e.kind === "Cities"
+              ? "#bcfff5"
+              : e.status === "region"
+                ? "#f1e3bc"
+                : capital
+                  ? "#ffebba"
+                  : "#fff8df";
           c.shadowColor = "#141621";
           c.shadowBlur = 4;
           c.strokeText(text, x, y);
@@ -1141,35 +1416,71 @@
           return true;
         }
         if (layers.Names)
-          for (const e of areas) {
+          for (const e of [...areas].sort(
+            (a, b) => Number(guide(a)) - Number(guide(b)),
+          )) {
+            if (traceId && head(e) !== traceId) continue;
+            if (guide(e)) {
+              const [x, y] = point(pos(e));
+              if (
+                x < 0 ||
+                x > width ||
+                y < 0 ||
+                y > height ||
+                at(x, y).some((a) => !guide(a) && !contested(a))
+              )
+                continue;
+            }
             if (contested(e) || seen.has(e.id)) continue;
             const span = Math.sqrt(area(e)) * scale;
-            if (span < 17 && zoom < 1.6 && e.id !== selected) continue;
-            const size = clamp(Math.round(9 + span * 0.065), 11, 30);
-            const name = zoom >= 2 ? e.name : e.name.split(" (")[0];
+            if (span < (e.context ? 14 : 17) && scale < 32 && e.id !== selected)
+              continue;
+            const size =
+              e.status === "region"
+                ? 11
+                : clamp(Math.round(9 + span * 0.065), 11, 30);
+            const name = scale >= 34 ? e.name : e.name.split(" (")[0];
             const text = size >= 18 ? name.toUpperCase() : name;
             if (label(e, text, size)) seen.add(e.id);
           }
         if (layers.Capitals)
           for (const e of seats)
-            if (zoom >= 2 || areas.some((a) => a.id === e.id && area(a) > 40))
+            if (
+              (!traceId || head(e) === traceId) &&
+              (scale >= 32 || areas.some((a) => a.id === e.id && area(a) > 40))
+            )
               label(e, e.name.split(" (")[0], 12, true);
+        for (const e of cities)
+          if (scale > 13 || e.confidence === "high") label(e, e.name, 11, true);
         c.letterSpacing = "0px";
+      }
+      function at(x, y) {
+        ctx.save();
+        ctx.resetTransform();
+        const found = areas.filter(
+          (e) =>
+            area(e) &&
+            ctx.isPointInPath(
+              path(e.shape),
+              ((x - left) * 1000) / scale,
+              ((y - top) * 1000) / scale,
+              "evenodd",
+            ),
+        );
+        ctx.restore();
+        return found.reverse();
       }
       function pick(x, y) {
         for (let i = hits.length - 1; i >= 0; i--) {
           const [a, b, r, e, w] = hits[i];
           if (Math.abs(a - x) < (w || r) && Math.abs(b - y) < r) return e;
         }
-        const u = ((x - left) * 1000) / scale,
-          v = ((y - top) * 1000) / scale;
         ctx.save();
         ctx.resetTransform();
-        const match = areas.findLast(
-          (e) => area(e) && ctx.isPointInPath(path(e.shape), u, v, "evenodd"),
-        );
+        ctx.lineWidth = 12;
+        const crossing = tracks.findLast(([p]) => ctx.isPointInStroke(p, x, y));
         ctx.restore();
-        return match;
+        return crossing?.[1] || at(x, y)[0];
       }
       function row(x, sub = "", jump = false, extra = "") {
         return (
@@ -1181,6 +1492,8 @@
               (x.year ?? x.period[0]) +
               '" data-id="' +
               escapeText(x.id) +
+              '" data-match="' +
+              indexOfEntry.get(x) +
               '"'
             : 'data-ref="' + escapeText(x.ref) + '"') +
           ">" +
@@ -1216,7 +1529,12 @@
       // Most years in early eras change the date alone. Keep the last
       // painted frame until a layer enters or leaves the timeline.
       const changes = new Set(
-        [...D.regions, ...D.capitals].flatMap((x) => x.period),
+        [
+          ...D.regions,
+          ...D.capitals,
+          ...(D.cities || []),
+          ...(D.routes || []),
+        ].flatMap((x) => x.period),
       );
       for (const e of D.events) {
         changes.add(e.year);
@@ -1250,13 +1568,41 @@
         hover = null;
         tip.hidden = true;
         const chapters = D.chapters.filter(active);
+        function priority(x) {
+          return (
+            { region: -3, sphere: -2, interpolated: -1 }[x.status] ??
+            (contested(x) ? 1 : 0)
+          );
+        }
         areas = D.regions
           .filter((x) => active(x) && visible(x))
+          .sort((a, b) => priority(a) - priority(b) || area(b) - area(a));
+        heads.clear();
+        for (const x of areas)
+          if (x.status.startsWith("vassal-of:"))
+            heads.set(x.id, x.status.split(":")[1]);
+        if (traceId)
+          trace(areas.some((x) => head(x) === traceId) ? traceId : null);
+        seats = D.capitals.filter(active);
+        cities = layers.Cities
+          ? (D.cities || []).filter(
+              (x) =>
+                active(x) &&
+                visible(x) &&
+                (!layers.Capitals ||
+                  !seats.some(
+                    (s) =>
+                      Math.hypot(s.pos[0] - x.pos[0], s.pos[1] - x.pos[1]) <
+                      0.14,
+                  )),
+            )
+          : [];
+        routes = (D.routes || [])
+          .filter((x) => layers[x.kind] && active(x) && visible(x))
           .sort(
             (a, b) =>
-              Number(contested(a)) - Number(contested(b)) || area(b) - area(a),
+              Number(a.kind === "Campaigns") - Number(b.kind === "Campaigns"),
           );
-        seats = D.capitals.filter(active);
         rulers = D.rulers.filter(active).sort((a, b) => b.rank - a.rank);
         events = [...D.events].sort(
           (a, b) =>
@@ -1265,7 +1611,17 @@
         );
         $("date").innerHTML =
           Math.abs(year) + "<span>" + (year < 0 ? "BCE" : "CE") + "</span>";
-        $("chapter").textContent = chapters.map((x) => x.name).join(" · ");
+        const baseTitle = chapters.map((x) => x.name).join(" · ");
+        const far = D.regionalViews?.includes(views.indexOf(view));
+        const inFrame = (x) =>
+          Math.abs(pos(x)[1] - view[2]) < view[3] / 2 &&
+          Math.abs(pos(x)[0] - view[1]) < view[4] / 2;
+        const nearby = far ? events.filter((x) => x.pos && inFrame(x)) : events;
+        const links = routes.filter((x) =>
+          x.points.some((pos) => inFrame({ pos })),
+        );
+        const outside = areas.filter((x) => x.context && inFrame(x));
+        $("chapter").textContent = far ? view[0] : baseTitle;
         $("compact").textContent =
           yearLabel(year) + "  ·  " + $("chapter").textContent;
         if (landmark) {
@@ -1284,13 +1640,36 @@
         $("scrub").setAttribute("aria-valuetext", yearLabel(year));
         $("narrative").innerHTML =
           '<p id="summary">' +
-          escapeText(chapters[0]?.summary) +
-          "</p><h4>Nearest events</h4>" +
-          events
+          escapeText(
+            far ? "In " + D.title + " · " + baseTitle : chapters[0]?.summary,
+          ) +
+          "</p>" +
+          (nearby.length ? "<h4>Nearest events</h4>" : "") +
+          nearby
             .slice(0, 2)
             .map((x, i) => row(x, "", false, i ? "extra" : ""))
             .join("") +
-          "<h4>Rulers</h4>" +
+          (links.some((x) => x.kind === "Campaigns")
+            ? "<h4>Campaigns</h4>" +
+              links
+                .filter((x) => x.kind === "Campaigns")
+                .map((x) => row(x, x.confidence + " confidence"))
+                .join("")
+            : "") +
+          (far && links.some((x) => x.kind !== "Campaigns")
+            ? "<h4>Crossings</h4>" +
+              links
+                .filter((x) => x.kind !== "Campaigns")
+                .map((x) => row(x, status(x)))
+                .join("")
+            : "") +
+          (far && outside.length
+            ? "<h4>Regional centres</h4>" +
+              outside.map((x) => row(x, range(x))).join("")
+            : "") +
+          (far
+            ? "<h4>Contemporary rulers in " + escapeText(D.title) + "</h4>"
+            : "<h4>Rulers</h4>") +
           rulers
             .slice(0, 3)
             .map((x, i) => row(x, x.realm, false, i ? "extra" : ""))
@@ -1386,11 +1765,74 @@
                 ),
               )
               .join("") +
+            "<h4>Movements</h4>" +
+            routes.map((x) => row(x, status(x))).join("") +
             "<h4>Territories</h4>" +
             areas.map((x) => row(x, status(x))).join(""),
         );
       }
-      function inspect(x) {
+      let locationPoint;
+      // Compute a local chronology on demand. Test each distinct outline only
+      // once and coalesce consecutive periods with the same authority.
+      function localHistory() {
+        const [lat, lon] = locationPoint;
+        const matches = new Set();
+        ctx.save();
+        ctx.resetTransform();
+        for (let i = 0; i < D.shapes.length; i++) {
+          if (ctx.isPointInPath(path(i), lon * 1000, -lat * 1000, "evenodd"))
+            matches.add(i);
+        }
+        ctx.restore();
+        const records = D.regions
+          .filter((x) => matches.has(x.shape))
+          .sort((a, b) => a.period[0] - b.period[0]);
+        if (!records.length) return;
+        const rows = [],
+          last = new Map();
+        for (const x of records) {
+          const key = [x.id, x.status, x.confidence, x.ref].join("/");
+          const prev = last.get(key);
+          if (prev && prev.period[1] === x.period[0])
+            prev.period[1] = x.period[1];
+          else {
+            const copy = { ...x, period: [...x.period] };
+            last.set(key, copy);
+            rows.push(copy);
+          }
+        }
+        const now = rows.filter(active),
+          past = rows
+            .filter((x) => x.period[1] <= year)
+            .sort((a, b) => b.period[1] - a.period[1]),
+          future = rows.filter((x) => x.period[0] > year);
+        const section = (label, items) =>
+          items.length
+            ? "<h4>" +
+              label +
+              "</h4>" +
+              items.map((x) => row(x, range(x) + " · " + status(x))).join("")
+            : "";
+        show(
+          "History at this point",
+          "<h2>" +
+            yearLabel(year) +
+            "</h2><p>" +
+            Math.abs(lat).toFixed(2) +
+            "° " +
+            (lat < 0 ? "S" : "N") +
+            " · " +
+            lon.toFixed(2) +
+            "° E</p>" +
+            (now.length
+              ? section("Recorded layers", now)
+              : "<p>No territorial assignment survives in this reconstruction for the selected year.</p>") +
+            "<p>All layers are included. Earlier and later holders are leads for comparison. Their power may have lapsed between records.</p>" +
+            section("Earlier · nearest first", past) +
+            section("Later · nearest first", future),
+        );
+      }
+      function inspect(x, overlap = []) {
         if (!x.status) return read(x.ref);
         selected = x.id;
         draw();
@@ -1411,6 +1853,18 @@
             '<button class="link" data-ref="' +
             x.ref +
             '">Read the evidence →</button>' +
+            '<button data-local="1" class="link">History at this point →</button>' +
+            (x.status !== "region"
+              ? '<button class="link" data-trace="' +
+                escapeText(head(x)) +
+                '">Trace ' +
+                escapeText(D.names[head(x)] || x.name) +
+                " and dependants →</button>"
+              : "") +
+            (overlap.length
+              ? "<h4>Also at this location</h4>" +
+                overlap.map((a) => row(a, status(a))).join("")
+              : "") +
             (places.length
               ? "<h4>Capital</h4>" + places.map((a) => row(a)).join("")
               : "") +
@@ -1441,7 +1895,10 @@
         ...D.rulers,
         ...D.capitals,
         ...D.events,
-      ].map((x) => [normalize(x.name), x]);
+        ...(D.routes || []),
+        ...(D.cities || []),
+      ].map((x) => [normalize(x.name + " " + (D.aliases?.[x.id] || "")), x]);
+      const indexOfEntry = new Map(searchIndex.map(([, x], i) => [x, i]));
       function results(input) {
         const q = normalize(input.trim()),
           seen = new Set();
@@ -1501,28 +1958,94 @@
         } else if (a.getAttribute("href")?.startsWith("#")) {
           e.preventDefault();
           document.getElementById(a.hash.slice(1))?.scrollIntoView();
-        } else if (ref) read(ref);
+        } else if (a.dataset.trace) {
+          trace(a.dataset.trace);
+          panel.close();
+          draw();
+        } else if (a.dataset.local) localHistory();
+        else if (ref) read(ref);
         else if (y) {
           panel.close();
-          showYear(Number(y));
+          if (a.dataset.view != null) {
+            go(+a.dataset.view, Number(y));
+            return;
+          }
+          if (!id) {
+            showYear(Number(y));
+            return;
+          }
+          const item = searchIndex[+a.dataset.match]?.[1];
+          go(0, Number(y));
           selected = id;
-          panX = panY = 0;
-          zoom = 1;
-          const found = areas.find((x) => x.id === id);
-          if (found && area(found) < 10) {
-            zoom = area(found) < 1 ? 3.5 : 2;
-            layout();
+          const found =
+            item && (item.pos || item.shape != null)
+              ? item
+              : areas.find((x) => x.id === id && !guide(x)) ||
+                seats.find((x) => x.id === id);
+          if (found) {
             const [lat, lon] = pos(found);
-            panX = (D.center[1] - lon) * scale;
-            panY = (lat - D.center[0]) * scale;
+            const distant =
+              Math.abs(lon - view[2]) > view[3] * 0.43 ||
+              Math.abs(lat - view[1]) > view[4] * 0.43;
+            if (distant || area(found) < 10 || found.context) {
+              zoom =
+                found.context || item?.points
+                  ? 1.25
+                  : area(found) < 1
+                    ? 3.5
+                    : 2;
+              layout();
+              panX = (view[2] - lon) * scale;
+              panY = (lat - view[1]) * scale;
+            }
           }
           draw();
+        } else if (a.dataset.view != null) {
+          panel.close();
+          go(+a.dataset.view);
         } else if (layer) {
           layers[layer] = !layers[layer];
           a.lastElementChild.textContent = layers[layer] ? "On" : "Off";
           showYear(year);
         }
       };
+      $("compass").hidden = !D.views;
+      $("compass").onclick = () =>
+        show(
+          "Explore the atlas",
+          "<h2>Regions</h2><p>Travel in " +
+            yearLabel(year) +
+            "</p><div class=places>" +
+            views
+              .map(
+                ([name], i) =>
+                  '<button data-view="' +
+                  i +
+                  '">' +
+                  escapeText(name) +
+                  "</button>",
+              )
+              .join("") +
+            "</div><h4>Journeys through time</h4>" +
+            (D.stops || [])
+              .map(
+                ([v, y, n]) =>
+                  '<button class="row" data-view="' +
+                  v +
+                  '" data-year="' +
+                  y +
+                  '"><b>' +
+                  yearLabel(y) +
+                  "</b><span>" +
+                  escapeText(n) +
+                  "</span><em>›</em></button>",
+              )
+              .join("") +
+            (routes.length
+              ? "<h4>On the map now</h4>" +
+                routes.map((x) => row(x, status(x))).join("")
+              : ""),
+        );
       $("search").onclick = $("date").onclick = search;
       $("chapters").onclick = () =>
         show(
@@ -1544,7 +2067,7 @@
                 "</b></button>",
             )
             .join("") +
-            "<h4>Reading the map</h4><p>Brighter fills indicate stronger evidence. Stripes show claims or disputes. Vassals share the overlord’s hue by default and have dashed borders. Pale dots locate capitals, colored dots mark polities with no mapped boundary, and gold rings mark events in the selected year.</p><p>Modern districts approximate historical reach. Blank land indicates gaps in coverage. Dates are estimates where sources disagree. Periods end at the start of the last year shown.</p><h4>Sources</h4><p>Anumāna · Pramāṇa. Boundaries from GADM 4.1. Terrain, coasts and rivers from Natural Earth.</p><h4>Shortcuts</h4><p>T for a guided tour · Space to play · ← → one year · / search · C presentation · Esc exit</p>",
+            "<h4>Reading the map</h4><p>Brighter fills indicate stronger evidence. Dots over a fill mark low confidence. Diagonal stripes show a claim, dispute or sphere of influence. A thin dotted outline can locate a historical region with no known ruler. Click a striped area to compare overlapping readings. Vassals share the overlord’s hue by default and have dashed borders. Pale dots locate capitals, turquoise dots mark cities and sites, colored dots mark polities with no mapped boundary, and gold rings mark events in the selected year.</p><p>Modern districts approximate historical reach. Click blank land or Shift-click a territory to see the recorded sequence at that point. Arrows connect centres schematically. Campaigns use the court’s colour, trade is turquoise, transmission lilac and migration gold. Broken arrows are conjectural. Dates are estimates where sources disagree. Periods end at the start of the last year shown.</p><h4>Sources</h4><p>Anumāna · Pramāṇa. Boundaries from GADM 4.1. Terrain, coasts and rivers from Natural Earth.</p><h4>Shortcuts</h4><p>G for regions · T for a guided tour · Space to play · ← → one year · / search · C presentation · Esc exit</p>",
         );
       let drag, frame;
       function redraw() {
@@ -1612,11 +2135,11 @@
             "<strong>" +
             escapeText(item.name) +
             "</strong>" +
-            (item.status
+            (item.status || item.kind
               ? "<small>" +
                 escapeText(status(item)) +
                 "</small><p>" +
-                escapeText(item.note) +
+                escapeText(item.note || (item.kind ? range(item) : "")) +
                 "</p>"
               : "") +
             '<span class="link">Click for evidence →</span>';
@@ -1630,11 +2153,23 @@
         if (pointers.size >= 2) drag = null;
         pointers.delete(e.pointerId);
         if (drag && !drag.moved) {
+          locationPoint = [
+            (top - e.clientY) / scale,
+            (e.clientX - left) / scale,
+          ];
           const item = pick(e.clientX, e.clientY);
-          if (item) inspect(item);
+          if (e.shiftKey) localHistory();
+          else if (item)
+            inspect(
+              item,
+              at(e.clientX, e.clientY).filter(
+                (a) => a !== item && a.id !== item.id,
+              ),
+            );
           else {
             selected = null;
             draw();
+            localHistory();
           }
         }
         drag = null;
@@ -1649,7 +2184,7 @@
         redraw();
       };
       function magnify(f, x = width / 2, y = height / 2) {
-        const next = clamp(zoom * f, 0.8, 12);
+        const next = clamp(zoom * f, 0.35, 20);
         const lon = (x - left) / scale,
           lat = (top - y) / scale;
         zoom = next;
@@ -1665,11 +2200,7 @@
       };
       $("plus").onclick = () => magnify(1.45);
       $("minus").onclick = () => magnify(1 / 1.45);
-      $("home").onclick = () => {
-        panX = panY = 0;
-        zoom = 1;
-        draw();
-      };
+      $("home").onclick = () => go(0);
       $("full").onclick = () =>
         document.fullscreenElement
           ? document.exitFullscreen()
@@ -1709,13 +2240,15 @@
             if (i === landmarks.length) return pause();
             dissolve(570);
             const e = landmarks[i++];
+            view = views[0];
             zoom = 1;
             panX = panY = 0;
             if (e.pos) {
               zoom = width > 760 ? 1.39 : 1.24;
               layout();
-              panX = (D.center[1] - e.pos[1]) * scale * 0.63;
-              panY = (e.pos[0] - D.center[0]) * scale * 0.63;
+              const weight = Math.abs(e.pos[1] - D.center[1]) > 18 ? 1 : 0.63;
+              panX = (D.center[1] - e.pos[1]) * scale * weight;
+              panY = (e.pos[0] - D.center[0]) * scale * weight;
             }
             showYear(e.year, e);
             timer = setTimeout(scene, Math.max(4300, e.name.length * 64));
@@ -1783,6 +2316,7 @@
           e.target.tagName === "SELECT"
         )
           return;
+        if (e.key === "g" && D.views) $("compass").click();
         if (e.key === "t") tour();
         if (e.key === " ") {
           e.preventDefault();
