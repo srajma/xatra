@@ -19,7 +19,7 @@ def pack(obj):
     return gzip.compress(raw.encode(), compresslevel=7, mtime=0)
 
 
-def export(data, articles, relief, output, *, split=False):
+def export(data, articles, relief, output, *, split=False, terms=None):
     """Write one offline HTML, or defer article download with split=True.
 
     Article values are trusted editorial HTML. Shape paths are in thousandths
@@ -35,6 +35,15 @@ def export(data, articles, relief, output, *, split=False):
         archive_url = filename
     else:
         archive_url = "data:application/octet-stream;base64," + encode(archive)
+    terms_url = ""
+    if terms:
+        # Already gzip compressed. Fetch separately on the first passage query.
+        blob = Path(terms).read_bytes()
+        if split:
+            terms_url = f"terms-{hashlib.sha256(blob).hexdigest()[:16]}.bin"
+            (output.parent / terms_url).write_bytes(blob)
+        else:
+            terms_url = "data:application/octet-stream;base64," + encode(blob)
     template = (ROOT / "chronicle.html").read_text()
     result = (
         template.replace("@@TITLE@@", html.escape(data["title"]))
@@ -48,5 +57,6 @@ def export(data, articles, relief, output, *, split=False):
         .replace("@@RELIEF@@", encode(Path(relief).read_bytes()))
         .replace("@@DATA@@", encode(pack(data)))
         .replace("@@ARTICLES@@", archive_url)
+        .replace("@@TERMS@@", terms_url)
     )
     output.write_text(result, encoding="utf-8")

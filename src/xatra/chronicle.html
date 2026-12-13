@@ -440,6 +440,11 @@
       margin-bottom: 8px;
       font-size: 16px;
     }
+    .reader #body input {
+      color: var(--cream);
+      caret-color: var(--cream);
+    }
+    .reader #body input::placeholder { color: #b4c8cf }
     dialog.reader {
       width: min(820px, 96vw);
       background: #f8f1dd;
@@ -464,6 +469,7 @@
       margin: 1.4em 0 0.6em;
       scroll-margin-top: 70px;
     }
+    .passages a[hidden] { display: none }
     article .locator,
     .passages a {
       display: inline-block;
@@ -934,9 +940,9 @@
       const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
       const yearLabel = (y) => Math.abs(y) + (y < 0 ? " BCE" : " CE");
       const range = (x) =>
-        x.period[0] + 1 === x.period[1]
+        x.period[0] === (x.period[1] - 1 || -1)
           ? yearLabel(x.period[0])
-          : yearLabel(x.period[0]) + " – " + yearLabel(x.period[1]);
+          : yearLabel(x.period[0]) + " – " + yearLabel(x.period[1] - 1 || -1);
       let year = D.year,
         width,
         height,
@@ -995,7 +1001,7 @@
         (layers["Original evidence grades"] && x.sourceGrade) || x.confidence;
       const visible = (x) =>
         (layers["Revenue rights"] || x.status !== "revenue") &&
-        (layers["Interpolated territory"] || x.status !== "interpolated") &&
+        (layers["Interpolated territory"] || (!x.inferred && x.status !== "interpolated")) &&
         (layers["Historical regions"] || x.status !== "region") &&
         (layers["Outer centres"] || !x.context) &&
         (layers["Claims and disputes"] || !contested(x)) &&
@@ -1029,7 +1035,11 @@
       let traceId = null;
       const heads = new Map(), courtColors = new Map();
       function head(x) {
-        let id = x.id;
+        // A court may owe tribute for one possession while ruling another
+        // independently. Follow the selected territory's own relationship
+        // first. Inherit an indirect allegiance only if the court is unified.
+        if (x.status === "control" || x.status === "occupation") return x.id;
+        let id = x.status?.startsWith("vassal-of:") ? x.status.slice(10) : x.id;
         const seen = new Set();
         while (heads.has(id) && !seen.has(id)) {
           seen.add(id);
@@ -1251,7 +1261,12 @@
         c.strokeStyle = "#fef9d31b";
         c.stroke();
         c.lineJoin = "round";
-        for (const x of areas) {
+        // Dim the background first so a claim or enclave cannot darken
+        // the selected ruler again on top of an already painted territory.
+        const paint = traceId
+          ? [...areas].sort((a, b) => Number(head(a) === traceId) - Number(head(b) === traceId))
+          : areas;
+        for (const x of paint) {
           if (!area(x)) continue;
           if (traceId && head(x) !== traceId) {
             c.fillStyle = "#03152288";
@@ -1313,7 +1328,12 @@
                   ? [2 / s, 2 / s]
                   : [],
           );
-          c.lineWidth = (vassal ? 0.7 : 1.45) / s;
+          if (vassal && layers["Group vassals by overlord"]) {
+            c.lineWidth = 2.2 / s;
+            c.strokeStyle = color(x.color || x.id);
+            c.stroke(p);
+          }
+          c.lineWidth = (vassal ? 0.95 : 1.45) / s;
           c.strokeStyle = disputed ? "#ffd9ab" : "#30221fc2";
           c.stroke(p);
           c.lineWidth = 0.52 / s;
@@ -1377,7 +1397,7 @@
           hits.push([x, y, Math.max(size + 4, 7), e]);
         }
         for (const e of cities)
-          dot(e, e.symbol ? 4.2 : scale > 36 ? 2.6 : 1.9,
+          dot(e, e.symbol && e.symbol !== "Urban continuity" ? 4.2 : scale > 36 ? 2.6 : 1.9,
             e.symbol === "Literary port" ? "#ffd084" : "#90f5ed", "#163c47");
         if (layers.Capitals)
           for (const e of seats) dot(e, zoom > 2 ? 3 : 2, "#fff6ca", "#342119");
@@ -1406,7 +1426,13 @@
             "px Lora,serif";
           const w = c.measureText(text).width;
           if (!fits(x, y, w, fontSize)) {
-            if (capital || (fontSize < 16 && e.status !== "occupation")) return false;
+            if (capital) {
+              // A capital often shares its anchor with a polity name.
+              const other = [-25, 14, -40].find((dy) => fits(x, y + dy, w, fontSize));
+              if (!other) return false;
+              y += other;
+            } else {
+            if (!area(e) || (fontSize < 16 && e.status !== "occupation")) return false;
             // Keep a large realm's name on its main extent when a marker
             // occupies the anchor. Only shift to another interior point.
             const offsets = [-1, 1, -2, 2].map((n) => n * fontSize);
@@ -1424,6 +1450,7 @@
             c.restore();
             if (!dy) return false;
             y += dy;
+            }
           }
           c.lineJoin = "round";
           c.lineWidth = capital ? 2.4 : 3.2;
@@ -1627,9 +1654,16 @@
         courtColors.clear();
         for (const x of areas) courtColors.set(x.id, x.color);
         heads.clear();
-        for (const x of areas)
-          if (x.status.startsWith("vassal-of:"))
-            heads.set(x.id, x.status.split(":")[1]);
+        const divided = new Set();
+        for (const x of D.regions) {
+          if (!active(x)) continue;
+          if (x.status === "control") divided.add(x.id);
+          if (!x.status.startsWith("vassal-of:")) continue;
+          const parent = x.status.slice(10);
+          if (heads.has(x.id) && heads.get(x.id) !== parent) divided.add(x.id);
+          heads.set(x.id, parent);
+        }
+        for (const id of divided) heads.delete(id);
         if (traceId)
           trace(areas.some((x) => head(x) === traceId) ? traceId : null);
         seats = D.capitals.filter(active);
@@ -1679,7 +1713,7 @@
         const outside = areas.filter((x) => x.context && inFrame(x))
           .filter((x, i, list) => list.findIndex((a) => a.id === x.id && a.ref === x.ref) === i);
         $("revenueKey").hidden = !areas.some((x) => x.status === "revenue");
-        $("sitesKey").hidden = !sites.some((x) => x.symbol);
+        $("sitesKey").hidden = !sites.some((x) => x.symbol === "Literary port" || x.symbol === "Archaeological site");
         $("chapter").textContent = far ? view[0] : baseTitle;
         $("compact").textContent =
           yearLabel(year) + "  ·  " + $("chapter").textContent;
@@ -1742,6 +1776,7 @@
         $("more").onclick = chronology;
         if (!reuse) draw();
       }
+      const articleUrl = "@@ARTICLES@@";
       let articles,
         historyStack = [],
         request = 0;
@@ -1787,7 +1822,7 @@
         pause();
         const token = ++request;
         try {
-          const pages = await (articles ??= unpack("@@ARTICLES@@"));
+          const pages = await (articles ??= unpack(articleUrl));
           if (token !== request) return;
           const [slug, id] = ref.split("#");
           if (!Object.hasOwn(pages, slug)) throw Error("Missing page");
@@ -1851,7 +1886,11 @@
         const records = D.regions
           .filter((x) => matches.has(x.shape))
           .sort((a, b) => a.period[0] - b.period[0]);
-        if (!records.length) return;
+        if (!records.length) {
+          show("History at this point", "<h2>" + yearLabel(year) +
+            "</h2><p>No polygon covers this point in the atlas. Records for nearby sites may still be available in search.</p>");
+          return;
+        }
         const rows = [],
           last = new Map();
         for (const x of records) {
@@ -1886,8 +1925,8 @@
             "° " +
             (lat < 0 ? "S" : "N") +
             " · " +
-            lon.toFixed(2) +
-            "° E</p>" +
+            Math.abs(lon).toFixed(2) +
+            (lon < 0 ? "° W</p>" : "° E</p>") +
             (now.length
               ? section("Recorded layers", now)
               : "<p>No territorial assignment survives in this reconstruction for the selected year.</p>") +
@@ -1937,9 +1976,14 @@
             "</p><h3>" +
             escapeText(x.note) +
             "</h3>" +
+            (x.sourceGrade ? '<p>Reconstructed grade · original ' + escapeText(x.sourceGrade) + '</p>' : "") +
             '<button class="link" data-ref="' +
             x.ref +
             '">Read the evidence →</button>' +
+            (x.support || []).map((ref) =>
+              '<button class="link" data-ref="' + escapeText(ref) + '">Compare ' +
+              escapeText(ref.replace("#ev-", " · ").replaceAll("-", " ")) + ' →</button>'
+            ).join("") +
             (D.gradeGuide ? '<button class="link" data-evidence="' +
               escapeText(x.id) + '">All territorial evidence →</button>' : "") +
             '<button data-local="1" class="link">History at this point →</button>' +
@@ -2017,21 +2061,121 @@
           }
         $("results").innerHTML = html || "<p>No matches</p>";
       }
+      // Build the full-text index only on demand. Keep the initial map payload
+      // independent of the length of the accompanying essays.
+      let evidenceSections;
+      async function evidenceSearch() {
+        show("Evidence library",
+          '<input id="library" type="search" aria-label="Search evidence" placeholder="Find a passage, place or source"><div id="matches">Opening essays…</div>');
+        const box = $("library");
+        box.focus();
+        const token = ++request;
+        try {
+          const pages = await (articles ??= unpack(articleUrl));
+          if (request !== token || !box.isConnected) return;
+          if (!evidenceSections) {
+            evidenceSections = [];
+            const template = document.createElement("template");
+            for (const [slug, page] of Object.entries(pages)) {
+              if (slug.startsWith("source-")) continue;
+              const sections = page.split(/(?=<h[1-6] id="ev-)/);
+              for (const section of sections) {
+                template.innerHTML = section;
+                const heading = template.content.querySelector("h1,h2,h3,h4");
+                const title = heading?.textContent || slug.replaceAll("-", " ");
+                const content = template.content.textContent.replace(/\s+/g, " ").trim();
+                if (!content) continue;
+                const ref = slug + (heading?.id ? "#" + heading.id : "");
+                const sources = Array.from(template.content.querySelectorAll("a[href]"),
+                  a => a.getAttribute("href")).join(" ");
+                evidenceSections.push({name:title, ref, slug, content,
+                  key:normalize(content), extra:normalize(slug + " " + sources)});
+              }
+            }
+          }
+          evidenceResults(box.value);
+        } catch {
+          articles = null;
+          if (box.isConnected) $("matches").textContent = "Could not open the essays. Try again.";
+        }
+      }
+      function evidenceResults(input) {
+        if (!evidenceSections) return;
+        const q = normalize(input.trim());
+        const results = [], seen = new Set();
+        for (const section of evidenceSections) {
+          if (!q && seen.has(section.slug)) continue;
+          const at = section.key.indexOf(q);
+          if (at < 0 && !section.extra.includes(q)) continue;
+          seen.add(section.slug);
+          const start = Math.max(0, at - 47);
+          const excerpt = (start ? "…" : "") + section.content.slice(start, start + 132);
+          results.push(row(section, q ? excerpt : section.slug.replaceAll("-", " ")));
+        }
+        $("matches").innerHTML = "<h4>" + results.length + (q ? " sections" : " essays") +
+          "</h4>" + results.join("");
+      }
       function search() {
         show(
           "Find in the atlas",
-          '<input id="query" type="search" placeholder="Kingdom, ruler, event or year" aria-label="Search"><div id="results"></div>',
+          '<input id="query" type="search" placeholder="Kingdom, ruler, event or year" aria-label="Search">' +
+            (D.gradeGuide ? '<button class="link" data-library="1">Search all evidence →</button>' : "") +
+            '<div id="results"></div>',
         );
         results("");
         $("query").focus();
       }
+      let termArchive;
+      async function passages(input) {
+        const url = "@@TERMS@@";
+        const source = input.dataset.source;
+        const query = input.value.trim();
+        const output = $("termCount");
+        let matches = null, numericOnly = false;
+        const token = query.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+        if (url && /^[a-z]{3,}$/.test(token)) {
+          output.textContent = "Finding passages…";
+          try {
+            const index = await (termArchive ??= unpack(url));
+            if (!input.isConnected || input.value.trim() !== query) return;
+            numericOnly = !Object.hasOwn(index, source);
+            if (!numericOnly) matches = new Set();
+            for (const [word, locs] of Object.entries(index[source] || {}))
+              if (word.includes(token)) for (const loc of locs) matches.add(loc);
+          } catch {
+            termArchive = null;
+            output.textContent = "Term index unavailable. Try a line number.";
+            return;
+          }
+        }
+        let count = 0;
+        for (const a of body.querySelectorAll(".passages a")) {
+          a.hidden = matches ? !matches.has(a.textContent) :
+            /[0-9]/.test(query) && !a.textContent.startsWith(query);
+          if (!a.hidden) count++;
+        }
+        output.textContent = numericOnly ? "Line numbers only for this edition." : matches ? count + (count === 1 ? " match" : " matches") + " · Romanized words of at least five letters indexed. Matches indicate wording only." :
+          query ? count + " lines · Type at least three letters of one word." : "";
+      }
       body.oninput = (e) => {
+        if (e.target.id === "passageQuery") {
+          e.target.setAttribute("value", e.target.value);
+          passages(e.target);
+        }
+        if (e.target.id === "library") {
+          e.target.setAttribute("value", e.target.value);
+          evidenceResults(e.target.value);
+        }
         if (e.target.id === "query") {
           e.target.setAttribute("value", e.target.value);
           results(e.target.value);
         }
       };
       body.onkeydown = (e) => {
+        if (e.key === "Enter" && e.target.id === "library") {
+          e.preventDefault();
+          $("matches").querySelector("button")?.click();
+        }
         if (e.key === "Enter" && e.target.id === "query") {
           e.preventDefault();
           $("results").querySelector("button")?.click();
@@ -2047,7 +2191,8 @@
         } else if (a.getAttribute("href")?.startsWith("#")) {
           e.preventDefault();
           document.getElementById(a.hash.slice(1))?.scrollIntoView();
-        } else if (a.dataset.evidence) evidenceIndex(a.dataset.evidence);
+        } else if (a.dataset.library) evidenceSearch();
+        else if (a.dataset.evidence) evidenceIndex(a.dataset.evidence);
         else if (a.dataset.trace) {
           trace(a.dataset.trace);
           panel.close();
@@ -2158,7 +2303,7 @@
             )
             .join("") +
             (D.gradeGuide ? '<button class="link" data-ref="' + escapeText(D.gradeGuide) + '">Evidence &amp; confidence →</button>' : "") +
-            "<h4>Reading the map</h4><p>Brighter fills indicate stronger evidence. Dots over a fill mark low confidence. Diagonal stripes show a claim, dispute or sphere of influence. Horizontal lines show revenue rights. A thin dotted outline can locate a historical region with no known ruler. Click a striped area to compare overlapping readings. Vassals share the overlord’s hue by default and have dashed borders. Pale dots locate capitals, turquoise dots mark cities, diamonds mark archaeological sites, gold squares locate literary ports, colored dots mark polities with no mapped boundary, and gold rings mark events in the selected year.</p><p>Modern districts approximate historical reach. Click blank land or Shift-click a territory to see the recorded sequence at that point. Arrows connect centres schematically. Campaigns use the court’s colour, trade is turquoise, transmission lilac and migration gold. Broken arrows are conjectural. Dates are estimates where sources disagree. Periods end at the start of the last year shown.</p><h4>Sources</h4><p>Anumāna · Pramāṇa. Boundaries from GADM 4.1. Terrain, coasts and rivers from Natural Earth.</p><h4>Shortcuts</h4><p>G for regions · T for a guided tour · Space to play · ← → one year · / search · C presentation · Esc exit</p>",
+            "<h4>Reading the map</h4><p>Brighter fills indicate stronger evidence. Dots over a fill mark low confidence. Diagonal stripes show a claim, dispute or sphere of influence. Horizontal lines show revenue rights. A thin dotted outline can locate a historical region with no known ruler. Click a striped area to compare overlapping readings. Vassals share the overlord’s hue by default and have dashed borders. Pale dots locate capitals, turquoise dots mark cities, diamonds mark archaeological sites, gold squares locate literary ports, colored dots mark polities with no mapped boundary, and gold rings mark events in the selected year.</p><p>Modern districts approximate historical reach. Click blank land or Shift-click a territory to see the recorded sequence at that point. Arrows connect centres schematically. Campaigns use the court’s colour, trade is turquoise, transmission lilac and migration gold. Broken arrows are conjectural. Dates are estimates where sources disagree. Ranges show the first and last visible years.</p><h4>Sources</h4><p>Anumāna · Pramāṇa. Boundaries from GADM 4.1. Terrain, coasts and rivers from Natural Earth.</p><h4>Shortcuts</h4><p>G for regions · T for a guided tour · Space to play · ← → one year · / search · C presentation · Esc exit</p>",
         );
       let drag, frame;
       function redraw() {
