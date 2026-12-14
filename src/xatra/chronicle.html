@@ -460,15 +460,117 @@
       overflow-wrap: anywhere;
       padding: 1vw;
     }
-    article .assessment, article .edition {
-      border-left: 2px solid #ffc572;
+    article .assessment {
+      position: static;
+      width: auto;
+      bottom: auto;
+      left: auto;
+      top: auto;
+      mask-image: none;
+      margin: 10px 0 16px;
+      border-left: 3px solid #ffc572;
       background: #163442;
       padding: 10px 14px;
       font: 13px/1.65 system-ui,sans-serif;
       color: #deedf1;
+      border-radius: 0 6px 6px 0;
     }
     article .assessment summary { cursor: pointer }
     article .assessment b { color: #ffdc99 }
+    article .assessment a { color: #ffdc99 }
+    .yrjump {
+      display: inline-block;
+      padding: 1px 6px;
+      margin: 1px 2px;
+      font: 11px/1.4 system-ui,sans-serif;
+      background: #f8ca8024;
+      color: #ffdc99;
+      border: 1px solid #f8ca8055;
+      border-radius: 4px;
+    }
+    .yrjump:hover { background: #f8ca8044; color: #fff6df }
+    .crumb {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      font: 12px/1.4 system-ui,sans-serif;
+      color: #4f666c;
+      margin: 0 0 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #7653;
+    }
+    .crumb button {
+      color: #166268;
+      font-weight: 600;
+    }
+    .crumb button:hover { text-decoration: underline; color: #0e4449 }
+    .toc {
+      margin: 0 0 14px;
+      padding: 8px 12px;
+      background: #efe5c8;
+      border: 1px solid #c7b48466;
+      border-radius: 7px;
+      font: 12px/1.5 system-ui,sans-serif;
+    }
+    .toc summary {
+      cursor: pointer;
+      font-weight: 600;
+      color: #364e54;
+    }
+    .toc-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .toc-list a {
+      padding: 2px 8px;
+      background: #fff9ea;
+      border: 1px solid #c7b48488;
+      border-radius: 12px;
+      text-decoration: none;
+      color: #16555c;
+    }
+    .toc-list a:hover { background: #163442; color: #ffdc99 }
+    .era-nav {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 22px;
+      padding-top: 12px;
+      border-top: 1px solid #7653;
+      font: 13px/1.4 system-ui,sans-serif;
+    }
+    .era-nav button {
+      padding: 6px 11px;
+      background: #163442;
+      color: #ffdc99;
+      border-radius: 6px;
+    }
+    .era-nav button:hover { background: #214a5d }
+    .comp-tabs, .comp-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .comp-tabs button, .comp-pills button {
+      padding: 5px 11px;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      font-size: 12px;
+      color: #c5d4d9;
+      background: #0d2534;
+    }
+    .comp-tabs button.on, .comp-pills button.on {
+      background: var(--gold);
+      color: #0b1a23;
+      border-color: var(--gold);
+      font-weight: 600;
+    }
+    .round[hidden] { display: none }
+    .hdr-nav { display: flex; align-items: center; gap: 2px }
     article p {
       color: inherit;
       margin: 1em 0;
@@ -833,6 +935,7 @@
       id="search"
       title="Find a kingdom, ruler, event or year (/)"
     ></button>
+    <button id="companion" title="Atlas Companion & evidence library (E)"></button>
     <button id="compass" title="Explore regions and journeys (G)"></button>
     <button id="chapters" title="Chapters"></button
     ><button id="tour" title="Play major events from here (T)"></button>
@@ -877,9 +980,13 @@
   <div id="tip" hidden></div>
   <dialog id="panel">
     <header class="inline">
-      <button class="round" id="back" title="Back"></button
-      ><span class="cap" id="heading"></span
-      ><button class="round" id="close" title="Close"></button>
+      <div class="hdr-nav">
+        <button class="round" id="back" title="Back"></button>
+        <button class="round" id="fwd" title="Forward"></button>
+        <button class="round" id="compHome" title="Atlas Companion index"></button>
+      </div>
+      <span class="cap" id="heading"></span>
+      <button class="round" id="close" title="Close"></button>
     </header>
     <div id="body"></div>
   </dialog>
@@ -912,6 +1019,9 @@
       full: "M3 9V3H9 M15 3H21V9 M3 15V21H9 M15 21H21V15",
       close: "M5 5L19 19 M19 5L5 19",
       back: "M20 12H4 M11 5L4 12 11 19",
+      fwd: "M4 12H20 M13 5L20 12 13 19",
+      companion: "M4 5.5A2.5 2.5 0 0 1 6.5 3H20V20H6.5A2.5 2.5 0 0 0 4 22Z M4 5.5V20 M8 7H16 M8 11H16",
+      compHome: "M4 5.5A2.5 2.5 0 0 1 6.5 3H20V20H6.5A2.5 2.5 0 0 0 4 22Z M4 5.5V20 M8 7H16 M8 11H16",
     };
     for (const b of document.querySelectorAll("button[title]")) {
       b.setAttribute("aria-label", b.title);
@@ -1000,7 +1110,6 @@
         ...(D.regions.some(x => x.status === "ascendancy") ? { "Wider ascendancy": true } : {}),
         "Revenue rights": true,
         "Interpolated territory": true,
-        ...(D.gradeGuide ? { "Original evidence grades": false } : {}),
         "Low confidence": true,
       };
       const active = (x) => x.period[0] <= year && year < x.period[1];
@@ -1008,8 +1117,7 @@
         x.status === "claimed" ||
         x.status === "contested" ||
         x.status === "influence";
-      const grade = (x) =>
-        (layers["Original evidence grades"] && x.sourceGrade) || x.confidence;
+      const grade = (x) => x.confidence;
       const visible = (x) =>
         (x.status !== "ascendancy" || layers["Wider ascendancy"]) &&
         (layers["Revenue rights"] || x.status !== "revenue") &&
@@ -1838,8 +1946,14 @@
       const articleUrl = "@@ARTICLES@@";
       let articles,
         historyStack = [],
+        forwardStack = [],
         request = 0;
-      function show(title, html, reader = false) {
+      const syncNav = () => {
+        $("back").hidden = !historyStack.length;
+        $("fwd").hidden = !forwardStack.length;
+        $("compHome").hidden = !D.companion;
+      };
+      function show(title, html, reader = false, keepFwd = false) {
         if (panel.open)
           historyStack.push([
             $("heading").textContent,
@@ -1849,8 +1963,10 @@
           ]);
         else {
           historyStack = [];
+          forwardStack = [];
           panel.showModal();
         }
+        if (!keepFwd) forwardStack = [];
         ++request;
         pause();
         tip.hidden = true;
@@ -1858,14 +1974,27 @@
         body.innerHTML = html;
         panel.classList.toggle("reader", reader);
         panel.scrollTop = 0;
-        $("back").style.visibility = historyStack.length ? "visible" : "hidden";
+        syncNav();
       }
       $("back").onclick = () => {
         if (!historyStack.length) return;
+        forwardStack.push([
+          $("heading").textContent,
+          body.innerHTML,
+          panel.scrollTop,
+          panel.classList.contains("reader"),
+        ]);
         const [title, html, scroll, reader] = historyStack.pop();
-        show(title, html, reader);
+        show(title, html, reader, true);
         historyStack.pop();
-        $("back").style.visibility = historyStack.length ? "visible" : "hidden";
+        syncNav();
+        panel.scrollTop = scroll;
+      };
+      $("fwd").onclick = () => {
+        if (!forwardStack.length) return;
+        const [title, html, scroll, reader] = forwardStack.pop();
+        show(title, html, reader, true);
+        syncNav();
         panel.scrollTop = scroll;
       };
       $("close").onclick = () => panel.close();
@@ -1877,6 +2006,20 @@
       panel.onclick = (e) => {
         if (e.target === panel) panel.close();
       };
+      const compMeta = new Map();
+      const compEraMap = new Map();
+      if (D.companion) {
+        for (const [s, t] of D.companion.guide || []) compMeta.set(s, { title: t, grp: "Guide", grpRef: "overview" });
+        for (const [s, t] of D.companion.eras || []) {
+          compMeta.set(s, { title: t, grp: "Eras", grpRef: "eras:" + s.slice(4) });
+          compEraMap.set(s.slice(4), [s, t]);
+        }
+        for (const [s, t] of D.companion.themes || []) compMeta.set(s, { title: t, grp: "Greater India & Themes", grpRef: "overview" });
+        for (const [s, t, era] of D.companion.dossiers || []) {
+          const eInfo = compEraMap.get(era);
+          compMeta.set(s, { title: t, era, grp: eInfo ? eInfo[1] : "Polities", grpRef: "eras:" + era });
+        }
+      }
       async function read(ref) {
         pause();
         const token = ++request;
@@ -1885,9 +2028,58 @@
           if (token !== request) return;
           const [slug, id] = ref.split("#");
           if (!Object.hasOwn(pages, slug)) throw Error("Missing page");
+          const meta = compMeta.get(slug);
+          let crumb = "";
+          if (D.companion && !slug.startsWith("source-")) {
+            crumb = '<div class="crumb"><button data-comp="overview">Companion</button>';
+            if (meta) {
+              crumb += ' › <button data-comp="' + escapeText(meta.grpRef) + '">' + escapeText(meta.grp) + '</button>';
+              if (meta.era && compEraMap.has(meta.era)) {
+                const [es] = compEraMap.get(meta.era);
+                crumb += ' · <button data-ref="' + escapeText(es) + '">Era chapter</button>';
+              }
+            }
+            crumb += "</div>";
+          }
+          const tmp = document.createElement("template");
+          tmp.innerHTML = pages[slug];
+          const secs = [...tmp.content.querySelectorAll('h2[id^="ev-"],h3[id^="ev-"]')];
+          let toc = "";
+          if (secs.length >= 2) {
+            toc =
+              '<details class="toc"><summary>Sections (' +
+              secs.length +
+              ')</summary><div class="toc-list">' +
+              secs
+                .map(
+                  (h) =>
+                    '<a href="#' +
+                    escapeText(h.id) +
+                    '">' +
+                    escapeText(h.textContent) +
+                    "</a>",
+                )
+                .join("") +
+              "</div></details>";
+          }
+          let chainNav = "";
+          const chain = D.companion?.chains?.[slug];
+          if (chain && (chain[0] || chain[1])) {
+            const pT = chain[0] ? compMeta.get(chain[0])?.title || chain[0] : "";
+            const nT = chain[1] ? compMeta.get(chain[1])?.title || chain[1] : "";
+            chainNav =
+              '<div class="era-nav">' +
+              (chain[0]
+                ? '<button data-ref="' + escapeText(chain[0]) + '">← ' + escapeText(pT) + "</button>"
+                : "<span></span>") +
+              (chain[1]
+                ? '<button data-ref="' + escapeText(chain[1]) + '">' + escapeText(nT) + " →</button>"
+                : "<span></span>") +
+              "</div>";
+          }
           show(
-            "Evidence · Anumāna",
-            "<article>" + pages[slug] + "</article>",
+            meta ? "Companion · " + meta.title.slice(0, 42) : "Atlas Companion",
+            "<article>" + crumb + toc + pages[slug] + chainNav + "</article>",
             true,
           );
           for (const a of body.querySelectorAll('a:not([href^="#"])')) {
@@ -1999,7 +2191,7 @@
           .sort((a, b) => a.period[0] - b.period[0]);
         const groups = new Map();
         for (const r of records) {
-          const key = [r.ref, status(r), r.note, r.sourceGrade].join("|");
+          const key = [r.ref, status(r), r.note].join("|");
           const group = groups.get(key) || { r, spans: [] };
           const last = group.spans.at(-1);
           if (last && last.period[1] >= r.period[0])
@@ -2008,13 +2200,12 @@
           groups.set(key, group);
         }
         show("Territorial evidence", "<h2>" + escapeText(D.names[id]) +
-          '</h2><button class="link" data-ref="' + escapeText(D.gradeGuide) + '">How grades work →</button>' +
+          '</h2><button class="link" data-ref="' + escapeText(D.gradeGuide) + '">Methodology &amp; grades →</button>' +
           [...groups.values()].sort((a, b) =>
             Number(b.spans.some(active)) - Number(a.spans.some(active))
           ).map(({ r, spans }) =>
             row({ ...r, name: spans.map(range).join(", ") },
-              [status(r), r.sourceGrade && "Original grade: " + r.sourceGrade,
-               r.note || r.ref.split("#ev-").pop().replaceAll("-", " ")]
+              [status(r), r.note || r.ref.split("#ev-").pop().replaceAll("-", " ")]
               .filter(Boolean).join(" · "))).join(""));
       }
       function inspect(x, overlap = []) {
@@ -2035,7 +2226,6 @@
             "</p><h3>" +
             escapeText(x.note) +
             "</h3>" +
-            (x.sourceGrade ? '<p>Reconstructed grade · original ' + escapeText(x.sourceGrade) + '</p>' : "") +
             '<button class="link" data-ref="' +
             x.ref +
             '">Read the evidence →</button>' +
@@ -2123,40 +2313,194 @@
       // Build the full-text index only on demand. Keep the initial map payload
       // independent of the length of the accompanying essays.
       let evidenceSections;
-      async function evidenceSearch() {
-        show("Evidence library",
-          '<input id="library" type="search" aria-label="Search evidence" placeholder="Find a passage, place or source"><div id="matches">Opening essays…</div>');
-        const box = $("library");
-        box.focus();
-        const token = ++request;
-        try {
-          const pages = await (articles ??= unpack(articleUrl));
-          if (request !== token || !box.isConnected) return;
-          if (!evidenceSections) {
-            evidenceSections = [];
-            const template = document.createElement("template");
-            for (const [slug, page] of Object.entries(pages)) {
-              if (slug.startsWith("source-")) continue;
-              const sections = page.split(/(?=<h[1-6] id="ev-)/);
-              for (const section of sections) {
-                template.innerHTML = section;
-                const heading = template.content.querySelector("h1,h2,h3,h4");
-                const title = heading?.textContent || slug.replaceAll("-", " ");
-                const content = template.content.textContent.replace(/\s+/g, " ").trim();
-                if (!content) continue;
-                const ref = slug + (heading?.id ? "#" + heading.id : "");
-                const sources = Array.from(template.content.querySelectorAll("a[href]"),
-                  a => a.getAttribute("href")).join(" ");
-                evidenceSections.push({name:title, ref, slug, content,
-                  key:normalize(content), extra:normalize(slug + " " + sources)});
+      let compOrigin = "all";
+      function companionRow(slug, title, sub) {
+        return (
+          '<button class="row" data-ref="' +
+          escapeText(slug) +
+          '"><span>' +
+          escapeText(title) +
+          (sub ? "<small>" + escapeText(sub) + "</small>" : "") +
+          "</span><em>›</em></button>"
+        );
+      }
+      function companionBrowser(mode = "overview") {
+        if (!D.companion) return evidenceSearch();
+        const [tab, sub] = mode.split(":");
+        const tabs = [
+          ["overview", "Overview"],
+          ["eras", "By Era"],
+          ["polities", "Polities A–Z"],
+          ["sources", "Sources"],
+          ["search", "Search"],
+        ];
+        const bar =
+          '<div class="comp-tabs">' +
+          tabs
+            .map(
+              ([k, lbl]) =>
+                '<button class="' +
+                (tab === k ? "on" : "") +
+                '" data-comp="' +
+                k +
+                '">' +
+                lbl +
+                "</button>",
+            )
+            .join("") +
+          "</div>";
+        const C = D.companion;
+        if (tab === "search") {
+          show(
+            "Atlas Companion",
+            bar +
+              '<input id="library" type="search" aria-label="Search evidence" placeholder="Find a passage, place or source"><div id="matches">Opening essays…</div>',
+          );
+          const box = $("library");
+          box.focus();
+          const token = ++request;
+          (articles ??= unpack(articleUrl))
+            .then((pages) => {
+              if (request !== token || !box.isConnected) return;
+              if (!evidenceSections) {
+                evidenceSections = [];
+                const template = document.createElement("template");
+                for (const [slug, page] of Object.entries(pages)) {
+                  if (slug.startsWith("source-")) continue;
+                  const sections = page.split(/(?=<h[1-6] id="ev-)/);
+                  for (const section of sections) {
+                    template.innerHTML = section;
+                    const heading = template.content.querySelector("h1,h2,h3,h4");
+                    const title = heading?.textContent || slug.replaceAll("-", " ");
+                    const content = template.content.textContent.replace(/\s+/g, " ").trim();
+                    if (!content) continue;
+                    const ref = slug + (heading?.id ? "#" + heading.id : "");
+                    const sources = Array.from(
+                      template.content.querySelectorAll("a[href]"),
+                      (a) => a.getAttribute("href"),
+                    ).join(" ");
+                    evidenceSections.push({
+                      name: title,
+                      ref,
+                      slug,
+                      content,
+                      key: normalize(content),
+                      extra: normalize(slug + " " + sources),
+                    });
+                  }
+                }
               }
-            }
-          }
-          evidenceResults(box.value);
-        } catch {
-          articles = null;
-          if (box.isConnected) $("matches").textContent = "Could not open the essays. Try again.";
+              evidenceResults(box.value);
+            })
+            .catch(() => {
+              articles = null;
+              if (box.isConnected)
+                $("matches").textContent = "Could not open the essays. Try again.";
+            });
+          return;
         }
+        let content = "";
+        if (tab === "overview") {
+          content =
+            "<h4>Guide &amp; methodology</h4>" +
+            C.guide.map(([s, t, , d]) => companionRow(s, t, d)).join("") +
+            "<h4>Era synthesis chapters (600 BCE – 1947 CE)</h4>" +
+            C.eras.map(([s, t, p, d]) => companionRow(s, t, p + " · " + d)).join("") +
+            "<h4>Greater India &amp; thematic studies</h4>" +
+            C.themes.map(([s, t, p, d]) => companionRow(s, t, p + " · " + d)).join("");
+        } else if (tab === "eras") {
+          const eid = sub || "m2";
+          const eRow = C.eras.find(([s]) => s === "era-" + eid) || C.eras[0];
+          const list = C.dossiers.filter(([, , e]) => e === eid);
+          content =
+            '<div class="comp-pills">' +
+            C.eras
+              .map(([s, , p]) => {
+                const k = s.slice(4);
+                return (
+                  '<button class="' +
+                  (k === eid ? "on" : "") +
+                  '" data-comp="eras:' +
+                  k +
+                  '">' +
+                  escapeText(p) +
+                  "</button>"
+                );
+              })
+              .join("") +
+            "</div><h4>Era chapter</h4>" +
+            companionRow(eRow[0], eRow[1], eRow[2] + " · " + eRow[3]) +
+            "<h4>Polity dossiers (" +
+            list.length +
+            ")</h4>" +
+            list.map(([s, t, , o]) => companionRow(s, t, o)).join("");
+        } else if (tab === "polities") {
+          compOrigin = sub || "all";
+          content =
+            '<input id="polFilter" type="search" aria-label="Filter polities" placeholder="Filter polity dossiers">' +
+            '<div class="comp-pills">' +
+            [
+              ["all", "All"],
+              ["native", "Native"],
+              ["naturalised", "Naturalised"],
+              ["foreign", "Foreign"],
+            ]
+              .map(
+                ([k, lbl]) =>
+                  '<button class="' +
+                  (compOrigin === k ? "on" : "") +
+                  '" data-comp="polities:' +
+                  k +
+                  '">' +
+                  lbl +
+                  "</button>",
+              )
+              .join("") +
+            '</div><div id="polList"></div>';
+        } else if (tab === "sources") {
+          content =
+            "<h4>Pramāṇa secondary studies (ins)</h4>" +
+            C.studies
+              .map(
+                ([path, label, cnt]) =>
+                  '<a class="row" href="https://indike.org/pramana/' +
+                  escapeText(path) +
+                  '" target="_blank" rel="noopener noreferrer"><span>' +
+                  escapeText(label) +
+                  "<small>" +
+                  escapeText(path) +
+                  " · cited in " +
+                  cnt +
+                  (cnt === 1 ? " essay" : " essays") +
+                  "</small></span><em>↗</em></a>",
+              )
+              .join("");
+        }
+        show("Atlas Companion", bar + content);
+        if (tab === "polities") {
+          renderPolities("");
+          $("polFilter").focus();
+        }
+      }
+      function renderPolities(qRaw) {
+        const q = normalize(qRaw.trim());
+        const list = (D.companion?.dossiers || []).filter(
+          ([s, t, , o]) =>
+            (compOrigin === "all" || o === compOrigin) &&
+            (!q || normalize(t + " " + s).includes(q)),
+        );
+        $("polList").innerHTML =
+          "<h4>" +
+          list.length +
+          " dossiers</h4>" +
+          list
+            .slice(0, 150)
+            .map(([s, t, e, o]) => companionRow(s, t, e.toUpperCase() + " · " + o))
+            .join("") +
+          (list.length > 150 ? "<p>Type to narrow results…</p>" : "");
+      }
+      function evidenceSearch() {
+        companionBrowser("search");
       }
       function evidenceResults(input) {
         if (!evidenceSections) return;
@@ -2225,6 +2569,10 @@
           e.target.setAttribute("value", e.target.value);
           evidenceResults(e.target.value);
         }
+        if (e.target.id === "polFilter") {
+          e.target.setAttribute("value", e.target.value);
+          renderPolities(e.target.value);
+        }
         if (e.target.id === "query") {
           e.target.setAttribute("value", e.target.value);
           results(e.target.value);
@@ -2250,7 +2598,8 @@
         } else if (a.getAttribute("href")?.startsWith("#")) {
           e.preventDefault();
           document.getElementById(a.hash.slice(1))?.scrollIntoView();
-        } else if (a.dataset.library) evidenceSearch();
+        } else if (a.dataset.comp) companionBrowser(a.dataset.comp);
+        else if (a.dataset.library) companionBrowser("search");
         else if (a.dataset.evidence) evidenceIndex(a.dataset.evidence);
         else if (a.dataset.trace) {
           trace(a.dataset.trace);
@@ -2341,6 +2690,9 @@
               : ""),
         );
       $("search").onclick = $("date").onclick = search;
+      $("companion").hidden = !D.companion;
+      $("companion").onclick = () => companionBrowser("overview");
+      $("compHome").onclick = () => companionBrowser("overview");
       $("chapters").onclick = () =>
         show(
           "Chapters",
@@ -2362,7 +2714,7 @@
             )
             .join("") +
             (D.gradeGuide ? '<button class="link" data-ref="' + escapeText(D.gradeGuide) + '">Evidence &amp; confidence →</button>' : "") +
-            "<h4>Reading the map</h4><p>Brighter fills indicate stronger evidence. Dots over a fill mark low confidence. Diagonal stripes show a claim, dispute or sphere of influence. Horizontal lines show revenue rights. A dotted wash with long dashed borders shows wider ascendancy. Switch it off to see the local courts. Battlements mark forts. A thin dotted outline can locate a historical region with no known ruler. Click a striped area to compare overlapping readings. Vassals share the overlord’s hue by default and have dashed borders. Pale dots locate capitals, turquoise dots mark cities, diamonds mark archaeological sites, gold squares locate literary ports, colored dots mark polities with no mapped boundary, and gold rings mark events in the selected year.</p><p>Modern districts approximate historical reach. Click blank land or Shift-click a territory to see the recorded sequence at that point. Arrows connect centres schematically. Campaigns use the court’s colour, trade is turquoise, transmission lilac and migration gold. Broken arrows are conjectural. Dates are estimates where sources disagree. Ranges show the first and last visible years.</p><h4>Sources</h4><p>Anumāna · Pramāṇa. Boundaries from GADM 4.1. Terrain, coasts and rivers from Natural Earth.</p><h4>Shortcuts</h4><p>G for regions · T for a guided tour · Space to play · ← → one year · / search · C presentation · Esc exit</p>",
+            "<h4>Reading the map</h4><p>Brighter fills indicate stronger evidence. Dots over a fill mark low confidence. Diagonal stripes show a claim, dispute or sphere of influence. Horizontal lines show revenue rights. A dotted wash with long dashed borders shows wider ascendancy. Switch it off to see the local courts. Battlements mark forts. A thin dotted outline can locate a historical region with no known ruler. Click a striped area to compare overlapping readings. Vassals share the overlord’s hue by default and have dashed borders. Pale dots locate capitals, turquoise dots mark cities, diamonds mark archaeological sites, gold squares locate literary ports, colored dots mark polities with no mapped boundary, and gold rings mark events in the selected year.</p><p>Modern districts approximate historical reach. Click blank land or Shift-click a territory to see the recorded sequence at that point. Arrows connect centres schematically. Campaigns use the court’s colour, trade is turquoise, transmission lilac and migration gold. Broken arrows are conjectural. Dates are estimates where sources disagree. Ranges show the first and last visible years.</p><h4>Sources</h4><p>Anumāna · Pramāṇa. Boundaries from GADM 4.1. Terrain, coasts and rivers from Natural Earth.</p><h4>Shortcuts</h4><p>E for Companion · G for regions · T for a guided tour · Space to play · ← → one year · / search · C presentation · Esc exit</p>",
         );
       let drag, frame;
       function redraw() {
@@ -2612,6 +2964,7 @@
         )
           return;
         if (e.key === "g" && D.views) $("compass").click();
+        if (e.key === "e" && D.companion) companionBrowser("overview");
         if (e.key === "t") tour();
         if (e.key === " ") {
           e.preventDefault();
