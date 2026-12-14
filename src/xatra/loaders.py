@@ -42,6 +42,7 @@ OVERPASS_API_URLS = [
 
 # Global file cache to avoid repeated disk reads
 _file_cache: Dict[str, Any] = {}
+_gadm_indices = {}
 _disputed_mapping_cache: Optional[Dict[str, Any]] = None
 _active_simplify_tolerance: Optional[float] = None
 OVERPASS_USER_AGENT = "xatra (+https://github.com/srajma/xatra)"
@@ -177,6 +178,7 @@ def clear_file_cache():
     """
     global _file_cache
     _file_cache.clear()
+    _gadm_indices.clear()
     global _disputed_mapping_cache
     _disputed_mapping_cache = None
     global _overpass_feature_collection_cache
@@ -772,6 +774,21 @@ def _overpass_elements_to_feature(
     return {"type": "Feature", "properties": cleaned_properties, "geometry": geometry}
 
 
+def _gadm_features(path, collection, level, key):
+    """Index a file once. Preserve exact, dotted and version-suffixed matches."""
+    cached = _gadm_indices.get((path, level))
+    if cached is None or cached[0] is not collection:
+        by_gid = {}
+        for feature in collection.get("features", []):
+            gid = str((feature.get("properties") or {}).get(f"GID_{level}", ""))
+            for i, char in enumerate(gid):
+                if char in "._":
+                    by_gid.setdefault(gid[:i], []).append(feature)
+            by_gid.setdefault(gid, []).append(feature)
+        cached = _gadm_indices[path, level] = (collection, by_gid)
+    return list(cached[1].get(key, ()))
+
+
 @time_debug("Load GADM-like data")
 def load_gadm_like(
     key: str,
@@ -812,15 +829,7 @@ def load_gadm_like(
             raise ValueError(f"Expected FeatureCollection in {path}")
         if level == 0:
             return fc
-        prefix = '.'.join(parts[:level+1])
-        gid_key = f"GID_{level}"
-        features = []
-        for feat in fc.get("features", []):
-            props = feat.get("properties", {}) or {}
-            gid = str(props.get(gid_key, ""))
-            # Use exact prefix matching with boundary check
-            if gid.startswith(prefix) and (len(gid) == len(prefix) or gid[len(prefix)] in ['.', '_']):
-                features.append(feat)
+        features = _gadm_features(path, fc, level, key)
         return {"type": "FeatureCollection", "features": features}
     
     # If not found, search in provided or computed find_in_gadm
@@ -836,15 +845,7 @@ def load_gadm_like(
                 if level == 0:
                     # For level 0, return all features from the country file
                     return fc
-                prefix = '.'.join(parts[:level+1])
-                gid_key = f"GID_{level}"
-                features = []
-                for feat in fc.get("features", []):
-                    props = feat.get("properties", {}) or {}
-                    gid = str(props.get(gid_key, ""))
-                    # Use exact prefix matching with boundary check
-                    if gid.startswith(prefix) and (len(gid) == len(prefix) or gid[len(prefix)] in ['.', '_']):
-                        features.append(feat)
+                features = _gadm_features(search_path, fc, level, key)
                 if features:  # If we found features, return them
                     return {"type": "FeatureCollection", "features": features}
     

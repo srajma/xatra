@@ -2,7 +2,10 @@ MANIFEST.in
 README.md
 pyproject.toml
 setup.py
+src/xatra/Lora-OFL.txt
 src/xatra/__init__.py
+src/xatra/chronicle.html
+src/xatra/chronicle.py
 src/xatra/colorseq.py
 src/xatra/data_installer.py
 src/xatra/debug_utils.py
@@ -11,6 +14,8 @@ src/xatra/geometry_cache.py
 src/xatra/hub.py
 src/xatra/icon.py
 src/xatra/loaders.py
+src/xatra/lora-latin-ext-wght-normal.woff2
+src/xatra/lora-latin-wght-normal.woff2
 src/xatra/paxmax.py
 src/xatra/pyplot.py
 src/xatra/render.py
@@ -34,6 +39,7 @@ src/xatra/icons/marker-icon.png
 src/xatra/icons/marker-shadow.png
 tests/test_adminrivers_labels.py
 tests/test_auto_focus.py
+tests/test_chronicle.py
 tests/test_colorseq.py
 tests/test_flag_intersection_polygonal_output.py
 tests/test_geometric_icons.py

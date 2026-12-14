@@ -46,7 +46,7 @@ def _unary_union_wrapper(geometries):
 
 
 @time_debug("Compute centroid")
-def _compute_centroid_for_geometry(geometry: Dict[str, Any]) -> Optional[List[float]]:
+def _compute_centroid_for_geometry(geometry: Dict[str, Any], *, geom=None) -> Optional[List[float]]:
     """Compute a label anchor for a GeoJSON (Multi)Polygon.
 
     Works on the largest part of the territory (so an empire with island
@@ -68,7 +68,8 @@ def _compute_centroid_for_geometry(geometry: Dict[str, Any]) -> Optional[List[fl
         from shapely import affinity
         from shapely.ops import polylabel
 
-        geom = shape(geometry)
+        if geom is None:
+            geom = shape(geometry)
         if geom.is_empty:
             return None
         parts = list(geom.geoms) if isinstance(geom, MultiPolygon) else [geom]
@@ -88,20 +89,19 @@ def _compute_centroid_for_geometry(geometry: Dict[str, Any]) -> Optional[List[fl
         centroid = simple.centroid
         best = pole
         if pole_depth > 0:
+            # The centroid wins unconditionally if it has enough room.
+            if simple.contains(centroid) and boundary.distance(centroid) >= 0.5 * pole_depth:
+                return [centroid.y, centroid.x / kx]
             n = 48
             xs, ys = np.meshgrid(np.linspace(minx, maxx, n), np.linspace(miny, maxy, n))
             xs, ys = xs.ravel(), ys.ravel()
             inside = shapely.contains_xy(simple, xs, ys)
             xs, ys = xs[inside], ys[inside]
-            centroid_inside = simple.contains(centroid)
-            candidates = list(zip(xs, ys)) + ([(centroid.x, centroid.y)] if centroid_inside else [])
-            points = shapely.points(np.array(candidates)) if candidates else []
-            depth = shapely.distance(boundary, points) if candidates else np.array([])
+            candidates = np.column_stack((xs, ys))
+            depth = shapely.distance(boundary, shapely.points(candidates))
             ok = depth >= 0.5 * pole_depth
-            if centroid_inside and ok[-1]:
-                best = centroid
-            elif ok.any():
-                cand = np.array(candidates)[ok]
+            if ok.any():
+                cand = candidates[ok]
                 d2 = (cand[:, 0] - centroid.x) ** 2 + (cand[:, 1] - centroid.y) ** 2
                 x, y = cand[int(np.argmin(d2))]
                 best = Point(x, y)
@@ -314,14 +314,14 @@ def paxmax_aggregate(flags_serialized: List[Dict[str, Any]], earliest_start: Opt
                 geom = union_territory.to_geometry()
                 geom = _polygonal_only(geom)
                 geom_dict = mapping(geom) if geom is not None else None
-                centroid = _compute_centroid_for_geometry(geom_dict) if geom_dict else None
+                centroid = _compute_centroid_for_geometry(geom_dict, geom=geom) if geom_dict else None
             elif geometries:
                 # Fallback to geometry union (legacy support)
                 geoms = [_to_shape(geom) for geom in geometries]
                 geom = _unary_union_wrapper([g for g in geoms if g is not None]) if geoms else None
                 geom = _polygonal_only(geom)
                 geom_dict = _mapping_wrapper(geom) if geom is not None else None
-                centroid = _compute_centroid_for_geometry(geom_dict) if geom_dict else None
+                centroid = _compute_centroid_for_geometry(geom_dict, geom=geom) if geom_dict else None
             else:
                 geom_dict = None
                 centroid = None
@@ -433,7 +433,7 @@ def paxmax_aggregate(flags_serialized: List[Dict[str, Any]], earliest_start: Opt
                     union_territory = Territory.union_territories(territories)
                     geom = _polygonal_only(union_territory.to_geometry())
                     geom_dict = mapping(geom) if geom is not None else None
-                    centroid = _compute_centroid_for_geometry(geom_dict) if geom_dict else None
+                    centroid = _compute_centroid_for_geometry(geom_dict, geom=geom) if geom_dict else None
                 elif geometries:
                     # Fallback to geometry union (legacy support)
                     geoms = [_to_shape(geom) for geom in geometries]
@@ -449,7 +449,7 @@ def paxmax_aggregate(flags_serialized: List[Dict[str, Any]], earliest_start: Opt
                     else:
                         geom_dict = None
                         
-                    centroid = _compute_centroid_for_geometry(geom_dict) if geom_dict else None
+                    centroid = _compute_centroid_for_geometry(geom_dict, geom=geom) if geom_dict else None
                 else:
                     geom_dict = None
                     centroid = None

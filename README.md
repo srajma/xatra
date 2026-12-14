@@ -1839,3 +1839,23 @@ The timing chart shows:
 - [x] efficiency and documentation
 - [x] [WONTFIX] make outline of rivers show on hover too -- need rivers to be grouped for that
 - [x] [WONTFIX] Point labels should align to exact position. It's OK, just set margins
+
+## Precompiled historical atlases
+
+`xatra.chronicle.export(data, articles, relief, output, split=False)` writes a
+portable interactive canvas atlas for a large, trusted chronology. Set
+`split=True` on a website to load the compressed article archive on demand.
+Serve the resulting HTML and binary together. Use a modern browser with
+DecompressionStream. The [India example](https://github.com/srajma/xatra-maps/tree/master/maps/india)
+includes the Xatra territory compiler, data schema in build.py and browser checks.
+
+The data dictionary has title, start, end, year, center, width and height (in
+degrees), bounds [west, south, east, north] of a plate carrée WebP relief,
+seas [latitude, longitude, label], names and colors keyed by polity ID, and
+arrays of regions, shapes, capitals, rulers, events and chapters. Each shape
+stores area, anchor [latitude, longitude] and an SVG path in thousandths of a
+degree (east positive, south positive). A region references a shape by index
+or supplies a position. Article keys are slugs and values are trusted HTML.
+Records link to a slug or slug#anchor via ref. Dates are annual, negative for
+BCE with no year zero. Periods exclude their end year. Events of rank 3 or
+higher form a guided tour. The exporter is independent of the Leaflet editor.
