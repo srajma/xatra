@@ -460,6 +460,15 @@
       overflow-wrap: anywhere;
       padding: 1vw;
     }
+    article .assessment, article .edition {
+      border-left: 2px solid #ffc572;
+      background: #163442;
+      padding: 10px 14px;
+      font: 13px/1.65 system-ui,sans-serif;
+      color: #deedf1;
+    }
+    article .assessment summary { cursor: pointer }
+    article .assessment b { color: #ffdc99 }
     article p {
       color: inherit;
       margin: 1em 0;
@@ -839,6 +848,7 @@
     Control <span></span><br />Vassal <span style="border-style: dashed"></span
     ><br />Low confidence <span class="low"></span><br />Claim or dispute
     <span class="dash"></span>
+    <div id="reachKey" hidden>Wider ascendancy <span style="border:1px dashed #fce1b0"></span></div>
     <div id="revenueKey" hidden>Revenue rights <span style="background:repeating-linear-gradient(transparent 0 2px,#ffc679 2px 3px)"></span></div>
     <div id="sitesKey" hidden>Excavation　<big style="color:#90f5ed">◆</big><br>Literary port　<big style="color:#ffd084">■</big></div>
   </button>
@@ -987,6 +997,7 @@
         Events: true,
         "Group vassals by overlord": true,
         "Claims and disputes": true,
+        ...(D.regions.some(x => x.status === "ascendancy") ? { "Wider ascendancy": true } : {}),
         "Revenue rights": true,
         "Interpolated territory": true,
         ...(D.gradeGuide ? { "Original evidence grades": false } : {}),
@@ -1000,6 +1011,7 @@
       const grade = (x) =>
         (layers["Original evidence grades"] && x.sourceGrade) || x.confidence;
       const visible = (x) =>
+        (x.status !== "ascendancy" || layers["Wider ascendancy"]) &&
         (layers["Revenue rights"] || x.status !== "revenue") &&
         (layers["Interpolated territory"] || (!x.inferred && x.status !== "interpolated")) &&
         (layers["Historical regions"] || x.status !== "region") &&
@@ -1085,6 +1097,8 @@
       function status(x) {
         if (x.kind) return (x.symbol || x.kind) + " · " + x.confidence + " confidence";
         if (x.status === "region") return "Historical region · ruler uncertain";
+        if (x.status === "ascendancy")
+          return "Wider ascendancy · " + grade(x) + " confidence";
         if (x.status === "sphere")
           return "Regional centre · " + grade(x) + " confidence";
         if (x.status === "interpolated")
@@ -1281,16 +1295,18 @@
           const faint = grade(x) === "low";
           c.globalAlpha =
             x.status === "region"
-              ? 0.21
+              ? 0.55
+              : x.status === "ascendancy"
+                ? (faint ? 0.53 : 0.68)
               : disputed
-                ? (x.status === "revenue" ? 0.36 : faint ? 0.06 : 0.2)
+                ? (x.status === "revenue" ? 0.48 : faint ? 0.06 : 0.2)
                 : grade(x) === "low"
-                  ? 0.38
+                  ? 0.52
                   : grade(x) === "medium"
                     ? 0.75
                     : 0.9;
           c.fill(p, "evenodd");
-          if (faint && !disputed && x.status !== "region" && !x.context) {
+          if (x.status === "ascendancy" || (faint && !disputed && x.status !== "region" && !x.context)) {
             c.save();
             c.clip(p, "evenodd");
             c.setTransform(ratio, 0, 0, ratio, 0, 0);
@@ -1320,7 +1336,9 @@
           }
           c.globalAlpha = 1;
           c.setLineDash(
-            guide(x)
+            x.status === "ascendancy"
+              ? [7 / s, 4 / s]
+              : guide(x)
               ? [1 / s, 3 / s]
               : disputed
                 ? [4 / s, 3 / s]
@@ -1380,7 +1398,11 @@
         function dot(e, size, fill, stroke) {
           const [x, y] = point(pos(e));
           c.beginPath();
-          if (e.symbol === "Literary port")
+          if (e.symbol === "Fort") {
+            for (const [dx, dy] of [[-1,1],[-1,-1],[-.5,-1],[-.5,-.4],[0,-.4],[0,-1],[.5,-1],[.5,-.4],[1,-.4],[1,1]])
+              c.lineTo(x + size * dx, y + size * dy);
+            c.closePath();
+          } else if (e.symbol === "Literary port")
             c.rect(x - size, y - size, size * 2, size * 2);
           else if (e.symbol === "Archaeological site") {
             c.moveTo(x, y - size);
@@ -1397,8 +1419,8 @@
           hits.push([x, y, Math.max(size + 4, 7), e]);
         }
         for (const e of cities)
-          dot(e, e.symbol && e.symbol !== "Urban continuity" ? 4.2 : scale > 36 ? 2.6 : 1.9,
-            e.symbol === "Literary port" ? "#ffd084" : "#90f5ed", "#163c47");
+          dot(e, e.symbol === "Fort" ? (scale > 55 ? 6 : 3) : e.symbol && e.symbol !== "Urban continuity" ? 4.2 : scale > 36 ? 2.6 : 1.9,
+            e.symbol === "Fort" ? "#fff1c8" : e.symbol === "Literary port" ? "#ffd084" : "#90f5ed", "#163c47");
         if (layers.Capitals)
           for (const e of seats) dot(e, zoom > 2 ? 3 : 2, "#fff6ca", "#342119");
         for (const e of areas)
@@ -1412,8 +1434,8 @@
               occupied.push([x, y, 18, 18]);
             }
         const seen = new Set();
-        function label(e, text, fontSize, capital = false) {
-          let [x, y] = point(pos(e));
+        function label(e, text, fontSize, capital = false, anchor = e) {
+          let [x, y] = point(pos(anchor));
           if (capital || !area(e)) y += 12;
           c.letterSpacing = fontSize >= 18 ? "2px" : "0.25px";
           c.font =
@@ -1432,7 +1454,7 @@
               if (!other) return false;
               y += other;
             } else {
-            if (!area(e) || (fontSize < 16 && e.status !== "occupation")) return false;
+            if (!area(e) || (fontSize < 16 && !["occupation", "region"].includes(e.status))) return false;
             // Keep a large realm's name on its main extent when a marker
             // occupies the anchor. Only shift to another interior point.
             const offsets = [-1, 1, -2, 2].map((n) => n * fontSize);
@@ -1441,7 +1463,7 @@
             const dy = offsets.find(
               (offset) =>
                 c.isPointInPath(
-                  path(e.shape),
+                  path(anchor.shape),
                   (x - left) / s,
                   (y + offset - top) / s,
                   "evenodd",
@@ -1482,6 +1504,39 @@
           hits.push([x, y, fontSize / 2 + 2, e, w / 2]);
           return true;
         }
+        // Composed empires need a label over the centre of their holdings.
+        // Snap the weighted centre to an actual member, never to an empty gap.
+        const imperial = layers["Group vassals by overlord"] && scale < 34;
+        if (layers.Names && imperial) {
+          const groups = new Map();
+          for (const e of areas) {
+            if (!area(e) || guide(e) || contested(e) || ["revenue","ascendancy"].includes(e.status)) continue;
+            const id = head(e);
+            if (traceId && id !== traceId) continue;
+            if (!groups.has(id)) groups.set(id, { mass: 0, lat: 0, lon: 0, parts: [] });
+            const g = groups.get(id);
+            const [lat, lon] = pos(e);
+            g.lat += lat * area(e);
+            g.lon += lon * area(e);
+            g.mass += area(e);
+            g.parts.push(e);
+          }
+          for (const [id, g] of [...groups].sort((a,b) => b[1].mass - a[1].mass)) {
+            const span = Math.sqrt(g.mass) * scale;
+            if (span < 115 || !g.parts.some(e => e.id !== id)) continue;
+            const ruler = g.parts.find(e => e.id === id);
+            if (!ruler) continue;
+            const dist = e => Math.hypot(pos(e)[0]-g.lat/g.mass, pos(e)[1]-g.lon/g.mass);
+            const name = ruler.name.split(" (")[0].toUpperCase();
+            const size = clamp(Math.round(11 + span * 0.06), 15, name.length > 12 ? 21 : 28);
+            for (const member of g.parts.sort((a,b) => dist(a)-dist(b))) {
+              if (label(ruler, name, size, false, member)) {
+                seen.add(id);
+                break;
+              }
+            }
+          }
+        }
         if (layers.Names)
           for (const e of [...areas].sort(
             (a, b) => Number(guide(a)) - Number(guide(b)),
@@ -1501,8 +1556,9 @@
               )
                 continue;
             }
-            if (contested(e) || e.status === "revenue" || seen.has(e.id)) continue;
+            if (e.status === "ascendancy" || contested(e) || e.status === "revenue" || seen.has(e.id)) continue;
             const span = Math.sqrt(area(e)) * scale;
+            if (imperial && !traceId && e.id !== selected && span < (head(e) !== e.id ? 55 : 29) && e.status !== "occupation") continue;
             if (span < (e.context ? 14 : 17) && scale < 32 && e.id !== selected && e.status !== "occupation")
               continue;
             const size =
@@ -1513,7 +1569,9 @@
               ? (D.names[e.id] || e.name)
               : scale >= 34 && !e.subtitle ? e.name : e.name.split(" (")[0];
             const text = size >= 18 ? name.toUpperCase() : name;
-            if (label(e, text, size)) seen.add(e.id);
+            if (label(e, text, size) ||
+                (name.includes(" (") && label(e, name.split(" (")[0], size)))
+              seen.add(e.id);
           }
         if (layers.Capitals)
           for (const e of seats)
@@ -1644,7 +1702,7 @@
         const chapters = D.chapters.filter(active);
         function priority(x) {
           return (
-            { region: -3, sphere: -2, interpolated: -1, revenue: 1, occupation: 2 }[x.status] ??
+            { region: -3, sphere: -2, interpolated: -1, revenue: 1, ascendancy: 2, occupation: 3 }[x.status] ??
             (contested(x) ? 1 : 0)
           );
         }
@@ -1712,6 +1770,7 @@
         const sites = cities.filter(inFrame);
         const outside = areas.filter((x) => x.context && inFrame(x))
           .filter((x, i, list) => list.findIndex((a) => a.id === x.id && a.ref === x.ref) === i);
+        $("reachKey").hidden = !areas.some((x) => x.status === "ascendancy");
         $("revenueKey").hidden = !areas.some((x) => x.status === "revenue");
         $("sitesKey").hidden = !sites.some((x) => x.symbol === "Literary port" || x.symbol === "Archaeological site");
         $("chapter").textContent = far ? view[0] : baseTitle;
@@ -2303,7 +2362,7 @@
             )
             .join("") +
             (D.gradeGuide ? '<button class="link" data-ref="' + escapeText(D.gradeGuide) + '">Evidence &amp; confidence →</button>' : "") +
-            "<h4>Reading the map</h4><p>Brighter fills indicate stronger evidence. Dots over a fill mark low confidence. Diagonal stripes show a claim, dispute or sphere of influence. Horizontal lines show revenue rights. A thin dotted outline can locate a historical region with no known ruler. Click a striped area to compare overlapping readings. Vassals share the overlord’s hue by default and have dashed borders. Pale dots locate capitals, turquoise dots mark cities, diamonds mark archaeological sites, gold squares locate literary ports, colored dots mark polities with no mapped boundary, and gold rings mark events in the selected year.</p><p>Modern districts approximate historical reach. Click blank land or Shift-click a territory to see the recorded sequence at that point. Arrows connect centres schematically. Campaigns use the court’s colour, trade is turquoise, transmission lilac and migration gold. Broken arrows are conjectural. Dates are estimates where sources disagree. Ranges show the first and last visible years.</p><h4>Sources</h4><p>Anumāna · Pramāṇa. Boundaries from GADM 4.1. Terrain, coasts and rivers from Natural Earth.</p><h4>Shortcuts</h4><p>G for regions · T for a guided tour · Space to play · ← → one year · / search · C presentation · Esc exit</p>",
+            "<h4>Reading the map</h4><p>Brighter fills indicate stronger evidence. Dots over a fill mark low confidence. Diagonal stripes show a claim, dispute or sphere of influence. Horizontal lines show revenue rights. A dotted wash with long dashed borders shows wider ascendancy. Switch it off to see the local courts. Battlements mark forts. A thin dotted outline can locate a historical region with no known ruler. Click a striped area to compare overlapping readings. Vassals share the overlord’s hue by default and have dashed borders. Pale dots locate capitals, turquoise dots mark cities, diamonds mark archaeological sites, gold squares locate literary ports, colored dots mark polities with no mapped boundary, and gold rings mark events in the selected year.</p><p>Modern districts approximate historical reach. Click blank land or Shift-click a territory to see the recorded sequence at that point. Arrows connect centres schematically. Campaigns use the court’s colour, trade is turquoise, transmission lilac and migration gold. Broken arrows are conjectural. Dates are estimates where sources disagree. Ranges show the first and last visible years.</p><h4>Sources</h4><p>Anumāna · Pramāṇa. Boundaries from GADM 4.1. Terrain, coasts and rivers from Natural Earth.</p><h4>Shortcuts</h4><p>G for regions · T for a guided tour · Space to play · ← → one year · / search · C presentation · Esc exit</p>",
         );
       let drag, frame;
       function redraw() {
