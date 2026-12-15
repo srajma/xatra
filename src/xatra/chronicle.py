@@ -19,9 +19,10 @@ def pack(obj):
     return gzip.compress(raw.encode(), compresslevel=7, mtime=0)
 
 
-def export(data, articles, relief, output, *, split=False, terms=None):
+def export(data, articles, relief, output, *, split=False, terms=None, template=None):
     """Write one offline HTML, or defer article download with split=True.
 
+    A custom template string may use the same @@ placeholders for static atlases.
     Article values are trusted editorial HTML. Shape paths are in thousandths
     of a degree, x east and y south. Positions are [latitude, longitude].
     Periods use Xatra's inclusive start and exclusive end.
@@ -44,7 +45,8 @@ def export(data, articles, relief, output, *, split=False, terms=None):
             (output.parent / terms_url).write_bytes(blob)
         else:
             terms_url = "data:application/octet-stream;base64," + encode(blob)
-    template = (ROOT / "chronicle.html").read_text()
+    if template is None:
+        template = (ROOT / "chronicle.html").read_text()
     result = (
         template.replace("@@TITLE@@", html.escape(data["title"]))
         .replace(
