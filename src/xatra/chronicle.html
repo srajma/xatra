@@ -1102,6 +1102,8 @@
         Migration: true,
         "Historical regions": true,
         "Outer centres": true,
+        ...(D.rivers?.length ? { Rivers: true } : {}),
+        ...(D.ranges?.length ? { Mountains: false } : {}),
         Names: true,
         Capitals: true,
         Events: true,
@@ -1275,6 +1277,234 @@
           (clean ? height / 2 : mobile ? height / 2 - 23 : h / 2) +
           view[1] * scale +
           panY;
+      }
+      // Physical layers: named rivers and mountain ranges. They do not change
+      // with the year. Paths share the territory units (thousandths of a degree).
+      let geoFocus = null;
+      const geoPath = (x) => (x.p2d ??= new Path2D(x.path));
+      const rivers = () => (layers.Rivers ? D.rivers || [] : []);
+      const ranges = () => (layers.Mountains ? D.ranges || [] : []);
+      const riverRank = () => (scale >= 44 ? 3 : scale >= 19 ? 2 : 1);
+      const rangeRank = () => (scale >= 40 ? 3 : scale >= 17 ? 2 : 1);
+      const onScreen = ([w, s, e, n]) =>
+        left + e * scale > 0 && left + w * scale < width &&
+        top - s * scale > 0 && top - n * scale < height;
+      // The layer is drawn once into its own canvas and reused while the view,
+      // the hovered line and the layers stay the same (year changes, polity hovers).
+      // While the map is dragged the picture is shifted, and redrawn now and then.
+      let geoCache = null,
+        panning = false;
+      function geoLayer(c) {
+        if (!rivers().length && !ranges().length) return;
+        const key = [scale, width, height, ratio, layers.Rivers, layers.Mountains];
+        const hot = hover?.geo ? hover : null;
+        const same =
+          geoCache &&
+          geoCache.hot === hot &&
+          geoCache.focus === geoFocus &&
+          geoCache.key.every((v, i) => v === key[i]);
+        if (same && geoCache.left === left && geoCache.top === top) {
+          c.drawImage(geoCache.canvas, 0, 0, width, height);
+          return;
+        }
+        if (same && panning && performance.now() - geoCache.time < 120) {
+          c.drawImage(geoCache.canvas, left - geoCache.left, top - geoCache.top, width, height);
+          return;
+        }
+        const cv = geoCache?.canvas || document.createElement("canvas");
+        cv.width = Math.round(width * ratio);
+        cv.height = Math.round(height * ratio);
+        const g = cv.getContext("2d");
+        g.setTransform(ratio, 0, 0, ratio, 0, 0);
+        g.translate(left, top);
+        g.scale(scale / 1000, scale / 1000);
+        drawGeography(g, scale / 1000);
+        geoCache = { canvas: cv, key, hot, focus: geoFocus, left, top, time: performance.now() };
+        c.drawImage(geoCache.canvas, 0, 0, width, height);
+      }
+      function drawGeography(c, s) {
+        const grow = clamp(scale / 26, 0.5, 1.5);
+        c.lineCap = "round";
+        c.lineJoin = "round";
+        for (const x of ranges()) {
+          if (!x.path || !onScreen(x.box)) continue;
+          const p = geoPath(x),
+            hot = hover === x || geoFocus === x,
+            band = clamp(scale * 0.22, 5, 15) * (x.rank === 1 ? 1 : 0.8);
+          c.lineCap = "round";
+          c.globalAlpha = hot ? 0.42 : 0.26;
+          c.strokeStyle = "#1c1008";
+          c.lineWidth = band / s;
+          c.stroke(p);
+          // Short butt-ended dashes across a wide stroke read as ridge hachures.
+          c.lineCap = "butt";
+          c.globalAlpha = hot ? 0.95 : 0.62;
+          c.strokeStyle = "#ecd09a";
+          c.lineWidth = (band * 0.85) / s;
+          c.setLineDash([1.2 / s, 3.2 / s]);
+          c.stroke(p);
+          c.lineCap = "round";
+          c.setLineDash(x.cert === "certain" ? [] : [5 / s, 4 / s]);
+          c.lineWidth = (hot ? 1.8 : 1.1) / s;
+          c.globalAlpha = 0.95;
+          c.stroke(p);
+          c.setLineDash([]);
+        }
+        c.globalAlpha = 1;
+        // Minor rivers join in as the map is enlarged, so a phone-sized India stays legible.
+        const shown = rivers().filter(
+          (x) => onScreen(x.box) && (x.rank < 3 || scale >= 15 || hover === x || geoFocus === x),
+        );
+        for (const pass of [0, 1])
+          for (const x of shown) {
+            const hot = hover === x || geoFocus === x;
+            const w = ([2.1, 1.55, 1.1][x.rank - 1] || 1.1) * grow * (hot ? 1.5 : 1);
+            c.setLineDash(
+              x.former ? [1.2 / s, 3.6 / s] : x.cert === "disputed" ? [6 / s, 4 / s] : [],
+            );
+            if (!pass) {
+              c.lineWidth = (w + clamp(scale / 14, 0.8, 1.6)) / s;
+              c.strokeStyle = x.former ? "#0620295e" : "#061d29a0";
+            } else {
+              c.lineWidth = w / s;
+              c.strokeStyle = hot ? "#e4f8ff" : x.former ? "#a9d7e6" : "#86cfee";
+            }
+            c.stroke(geoPath(x));
+          }
+        // Rival courses of a disputed river appear on top while it is in focus.
+        for (const x of shown)
+          if ((hover === x || geoFocus === x) && x.alts)
+            for (const a of x.alts) {
+              c.setLineDash([6 / s, 5 / s]);
+              c.lineWidth = 4 / s;
+              c.strokeStyle = "#1a0d04d0";
+              c.stroke(geoPath(a));
+              c.lineWidth = 2.2 / s;
+              c.strokeStyle = "#ff8f4a";
+              c.stroke(geoPath(a));
+            }
+        c.setLineDash([]);
+      }
+      // A label follows its line, sitting just above it. Steep stretches get a
+      // horizontal label beside the line instead.
+      function geoLabel(c, e, text, size, fits, labelLeft, ink, font) {
+        for (const [lat, lon, deg] of e.anchors || []) {
+          const [x, y] = point([lat, lon]);
+          if (x < labelLeft || x > width || y < 0 || y > height - 40) continue;
+          c.font = font + size + "px Lora,serif";
+          const w = c.measureText(text).width;
+          let a = (deg * Math.PI) / 180,
+            cx,
+            cy;
+          if (Math.abs(a) > 1.05) {
+            a = 0;
+            cx = x + w / 2 + 6;
+            cy = y;
+          } else {
+            cx = x + Math.sin(a) * size * 0.8;
+            cy = y - Math.cos(a) * size * 0.8;
+          }
+          const bw = Math.abs(w * Math.cos(a)) + Math.abs(size * Math.sin(a)),
+            bh = Math.abs(w * Math.sin(a)) + Math.abs(size * Math.cos(a));
+          if (cy - bh / 2 < 4 || cy + bh / 2 > height - 40 || !fits(cx, cy, bw, bh)) continue;
+          c.save();
+          c.translate(cx, cy);
+          c.rotate(a);
+          c.lineJoin = "round";
+          c.lineWidth = 3;
+          c.strokeStyle = "#0b1a24c0";
+          c.strokeText(text, 0, 0);
+          c.fillStyle = ink;
+          c.fillText(text, 0, 0);
+          c.restore();
+          hits.push([cx, cy, bh / 2 + 2, e, bw / 2]);
+          return true;
+        }
+        return false;
+      }
+      function geoLabels(c, fits, labelLeft) {
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        const rr = rangeRank(),
+          vr = riverRank();
+        c.letterSpacing = "1.6px";
+        for (const x of ranges()) {
+          if (x.pos) {
+            const [px, py] = point(x.pos);
+            if (px < labelLeft || px > width || py < 0 || py > height) continue;
+            c.beginPath();
+            c.moveTo(px, py - 5);
+            c.lineTo(px + 5, py + 4);
+            c.lineTo(px - 5, py + 4);
+            c.closePath();
+            c.fillStyle = hover === x || geoFocus === x ? "#fff4d2" : "#f2d6a2";
+            c.fill();
+            c.strokeStyle = "#24160c";
+            c.lineWidth = 1.2;
+            c.stroke();
+            hits.push([px, py, 7, x]);
+          }
+          if (x.rank <= rr || geoFocus === x || hover === x)
+            geoLabel(
+              c, x,
+              x.name.toUpperCase() + (x.cert === "disputed" ? " ?" : ""),
+              x.rank === 1 ? 12 : 11, fits, labelLeft, "#f6deb0", "italic 600 ",
+            );
+        }
+        c.letterSpacing = "0.3px";
+        for (const x of rivers()) {
+          if ((x.rank > vr || (x.former && x.rank === 3)) && geoFocus !== x && hover !== x) continue;
+          if (!onScreen(x.box)) continue;
+          const name =
+            x.name + (x.former ? " (old course)" : x.cert === "disputed" ? " ?" : "");
+          const full = scale >= 52 && x.modern ? name + " · " + x.modern : name;
+          const size = x.rank === 1 ? 13 : x.rank === 2 ? 12 : 11;
+          geoLabel(c, x, full, size, fits, labelLeft, "#bfe9fb", "italic 500 ") ||
+            (full !== name && geoLabel(c, x, name, size, fits, labelLeft, "#bfe9fb", "italic 500 "));
+        }
+        c.letterSpacing = "0px";
+      }
+      function pickGeography(x, y) {
+        const lon = (x - left) / scale,
+          lat = (top - y) / scale,
+          slack = 10 / scale;
+        ctx.save();
+        ctx.resetTransform();
+        let found = null;
+        const near = (f) =>
+          f.path &&
+          lon > f.box[0] - slack && lon < f.box[2] + slack &&
+          lat > f.box[1] - slack && lat < f.box[3] + slack;
+        for (const [list, w] of [[rivers(), 9], [ranges(), 14]]) {
+          ctx.lineWidth = (w * 1000) / scale;
+          found = list.find(
+            (f) =>
+              near(f) &&
+              ctx.isPointInStroke(
+                geoPath(f),
+                ((x - left) * 1000) / scale,
+                ((y - top) * 1000) / scale,
+              ),
+          );
+          if (found) break;
+        }
+        ctx.restore();
+        return found;
+      }
+      function geoTip(x) {
+        return (
+          "<strong>" +
+          escapeText(x.name) +
+          "</strong><small>" +
+          escapeText(
+            [x.modern, x.former ? "former course" : x.cert === "certain" ? "" : x.cert + " identification"]
+              .filter(Boolean)
+              .join(" · "),
+          ) +
+          "</small><p>" +
+          escapeText(x.tip || "") +
+          '</p><span class="link">Click for names, texts and identification →</span>'
+        );
       }
       function drawRoutes(c) {
         let svg = "";
@@ -1474,6 +1704,7 @@
             c.stroke(path(x.shape));
           }
         c.restore();
+        geoLayer(c);
         drawRoutes(c);
         hits = [];
         const labelLeft = width <= 760 || document.body.classList.contains("clean")
@@ -1690,6 +1921,7 @@
               label(e, e.name.split(" (")[0], 12, true);
         for (const e of cities)
           if (scale > 13 || e.confidence === "high") label(e, e.name, 11, true);
+        geoLabels(c, fits, labelLeft);
         c.letterSpacing = "0px";
       }
       function at(x, y) {
@@ -1720,7 +1952,7 @@
         ctx.lineWidth = 12;
         const crossing = tracks.findLast(([p]) => ctx.isPointInStroke(p, x, y));
         ctx.restore();
-        return crossing?.[1] || at(x, y)[0];
+        return crossing?.[1] || pickGeography(x, y) || at(x, y)[0];
       }
       function row(x, sub = "", jump = false, extra = "") {
         return (
@@ -2308,6 +2540,16 @@
             );
             if (seen.size >= 80) break;
           }
+        if (q.length > 1)
+          for (const [kind, list] of [["Rivers", D.rivers || []], ["Mountains", D.ranges || []]])
+            list.forEach((x, i) => {
+              if (normalize(x.name + " " + (x.names || "") + " " + (x.modern || "")).includes(q))
+                html +=
+                  '<button class="row" data-geo="' + kind + ":" + i + '"><i style="--c:' +
+                  (kind === "Rivers" ? "#86cfee" : "#f2d6a2") + '"></i><span>' +
+                  escapeText(x.name) + "<small>" + escapeText(x.modern || kind) +
+                  "</small></span><em>›</em></button>";
+            });
         $("results").innerHTML = html || "<p>No matches</p>";
       }
       // Build the full-text index only on demand. Keep the initial map payload
@@ -2601,6 +2843,24 @@
         } else if (a.dataset.comp) companionBrowser(a.dataset.comp);
         else if (a.dataset.library) companionBrowser("search");
         else if (a.dataset.evidence) evidenceIndex(a.dataset.evidence);
+        else if (a.dataset.geo) {
+          // Show a river or range: switch its layer on and frame it.
+          const [kind, i] = a.dataset.geo.split(":");
+          const x = (kind === "Rivers" ? D.rivers : D.ranges)[+i];
+          layers[kind] = true;
+          panel.close();
+          const [w, so, e, n] = x.box;
+          view = views[0];
+          zoom = 1;
+          panX = panY = 0;
+          layout();
+          zoom = clamp(Math.min(view[3] / Math.max(3, (e - w) * 1.8), view[4] / Math.max(3, (n - so) * 1.8)), 1, 5);
+          layout();
+          panX = (view[2] - (w + e) / 2) * scale;
+          panY = ((so + n) / 2 - view[1]) * scale;
+          geoFocus = x;
+          draw();
+        }
         else if (a.dataset.trace) {
           trace(a.dataset.trace);
           panel.close();
@@ -2714,7 +2974,9 @@
             )
             .join("") +
             (D.gradeGuide ? '<button class="link" data-ref="' + escapeText(D.gradeGuide) + '">Evidence &amp; confidence →</button>' : "") +
-            "<h4>Reading the map</h4><p>Brighter fills indicate stronger evidence. Dots over a fill mark low confidence. Diagonal stripes show a claim, dispute or sphere of influence. Horizontal lines show revenue rights. A dotted wash with long dashed borders shows wider ascendancy. Switch it off to see the local courts. Battlements mark forts. A thin dotted outline can locate a historical region with no known ruler. Click a striped area to compare overlapping readings. Vassals share the overlord’s hue by default and have dashed borders. Pale dots locate capitals, turquoise dots mark cities, diamonds mark archaeological sites, gold squares locate literary ports, colored dots mark polities with no mapped boundary, and gold rings mark events in the selected year.</p><p>Modern districts approximate historical reach. Click blank land or Shift-click a territory to see the recorded sequence at that point. Arrows connect centres schematically. Campaigns use the court’s colour, trade is turquoise, transmission lilac and migration gold. Broken arrows are conjectural. Dates are estimates where sources disagree. Ranges show the first and last visible years.</p><h4>Sources</h4><p>Anumāna · Pramāṇa. Boundaries from GADM 4.1. Terrain, coasts and rivers from Natural Earth.</p><h4>Shortcuts</h4><p>E for Companion · G for regions · T for a guided tour · Space to play · ← → one year · / search · C presentation · Esc exit</p>",
+            "<h4>Reading the map</h4><p>Brighter fills indicate stronger evidence. Dots over a fill mark low confidence. Diagonal stripes show a claim, dispute or sphere of influence. Horizontal lines show revenue rights. A dotted wash with long dashed borders shows wider ascendancy. Switch it off to see the local courts. Battlements mark forts. A thin dotted outline can locate a historical region with no known ruler. Click a striped area to compare overlapping readings. Vassals share the overlord’s hue by default and have dashed borders. Pale dots locate capitals, turquoise dots mark cities, diamonds mark archaeological sites, gold squares locate literary ports, colored dots mark polities with no mapped boundary, and gold rings mark events in the selected year.</p><p>Modern districts approximate historical reach. Click blank land or Shift-click a territory to see the recorded sequence at that point. Arrows connect centres schematically. Campaigns use the court’s colour, trade is turquoise, transmission lilac and migration gold. Broken arrows are conjectural. Dates are estimates where sources disagree. Ranges show the first and last visible years.</p>" +
+            (D.rivers ? "<p>Blue lines are rivers under their names in the texts. A dashed line with ? marks a disputed identification, and hovering shows the rival candidates in orange. Dotted blue lines are former courses. Ridged bands are mountain ranges, dashed where the identification is uncertain. Click one for its names, texts and the scholars' identifications.</p>" : "") +
+            "<h4>Sources</h4><p>Anumāna · Pramāṇa. Boundaries from GADM 4.1. Terrain, coasts and rivers from Natural Earth" + (D.rivers ? ". Named rivers from OpenStreetMap and Natural Earth" : "") + ".</p><h4>Shortcuts</h4><p>E for Companion · G for regions · T for a guided tour · Space to play · ← → one year · / search · C presentation · Esc exit</p>",
         );
       let drag, frame;
       function redraw() {
@@ -2760,6 +3022,7 @@
           if (drag.moved) {
             panX = drag.a + dx;
             panY = drag.b + dy;
+            panning = true;
             redraw();
           }
           return;
@@ -2778,7 +3041,7 @@
         map.style.cursor = item ? "pointer" : "grab";
         tip.hidden = !item;
         if (item) {
-          tip.innerHTML =
+          tip.innerHTML = item.geo ? geoTip(item) :
             "<strong>" +
             escapeText(item.name) +
             "</strong>" +
@@ -2805,8 +3068,13 @@
             (e.clientX - left) / scale,
           ];
           const item = pick(e.clientX, e.clientY);
+          if (!item?.geo && geoFocus) geoFocus = null;
           if (e.shiftKey) localHistory();
-          else if (item)
+          else if (item?.geo) {
+            geoFocus = item;
+            draw();
+            read(item.ref);
+          } else if (item)
             inspect(
               item,
               at(e.clientX, e.clientY).filter(
@@ -2819,6 +3087,8 @@
             localHistory();
           }
         }
+        if (panning) redraw();
+        panning = false;
         drag = null;
       };
       map.onpointercancel = (e) => {
