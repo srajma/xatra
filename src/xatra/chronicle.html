@@ -1616,6 +1616,20 @@
             c.fillRect(0, 0, width, height);
             c.restore();
           }
+          if (x.stripe && !disputed) {
+            c.save();
+            c.clip(p, "evenodd");
+            c.strokeStyle = color(x.stripe);
+            c.globalAlpha = grade(x) === "low" ? 0.55 : 0.88;
+            c.lineWidth = 4.2 / s;
+            c.beginPath();
+            for (let i = -height; i < width; i += 9) {
+              c.moveTo((i - left) / s, (height - top) / s);
+              c.lineTo((i + height - left) / s, -top / s);
+            }
+            c.stroke();
+            c.restore();
+          }
           if (disputed) {
             c.save();
             c.clip(p, "evenodd");
