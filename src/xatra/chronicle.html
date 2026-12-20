@@ -1371,10 +1371,13 @@
             }
             c.stroke(geoPath(x));
           }
-        // Rival courses of a disputed river appear on top while it is in focus.
-        for (const x of shown)
+        // Rival courses of a disputed river, or rival crests of a disputed
+        // range, appear on top while it is in focus.
+        const rivalLines = shown.concat(ranges().filter((x) => x.alts));
+        for (const x of rivalLines)
           if ((hover === x || geoFocus === x) && x.alts)
             for (const a of x.alts) {
+              if (!a.path) continue;
               c.setLineDash([6 / s, 5 / s]);
               c.lineWidth = 4 / s;
               c.strokeStyle = "#1a0d04d0";
@@ -1427,6 +1430,49 @@
         c.textBaseline = "middle";
         const rr = rangeRank(),
           vr = riverRank();
+        // The rivals of a disputed mountain in focus, named after their
+        // scholars, placed first so they win a crowded spot; hovering one
+        // keeps the mountain in focus.
+        for (const x of ranges()) {
+          if (!x.alts || (hover !== x && geoFocus !== x)) continue;
+          c.font = "italic 600 11px Lora,serif";
+          c.letterSpacing = "0.3px";
+          for (const a of x.alts) {
+            if (!a.at) continue;
+            const [px, py] = point(a.at);
+            if (px < labelLeft || px > width || py < 0 || py > height) continue;
+            if (a.pos) {
+              c.beginPath();
+              c.moveTo(px, py - 5);
+              c.lineTo(px + 5, py + 4);
+              c.lineTo(px - 5, py + 4);
+              c.closePath();
+              c.fillStyle = "#ff8f4a";
+              c.fill();
+              c.strokeStyle = "#24160c";
+              c.lineWidth = 1.2;
+              c.stroke();
+            }
+            const w = c.measureText(a.name).width,
+              d = a.pos ? 8 : 0;
+            const spots = [
+              [px + d + w / 2, py],
+              [px - d - w / 2, py],
+              [px, py - 13],
+              [px, py + 14],
+            ];
+            const [tx, ty] =
+              spots.find(([u, v]) => fits(u, v, w, 13)) ||
+              (px + d + w > width ? spots[1] : spots[0]);
+            c.lineJoin = "round";
+            c.lineWidth = 3;
+            c.strokeStyle = "#0b1a24d0";
+            c.strokeText(a.name, tx, ty);
+            c.fillStyle = "#ffc49a";
+            c.fillText(a.name, tx, ty);
+            hits.push([px, py, 7, x]);
+          }
+        }
         c.letterSpacing = "1.6px";
         for (const x of ranges()) {
           if (x.pos) {
