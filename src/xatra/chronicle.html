@@ -2,7 +2,7 @@
 <html lang="en">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>@@TITLE@@ · Xatra Political Atlas</title>
+  <title>@@TITLE@@ Atlas · indike.org/xatra</title>
   <!-- @@LICENSE@@ -->
   <style>
     @font-face {
@@ -113,7 +113,6 @@
       display: flex;
       align-items: center;
     }
-    .brand,
     .cap,
     h4 {
       font:
@@ -124,18 +123,121 @@
       color: var(--gold);
     }
     .brand {
-      gap: 12px;
-      letter-spacing: 3px;
-      font-size: 12px;
+      gap: 11px;
+      color: var(--gold);
     }
     .brand svg {
-      width: 36px;
-      height: 36px;
+      width: 34px;
+      height: 34px;
+      flex: none;
     }
-    .brand small {
-      font-size: 10px;
-      color: #bac7cb;
-      letter-spacing: 2px;
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .xs-site {
+      display: flex;
+      align-items: baseline;
+      gap: 0.42rem;
+      white-space: nowrap;
+      font:
+        400 0.92rem/1.35 "Iosevka",
+        "SFMono-Regular",
+        Consolas,
+        monospace;
+      letter-spacing: 0;
+      color: var(--cream);
+    }
+    .xs-site a {
+      color: inherit;
+      text-decoration: none;
+    }
+    .xs-site a:hover {
+      color: var(--gold);
+      text-decoration: underline;
+      text-underline-offset: 0.18em;
+    }
+    .xs-site span {
+      color: #9bb0b8;
+      font: 1rem/1.35 Georgia, serif;
+    }
+    #xs-maps {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      margin-top: 2px;
+      padding: 1px 0;
+      font:
+        600 10.5px/1.35 Arial,
+        sans-serif;
+      letter-spacing: 1.6px;
+      text-transform: uppercase;
+      color: var(--gold);
+      text-align: left;
+      white-space: nowrap;
+    }
+    #xs-maps:hover,
+    #xs-maps[aria-expanded="true"] {
+      color: var(--cream);
+    }
+    #xs-maps span {
+      font-size: 11px;
+      letter-spacing: 0;
+      opacity: 0.85;
+    }
+    #xs-menu {
+      position: fixed;
+      z-index: 30;
+      min-width: 245px;
+      max-width: calc(100vw - 24px);
+      max-height: calc(100dvh - 80px);
+      overflow: auto;
+      padding: 5px;
+      background: #091d29f5;
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      box-shadow: 0 12px 32px #020c14cc;
+    }
+    #xs-menu a {
+      display: block;
+      padding: 9px 13px;
+      border-radius: 7px;
+      text-decoration: none;
+      color: var(--cream);
+    }
+    #xs-menu a:hover {
+      background: #f6e9bb14;
+      color: var(--gold);
+    }
+    #xs-menu .xs-t {
+      display: block;
+      font: 500 15px/1.3 Lora, Georgia, serif;
+    }
+    #xs-menu .xs-p {
+      display: block;
+      margin-top: 2px;
+      font: 11.5px/1.3 Arial, sans-serif;
+      color: #a9bcc2;
+    }
+    #xs-menu a[aria-current="page"] {
+      background: #f8ca8018;
+      box-shadow: inset 3px 0 var(--gold);
+    }
+    #xs-menu a[aria-current="page"] .xs-t {
+      color: var(--gold);
+    }
+    #xs-menu .xs-old {
+      margin-top: 4px;
+      border-top: 1px solid var(--line);
+      border-radius: 0 0 7px 7px;
+      font:
+        12px/1.35 "Iosevka",
+        "SFMono-Regular",
+        Consolas,
+        monospace;
+      color: #9bb0b8;
     }
     #date {
       font:
@@ -663,19 +765,24 @@
         padding: 0;
         pointer-events: none;
       }
+      aside a,
       aside button {
         pointer-events: auto;
       }
       .brand {
-        font-size: 10px;
-        gap: 6px;
+        gap: 8px;
       }
       .brand svg {
-        width: 22px;
-        height: 22px;
+        width: 24px;
+        height: 24px;
       }
-      .brand small {
-        font-size: 8px;
+      .xs-site {
+        font-size: 0.82rem;
+        gap: 0.32rem;
+      }
+      #xs-maps {
+        font-size: 9.5px;
+        letter-spacing: 1px;
       }
       #date {
         margin: 4px 0 0;
@@ -790,12 +897,6 @@
       }
     }
     @media (max-width: 760px) {
-      .brand {
-        letter-spacing: 1px;
-      }
-      .brand small {
-        letter-spacing: 1px;
-      }
       #narrative {
         max-height: 19vh;
       }
@@ -836,11 +937,6 @@
       border-radius: 6px;
       line-height: 1.6;
     }
-    @media (max-width: 420px) {
-      .brand small {
-        display: none;
-      }
-    }
   </style>
   <canvas id="map" aria-label="Political map"></canvas>
   <svg id="paths" aria-hidden="true"></svg>
@@ -853,12 +949,16 @@
         <circle r="18" />
         <circle r="4" />
       </svg>
-      <div>Xatra · @@TITLE@@<br /><small>Political atlas</small></div>
+      <div class="brand-text">
+        <div class="xs-site"><a href="https://indike.org/">indike.org</a><span>/</span><a class="xs-x" href="https://indike.org/xatra">xatra</a></div>
+        <button id="xs-maps" type="button" aria-expanded="false" aria-controls="xs-menu" title="Switch map">@@TITLE@@ Atlas <span aria-hidden="true">▾</span></button>
+      </div>
     </div>
     <button id="date" title="Jump to a year"></button>
     <h1 id="chapter"></h1>
     <div id="narrative"></div>
   </aside>
+  <div id="xs-menu" role="navigation" aria-label="Maps" hidden><!--xatra-site:maps--><a href="/india" aria-current="page"><span class="xs-t">India Atlas</span><span class="xs-p">600 BCE – 1947 CE</span></a><a href="/india_world"><span class="xs-t">Sea routes of ancient India</span><span class="xs-p">Before 300 CE</span></a><a class="xs-old" href="https://old.xatra.indike.org/">old editor</a><!--/xatra-site:maps--></div>
   <nav>
     <button
       id="search"
@@ -1614,6 +1714,20 @@
             c.globalAlpha = 0.65;
             c.fillStyle = grain;
             c.fillRect(0, 0, width, height);
+            c.restore();
+          }
+          if (x.stripe && !disputed) {
+            c.save();
+            c.clip(p, "evenodd");
+            c.strokeStyle = color(x.stripe);
+            c.globalAlpha = grade(x) === "low" ? 0.55 : 0.88;
+            c.lineWidth = 4.2 / s;
+            c.beginPath();
+            for (let i = -height; i < width; i += 9) {
+              c.moveTo((i - left) / s, (height - top) / s);
+              c.lineTo((i + height - left) / s, -top / s);
+            }
+            c.stroke();
             c.restore();
           }
           if (disputed) {
@@ -3161,5 +3275,72 @@
       showYear(year);
       $("loading").remove();
     }
+    (() => {
+      const button = document.getElementById("xs-maps");
+      const menu = document.getElementById("xs-menu");
+      if (!button || !menu || menu.dataset.xsBound) return;
+      menu.dataset.xsBound = "1";
+      const links = () => Array.from(menu.querySelectorAll("a"));
+      const open = () => !menu.hidden;
+      const place = () => {
+        const r = button.getBoundingClientRect();
+        menu.style.left = Math.max(12, Math.min(r.left, innerWidth - 260)) + "px";
+        menu.style.top = r.bottom + 6 + "px";
+      };
+      const set = (show, focus) => {
+        if (show) place();
+        menu.hidden = !show;
+        button.setAttribute("aria-expanded", String(show));
+        if (show && focus)
+          (menu.querySelector('[aria-current="page"]') || links()[0])?.focus();
+      };
+      button.addEventListener("keydown", (e) => {
+        if (e.key === " ") e.stopPropagation();
+      });
+      button.addEventListener("click", (e) => set(!open(), e.detail === 0));
+      document.addEventListener(
+        "pointerdown",
+        (e) => {
+          if (open() && !menu.contains(e.target) && !button.contains(e.target))
+            set(false);
+        },
+        true,
+      );
+      window.addEventListener("resize", () => {
+        if (open()) place();
+      });
+      window.addEventListener(
+        "keydown",
+        (e) => {
+          if (!open()) return;
+          if (e.key === "Escape") {
+            set(false);
+            button.focus();
+          } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            const all = links();
+            const i = all.indexOf(document.activeElement);
+            const next =
+              e.key === "ArrowDown"
+                ? (i + 1) % all.length
+                : (i - 1 + all.length) % all.length;
+            all[i < 0 ? 0 : next].focus();
+            e.preventDefault();
+          } else if (e.key !== "Tab" && e.key !== "Enter" && e.key !== " ") {
+            return;
+          }
+          e.stopPropagation();
+        },
+        true,
+      );
+      menu.addEventListener("focusout", (e) => {
+        if (
+          open() &&
+          e.relatedTarget &&
+          !menu.contains(e.relatedTarget) &&
+          e.relatedTarget !== button
+        )
+          set(false);
+      });
+    })();
   </script>
 </html>
