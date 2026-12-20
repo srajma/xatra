@@ -623,9 +623,6 @@
       place-items: center;
       z-index: 4;
     }
-    #compact {
-      display: none;
-    }
     #trace {
       position: fixed;
       top: 74px;
@@ -645,28 +642,6 @@
         font-size: 11px;
         padding: 6px 10px;
       }
-    }
-    .clean #trace,
-    .clean aside,
-    .clean #key,
-    .clean .bar,
-    .clean nav,
-    .clean footer {
-      opacity: 0;
-      pointer-events: none;
-    }
-    .clean #veil {
-      background: linear-gradient(0deg, #04142166, transparent 30%);
-    }
-    .clean #compact {
-      display: block;
-      position: fixed;
-      bottom: 4vh;
-      left: 3vw;
-      font:
-        500 26px Lora,
-        serif;
-      text-shadow: 0 2px 6px black;
     }
     @media (max-width: 760px) {
       :root {
@@ -814,28 +789,7 @@
         opacity: 0;
       }
     }
-    #tour {
-      color: var(--gold);
-    }
-    #compact {
-      text-align: left;
-      max-width: min(85vw, 850px);
-      padding: 15px 22px;
-      border-left: 3px solid var(--gold);
-      background: linear-gradient(90deg, #071925ed, #071925ae);
-      border-radius: 0 6px 6px 0;
-    }
-    #compact small {
-      display: block;
-      color: var(--gold);
-      font: bold 12px Arial;
-      letter-spacing: 2px;
-      margin-bottom: 6px;
-    }
     @media (max-width: 760px) {
-      .clean #compact {
-        font-size: 18px;
-      }
       .brand {
         letter-spacing: 1px;
       }
@@ -844,9 +798,6 @@
       }
       #narrative {
         max-height: 19vh;
-      }
-      nav button {
-        width: 29px;
       }
     }
     @media (prefers-reduced-motion: reduce) {
@@ -874,25 +825,6 @@
         animation: none;
       }
     }
-    .places {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 8px;
-    }
-    .places button {
-      padding: 12px;
-      text-align: left;
-      font:
-        15px Lora,
-        serif;
-      color: #ffebba;
-      border: 1px solid #eac07942;
-      background: #203440;
-      border-radius: 5px;
-    }
-    .places button:hover {
-      background: #335367;
-    }
     #key span.low {
       opacity: 1;
       background: radial-gradient(#f9e5bb 1px, transparent 1.2px) 0 0/4px 4px
@@ -905,9 +837,6 @@
       line-height: 1.6;
     }
     @media (max-width: 420px) {
-      nav button {
-        width: 26px;
-      }
       .brand small {
         display: none;
       }
@@ -935,12 +864,8 @@
       id="search"
       title="Find a kingdom, ruler, event or year (/)"
     ></button>
-    <button id="companion" title="Atlas Companion & evidence library (E)"></button>
-    <button id="compass" title="Explore regions and journeys (G)"></button>
-    <button id="chapters" title="Chapters"></button
-    ><button id="tour" title="Play major events from here (T)"></button>
-    <button id="options" title="Map layers and sources"></button>
-    <button id="cinema" title="Presentation mode (C)"></button>
+    <button id="companion" title="Notes and sources (E)"></button>
+    <button id="options" title="Map layers"></button>
   </nav>
   <div class="bar">
     <button id="plus" title="Zoom in"></button
@@ -976,14 +901,13 @@
     <button id="full" title="Fullscreen"></button>
   </footer>
   <button id="trace" hidden></button>
-  <button id="compact" title="Exit presentation"></button>
   <div id="tip" hidden></div>
   <dialog id="panel">
     <header class="inline">
       <div class="hdr-nav">
         <button class="round" id="back" title="Back"></button>
         <button class="round" id="fwd" title="Forward"></button>
-        <button class="round" id="compHome" title="Atlas Companion index"></button>
+        <button class="round" id="compHome" title="Notes and sources index"></button>
       </div>
       <span class="cap" id="heading"></span>
       <button class="round" id="close" title="Close"></button>
@@ -1002,17 +926,12 @@
     const icon = (path) =>
       '<svg viewBox="0 0 24 24"><path d="' + path + '"/></svg>';
     const icons = {
-      tour: "M2 4H22V20H2Z M9 8L16 12 9 16Z",
       play: "M6 4L20 12 6 20Z",
       pause: "M6 4H10V20H6Z M14 4H18V20H14Z",
       prev: "M6 5V19 M19 5L9 12 19 19Z",
       next: "M18 5V19 M5 5L15 12 5 19Z",
       search: "M17 17L22 22 M18 10A8 8 0 1 1 2 10A8 8 0 1 1 18 10",
-      compass:
-        "M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12 M16.6 7.4L14 14 7.4 16.6 10 10Z",
-      chapters: "M9 5H21 M9 12H21 M9 19H21 M3 5H4 M3 12H4 M3 19H4",
       options: "M2 7L12 2 22 7 12 12Z M2 12L12 17 22 12 M2 17L12 22 22 17",
-      cinema: "M2 4H22V20H2Z M2 8H22 M2 16H22",
       plus: "M4 12H20 M12 4V20",
       minus: "M4 12H20",
       home: "M3 12L12 3 21 12 M6 10V21H18V10",
@@ -1102,7 +1021,7 @@
         Migration: true,
         "Historical regions": true,
         "Outer centres": true,
-        ...(D.rivers?.length ? { Rivers: true } : {}),
+        ...(D.rivers?.length ? { Rivers: false } : {}),
         ...(D.ranges?.length ? { Mountains: false } : {}),
         Names: true,
         Capitals: true,
@@ -1261,11 +1180,9 @@
         showYear(y);
       }
       function layout() {
-        const mobile = width <= 760,
-          clean = document.body.classList.contains("clean");
-        const margin =
-          mobile || clean ? 0 : $("narrative").getBoundingClientRect().right;
-        const h = clean ? height : height - (mobile ? 218 : 88);
+        const mobile = width <= 760;
+        const margin = mobile ? 0 : $("narrative").getBoundingClientRect().right;
+        const h = height - (mobile ? 218 : 88);
         scale =
           zoom *
           Math.min(
@@ -1274,7 +1191,7 @@
           );
         left = (width + margin) / 2 - view[2] * scale + panX;
         top =
-          (clean ? height / 2 : mobile ? height / 2 - 23 : h / 2) +
+          (mobile ? height / 2 - 23 : h / 2) +
           view[1] * scale +
           panY;
       }
@@ -1753,7 +1670,7 @@
         geoLayer(c);
         drawRoutes(c);
         hits = [];
-        const labelLeft = width <= 760 || document.body.classList.contains("clean")
+        const labelLeft = width <= 760
           ? 0 : $("narrative").getBoundingClientRect().right;
         const occupied = [];
         function fits(x, y, w, h) {
@@ -2160,14 +2077,7 @@
         $("revenueKey").hidden = !areas.some((x) => x.status === "revenue");
         $("sitesKey").hidden = !sites.some((x) => x.symbol === "Literary port" || x.symbol === "Archaeological site");
         $("chapter").textContent = far ? view[0] : baseTitle;
-        $("compact").textContent =
-          yearLabel(year) + "  ·  " + $("chapter").textContent;
         if (landmark) {
-          $("compact").innerHTML =
-            "<small>" +
-            yearLabel(year) +
-            "</small>" +
-            escapeText(landmark.name);
           events = [landmark, ...events.filter((e) => e !== landmark)];
         }
         $("scrub").value = year;
@@ -2309,7 +2219,7 @@
           const meta = compMeta.get(slug);
           let crumb = "";
           if (D.companion && !slug.startsWith("source-")) {
-            crumb = '<div class="crumb"><button data-comp="overview">Companion</button>';
+            crumb = '<div class="crumb"><button data-comp="overview">Notes and sources</button>';
             if (meta) {
               crumb += ' › <button data-comp="' + escapeText(meta.grpRef) + '">' + escapeText(meta.grp) + '</button>';
               if (meta.era && compEraMap.has(meta.era)) {
@@ -2356,7 +2266,7 @@
               "</div>";
           }
           show(
-            meta ? "Companion · " + meta.title.slice(0, 42) : "Atlas Companion",
+            meta ? "Notes and sources · " + meta.title.slice(0, 42) : "Notes and sources",
             "<article>" + crumb + toc + pages[slug] + chainNav + "</article>",
             true,
           );
@@ -2596,6 +2506,13 @@
                   escapeText(x.name) + "<small>" + escapeText(x.modern || kind) +
                   "</small></span><em>›</em></button>";
             });
+        if (q.length > 1)
+          for (const [v, y, title] of D.stops || [])
+            if (normalize(title).includes(q))
+              html +=
+                '<button class="row" data-view="' + v + '" data-year="' + y +
+                '"><b>' + yearLabel(y) + "</b><span>" + escapeText(title) +
+                "</span><em>›</em></button>";
         $("results").innerHTML = html || "<p>No matches</p>";
       }
       // Build the full-text index only on demand. Keep the initial map payload
@@ -2640,7 +2557,7 @@
         const C = D.companion;
         if (tab === "search") {
           show(
-            "Atlas Companion",
+            "Notes and sources",
             bar +
               '<input id="library" type="search" aria-label="Search evidence" placeholder="Find a passage, place or source"><div id="matches">Opening essays…</div>',
           );
@@ -2764,7 +2681,7 @@
               )
               .join("");
         }
-        show("Atlas Companion", bar + content);
+        show("Notes and sources", bar + content);
         if (tab === "polities") {
           renderPolities("");
           $("polFilter").focus();
@@ -2949,61 +2866,16 @@
             }
           }
           draw();
-        } else if (a.dataset.view != null) {
-          panel.close();
-          go(+a.dataset.view);
         } else if (layer) {
           layers[layer] = !layers[layer];
           a.lastElementChild.textContent = layers[layer] ? "On" : "Off";
           showYear(year);
         }
       };
-      $("compass").hidden = !D.views;
-      $("compass").onclick = () =>
-        show(
-          "Explore the atlas",
-          "<h2>Regions</h2><p>Travel in " +
-            yearLabel(year) +
-            "</p><div class=places>" +
-            views
-              .map(
-                ([name], i) =>
-                  '<button data-view="' +
-                  i +
-                  '">' +
-                  escapeText(name) +
-                  "</button>",
-              )
-              .join("") +
-            "</div><h4>Journeys through time</h4>" +
-            (D.stops || [])
-              .map(
-                ([v, y, n]) =>
-                  '<button class="row" data-view="' +
-                  v +
-                  '" data-year="' +
-                  y +
-                  '"><b>' +
-                  yearLabel(y) +
-                  "</b><span>" +
-                  escapeText(n) +
-                  "</span><em>›</em></button>",
-              )
-              .join("") +
-            (routes.length
-              ? "<h4>On the map now</h4>" +
-                routes.map((x) => row(x, status(x))).join("")
-              : ""),
-        );
       $("search").onclick = $("date").onclick = search;
       $("companion").hidden = !D.companion;
       $("companion").onclick = () => companionBrowser("overview");
       $("compHome").onclick = () => companionBrowser("overview");
-      $("chapters").onclick = () =>
-        show(
-          "Chapters",
-          D.chapters.map((x) => row(x, range(x), true)).join(""),
-        );
       $("options").onclick = $("key").onclick = () =>
         show(
           "Map layers",
@@ -3020,9 +2892,7 @@
             )
             .join("") +
             (D.gradeGuide ? '<button class="link" data-ref="' + escapeText(D.gradeGuide) + '">Evidence &amp; confidence →</button>' : "") +
-            "<h4>Reading the map</h4><p>Brighter fills indicate stronger evidence. Dots over a fill mark low confidence. Diagonal stripes show a claim, dispute or sphere of influence. Horizontal lines show revenue rights. A dotted wash with long dashed borders shows wider ascendancy. Switch it off to see the local courts. Battlements mark forts. A thin dotted outline can locate a historical region with no known ruler. Click a striped area to compare overlapping readings. Vassals share the overlord’s hue by default and have dashed borders. Pale dots locate capitals, turquoise dots mark cities, diamonds mark archaeological sites, gold squares locate literary ports, colored dots mark polities with no mapped boundary, and gold rings mark events in the selected year.</p><p>Modern districts approximate historical reach. Click blank land or Shift-click a territory to see the recorded sequence at that point. Arrows connect centres schematically. Campaigns use the court’s colour, trade is turquoise, transmission lilac and migration gold. Broken arrows are conjectural. Dates are estimates where sources disagree. Ranges show the first and last visible years.</p>" +
-            (D.rivers ? "<p>Blue lines are rivers under their names in the texts. A dashed line with ? marks a disputed identification, and hovering shows the rival candidates in orange. Dotted blue lines are former courses. Ridged bands are mountain ranges, dashed where the identification is uncertain. Click one for its names, texts and the scholars' identifications.</p>" : "") +
-            "<h4>Sources</h4><p>Anumāna · Pramāṇa. Boundaries from GADM 4.1. Terrain, coasts and rivers from Natural Earth" + (D.rivers ? ". Named rivers from OpenStreetMap and Natural Earth" : "") + ".</p><h4>Shortcuts</h4><p>E for Companion · G for regions · T for a guided tour · Space to play · ← → one year · / search · C presentation · Esc exit</p>",
+            "<h4>Sources</h4><p>Anumāna · Pramāṇa. Boundaries from GADM 4.1. Terrain, coasts and rivers from Natural Earth" + (D.rivers ? ". Named rivers from OpenStreetMap and Natural Earth" : "") + ".</p><h4>Shortcuts</h4><p>E for Notes and sources · G for regions · T for a guided tour · Space to play · ← → one year · / search · C presentation · Esc exit</p>",
         );
       let drag, frame;
       function redraw() {
@@ -3073,12 +2943,7 @@
           }
           return;
         }
-        if (
-          e.pointerType === "touch" ||
-          playing ||
-          document.body.classList.contains("clean")
-        )
-          return;
+        if (e.pointerType === "touch" || playing) return;
         const item = pick(x, y);
         if (hover !== item) {
           hover = item;
@@ -3169,11 +3034,6 @@
           ? document.exitFullscreen()
           : document.documentElement.requestFullscreen();
       $("full").hidden = !document.fullscreenEnabled;
-      function cinema() {
-        document.body.classList.toggle("clean");
-        draw();
-      }
-      $("cinema").onclick = $("compact").onclick = cinema;
       let timer;
       function pause() {
         clearTimeout(timer);
@@ -3182,12 +3042,6 @@
         playing = false;
         $("play").innerHTML = icon(icons.play);
       }
-      function tour() {
-        pause();
-        $("speed").value = "tour";
-        play();
-      }
-      $("tour").onclick = tour;
       function play() {
         if (playing) return pause();
         if (year === D.end && $("speed").value !== "tour") showYear(D.start);
@@ -3279,18 +3133,11 @@
           e.target.tagName === "SELECT"
         )
           return;
-        if (e.key === "g" && D.views) $("compass").click();
         if (e.key === "e" && D.companion) companionBrowser("overview");
-        if (e.key === "t") tour();
         if (e.key === " ") {
           e.preventDefault();
           play();
         }
-        if (
-          e.key === "c" ||
-          (e.key === "Escape" && document.body.classList.contains("clean"))
-        )
-          cinema();
         if (e.key === "/") {
           e.preventDefault();
           search();
