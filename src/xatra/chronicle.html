@@ -958,7 +958,7 @@
     <h1 id="chapter"></h1>
     <div id="narrative"></div>
   </aside>
-  <div id="xs-menu" role="navigation" aria-label="Maps" hidden><!--xatra-site:maps--><a href="/india" aria-current="page"><span class="xs-t">India Atlas</span><span class="xs-p">600 BCE – 1947 CE</span></a><a href="/india_world"><span class="xs-t">Sea routes of ancient India</span><span class="xs-p">Before 300 CE</span></a><a class="xs-old" href="https://old.xatra.indike.org/">old editor</a><!--/xatra-site:maps--></div>
+  <div id="xs-menu" role="navigation" aria-label="Maps" hidden><!--xatra-site:maps--><a href="/india" aria-current="page"><span class="xs-t">India Atlas</span><span class="xs-p">c. 2000 BCE – 1947 CE</span></a><a href="/india_world"><span class="xs-t">Sea routes of ancient India</span><span class="xs-p">Before 300 CE</span></a><a class="xs-old" href="https://old.xatra.indike.org/">old editor</a><!--/xatra-site:maps--></div>
   <nav>
     <button
       id="search"
@@ -973,9 +973,13 @@
     ><button id="home" title="Fit map"></button>
   </div>
   <button id="key" title="Map key">
-    Control <span></span><br />Vassal <span style="border-style: dashed"></span
+    <div id="politicalKey">Control <span></span><br />Vassal <span style="border-style: dashed"></span
     ><br />Low confidence <span class="low"></span><br />Claim or dispute
-    <span class="dash"></span>
+    <span class="dash"></span></div>
+    <div id="earlyKey" hidden>
+      <div id="courtKey">Court core <span></span></div>
+      Regional setting <span style="border-style:dotted;background:#e0b47166"></span>
+    </div>
     <div id="reachKey" hidden>Wider ascendancy <span style="border:1px dashed #fce1b0"></span></div>
     <div id="revenueKey" hidden>Revenue rights <span style="background:repeating-linear-gradient(transparent 0 2px,#ffc679 2px 3px)"></span></div>
     <div id="sitesKey" hidden>Excavation　<big style="color:#90f5ed">◆</big><br>Literary port　<big style="color:#ffd084">■</big></div>
@@ -1095,6 +1099,8 @@
         playing = false;
       let areas = [],
         seats = [],
+        figures = [],
+        early = false,
         rulers = [],
         events = [],
         hits = [],
@@ -1225,6 +1231,7 @@
       }
       function status(x) {
         if (x.kind) return (x.symbol || x.kind) + " · " + x.confidence + " confidence";
+        if (x.setting) return x.setting + " · " + grade(x) + " confidence";
         if (x.status === "region") return "Historical region · ruler uncertain";
         if (x.status === "ascendancy")
           return "Wider ascendancy · " + grade(x) + " confidence";
@@ -1706,6 +1713,25 @@
                   : grade(x) === "medium"
                     ? 0.75
                     : 0.9;
+          if (x.river) {
+            // A text's setting follows a reach. Keep the water visible through the wash.
+            c.save();
+            c.globalAlpha = 0.38;
+            c.fill(p, "evenodd");
+            c.clip(p, "evenodd");
+            const river = D.rivers.find(r => r.id === x.river);
+            c.globalAlpha = 1;
+            c.setLineDash(river.cert === "disputed" ? [5 / s, 4 / s] : []);
+            c.strokeStyle = "#102834af";
+            c.lineWidth = 3 / s;
+            c.stroke(geoPath(river));
+            c.strokeStyle = "#a5e2f5";
+            c.lineWidth = 1.5 / s;
+            c.stroke(geoPath(river));
+            c.restore();
+            c.globalAlpha = 1;
+            continue;
+          }
           c.fill(p, "evenodd");
           if (x.status === "ascendancy" || (faint && !disputed && x.status !== "region" && !x.context)) {
             c.save();
@@ -1974,14 +2000,14 @@
             }
             if (e.status === "ascendancy" || contested(e) || e.status === "revenue" || seen.has(e.id)) continue;
             const span = Math.sqrt(area(e)) * scale;
-            if (imperial && !traceId && e.id !== selected && span < (head(e) !== e.id ? 55 : 29) && e.status !== "occupation") continue;
-            if (span < (e.context ? 14 : 17) && scale < 32 && e.id !== selected && e.status !== "occupation")
+            if (!e.setting && imperial && !traceId && e.id !== selected && span < (head(e) !== e.id ? 55 : 29) && e.status !== "occupation") continue;
+            if (!e.setting && span < (e.context ? 14 : 17) && scale < 32 && e.id !== selected && e.status !== "occupation")
               continue;
             const size =
-              e.status === "region"
+              e.river && scale >= 38 ? 13 : e.status === "region"
                 ? 11
                 : clamp(Math.round(9 + span * 0.065), 11, 30);
-            const name = e.context && e.status === "occupation"
+            const name = e.setting && scale < 50 ? e.name.split(" (")[0] : e.context && e.status === "occupation"
               ? (D.names[e.id] || e.name)
               : scale >= 34 && !e.subtitle ? e.name : e.name.split(" (")[0];
             const text = size >= 18 ? name.toUpperCase() : name;
@@ -2047,7 +2073,7 @@
             : 'data-ref="' + escapeText(x.ref) + '"') +
           ">" +
           (x.year
-            ? "<b>" + yearLabel(x.year) + "</b>"
+            ? "<b>" + (x.approx ? "c. " : "") + yearLabel(x.year) + "</b>"
             : '<i style="--c:' + color(x.id) + '"></i>') +
           "<span>" +
           escapeText(x.name) +
@@ -2090,7 +2116,15 @@
         changes.add(e.year === -1 ? 1 : e.year + 1);
       }
       function showYear(y, landmark = null) {
+        // Follow the early regional overview only while the home view is untouched.
+        const frame = D.earlyViews?.find(([end]) => y < end)?.[1];
+        early = !!frame;
+        const oldView = view;
+        if (zoom === 1 && !panX && !panY &&
+            (view === views[0] || D.earlyViews?.some(([, v]) => v === view)))
+          view = frame || views[0];
         const reuse =
+          view === oldView &&
           playing &&
           !landmark &&
           !focusEvent &&
@@ -2161,6 +2195,13 @@
             (a, b) =>
               Number(a.kind === "Campaigns") - Number(b.kind === "Campaigns"),
           );
+        const relative = early && year < D.firstEstimate;
+        figures = early ? D.figures.filter((x) => relative
+          ? x.relative : !x.relative && Math.abs(x.year - year) <= 15)
+          .sort((a, b) => relative ? 0 :
+            Number(b.year === year) - Number(a.year === year) ||
+            Number(!!b.pos) - Number(!!a.pos) ||
+            Math.abs(a.year - year) - Math.abs(b.year - year)) : [];
         rulers = D.rulers.filter(active).sort((a, b) => b.rank - a.rank);
         events = [...D.events].sort(
           (a, b) =>
@@ -2168,7 +2209,7 @@
             b.rank - a.rank,
         );
         $("date").innerHTML =
-          Math.abs(year) + "<span>" + (year < 0 ? "BCE" : "CE") + "</span>";
+          (early ? "<span>c. </span>" : "") + Math.abs(year) + "<span>" + (year < 0 ? "BCE" : "CE") + "</span>";
         const baseTitle = chapters.map((x) => x.name).join(" · ");
         const far = D.regionalViews?.includes(views.indexOf(view));
         const inFrame = (x) =>
@@ -2180,13 +2221,17 @@
           const rank = (r) => order.includes(r.id) ? order.indexOf(r.id) : Infinity;
           rulers.sort((a, b) => rank(a) - rank(b));
         }
-        const nearby = far ? events.filter((x) => x.pos && inFrame(x)) : events;
+        const nearby = events.filter((x) => (!far || (x.pos && inFrame(x))) &&
+          (early ? x.approx && Math.abs(x.year - year) <= 40 : !x.approx));
         const links = routes.filter((x) =>
           x.points.some((pos) => inFrame({ pos })),
         );
         const sites = cities.filter(inFrame);
         const outside = areas.filter((x) => x.context && inFrame(x))
           .filter((x, i, list) => list.findIndex((a) => a.id === x.id && a.ref === x.ref) === i);
+        $("politicalKey").hidden = early;
+        $("earlyKey").hidden = !early;
+        $("courtKey").hidden = !areas.some(x => x.status === "control");
         $("reachKey").hidden = !areas.some((x) => x.status === "ascendancy");
         $("revenueKey").hidden = !areas.some((x) => x.status === "revenue");
         $("sitesKey").hidden = !sites.some((x) => x.symbol === "Literary port" || x.symbol === "Archaeological site");
@@ -2234,14 +2279,18 @@
             ? "<h4>Regional powers</h4>" +
               outside.map((x) => row(x, status(x))).join("")
             : "") +
-          (far
+          (early
+            ? (figures.length ? "<h4>Lineages</h4>" : "") + figures.slice(0, nearby.length > 1 ? 2 : 3)
+                .map((x, i) => row(x, x.realm, false, i ? "extra" : "")).join("") +
+              '<button id="more">Lineages &amp; events →</button>'
+            : (far
             ? "<h4>Contemporary rulers in " + escapeText(D.title) + "</h4>"
             : "<h4>Rulers</h4>") +
           rulers
             .slice(0, 3)
             .map((x, i) => row(x, x.realm, false, i ? "extra" : ""))
             .join("") +
-          '<button id="more">All rulers &amp; events →</button>';
+          '<button id="more">All rulers &amp; events →</button>');
         $("more").onclick = chronology;
         if (!reuse) draw();
       }
@@ -2400,15 +2449,18 @@
       function chronology() {
         show(
           yearLabel(year),
+          (early ? '<button class="link" data-ref="era-m1#ev-dates">Dates and geography →</button>' +
+            '<button class="link" data-ref="lineages-m1">All lineages →</button>' +
+            (figures.length ? "<h4>Lineages near this year</h4>" : "") + figures.map(x => row(x, x.realm)).join("") : "") +
           "<h4>Nearest events</h4>" +
-            events
+            events.filter(e => !D.earlyViews || !!e.approx === early)
               .slice(
                 0,
                 Math.max(12, events.filter((x) => x.year === year).length),
               )
               .map((e) => row(e))
               .join("") +
-            "<h4>Rulers</h4>" +
+            (rulers.length ? "<h4>Rulers</h4>" : "") +
             rulers
               .map((x) =>
                 row(
@@ -2417,7 +2469,7 @@
                 ),
               )
               .join("") +
-            "<h4>Movements</h4>" +
+            (routes.length ? "<h4>Movements</h4>" : "") +
             routes.map((x) => row(x, status(x))).join("") +
             "<h4>Territories</h4>" +
             areas.map((x) => row(x, status(x))).join(""),
@@ -2514,6 +2566,7 @@
         if (!x.status) return read(x.ref);
         selected = x.id;
         draw();
+        const related = figures.filter(f => f.id === x.id);
         const people = rulers.filter((r) => r.id === x.id);
         const places = seats.filter((a) => a.id === x.id);
         const other = areas.filter((a) => a !== x && a.id === x.id);
@@ -2552,6 +2605,8 @@
             (places.length
               ? "<h4>Capital</h4>" + places.map((a) => row(a)).join("")
               : "") +
+            (related.length ? "<h4>Lineages near this year</h4>" +
+              related.map(f => row(f, f.realm)).join("") : "") +
             (people.length
               ? "<h4>Rulers</h4>" +
                 people
@@ -2577,6 +2632,7 @@
       const searchIndex = [
         ...D.regions,
         ...D.rulers,
+        ...(D.figures || []),
         ...D.capitals,
         ...D.events,
         ...(D.routes || []),
@@ -2605,7 +2661,7 @@
             seen.add(key);
             html += row(
               x,
-              (x.realm ? x.realm + " · " : "") + (x.year ? "" : range(x)),
+              [x.realm, x.year || x.relative ? "" : range(x)].filter(Boolean).join(" · "),
               true,
             );
             if (seen.size >= 80) break;
@@ -2723,12 +2779,12 @@
           content =
             "<h4>Guide &amp; methodology</h4>" +
             C.guide.map(([s, t, , d]) => companionRow(s, t, d)).join("") +
-            "<h4>Era synthesis chapters (600 BCE – 1947 CE)</h4>" +
+            "<h4>Era synthesis chapters</h4>" +
             C.eras.map(([s, t, p, d]) => companionRow(s, t, p + " · " + d)).join("") +
             "<h4>Greater India &amp; thematic studies</h4>" +
             C.themes.map(([s, t, p, d]) => companionRow(s, t, p + " · " + d)).join("");
         } else if (tab === "eras") {
-          const eid = sub || "m2";
+          const eid = sub || (early ? "m1" : "m2");
           const eRow = C.eras.find(([s]) => s === "era-" + eid) || C.eras[0];
           const list = C.dossiers.filter(([, , e]) => e === eid);
           content =
@@ -2956,6 +3012,10 @@
           }
           const item = searchIndex[+a.dataset.match]?.[1];
           go(0, Number(y));
+          if (item?.figure) {
+            read(item.ref);
+            return;
+          }
           selected = id;
           const found =
             item && (item.pos || item.shape != null)
@@ -3171,15 +3231,15 @@
             if (i === landmarks.length) return pause();
             dissolve(570);
             const e = landmarks[i++];
-            view = views[0];
+            view = D.earlyViews?.find(([end]) => e.year < end)?.[1] || views[0];
             zoom = 1;
             panX = panY = 0;
             if (e.pos) {
               zoom = width > 760 ? 1.39 : 1.24;
               layout();
-              const weight = Math.abs(e.pos[1] - D.center[1]) > 18 ? 1 : 0.63;
-              panX = (D.center[1] - e.pos[1]) * scale * weight;
-              panY = (e.pos[0] - D.center[0]) * scale * weight;
+              const weight = Math.abs(e.pos[1] - view[2]) > 18 ? 1 : 0.63;
+              panX = (view[2] - e.pos[1]) * scale * weight;
+              panY = (e.pos[0] - view[1]) * scale * weight;
             }
             showYear(e.year, e);
             timer = setTimeout(scene, Math.max(4300, e.name.length * 64));
