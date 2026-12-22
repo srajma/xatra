@@ -1904,15 +1904,19 @@
               }
               c.restore();
               if (!placed) {
-                // On phones the featured lineage can share a small basin
-                // with a seat, an excavation and the year's event ring.
-                if (scale >= 38 || !figures.some(f => f.id === e.id)) return false;
-                const offset = [-22, 22, -30, 30].find(dy => fits(x, y + dy, w, fontSize));
+                // A seat and an excavation can fill a small basin on a phone.
+                // Keep its name close, even at the edge of the frame.
+                if (scale >= 38 || !(figures.some(f => f.id === e.id) ||
+                    seats.some(seat => seat.id === e.id))) return false;
+                const tx = clamp(x, labelLeft + w / 2 + 3, width - w / 2 - 3);
+                if (Math.abs(tx - x) > 24) return false;
+                const offset = [-22, 22, -30, 30].find(dy => fits(tx, y + dy, w, fontSize));
                 if (!offset) return false;
                 c.strokeStyle = "#ffeabd9e";
                 c.lineWidth = 1;
                 c.beginPath();
                 c.moveTo(x, y + Math.sign(offset) * 6);
+                x = tx;
                 y += offset;
                 c.lineTo(x, y - Math.sign(offset) * 7);
                 c.stroke();
