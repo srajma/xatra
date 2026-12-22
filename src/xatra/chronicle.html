@@ -591,6 +591,13 @@
       border-radius: 4px;
     }
     .yrjump:hover { background: #f8ca8044; color: #fff6df }
+    article .yrjump:not(.assessment *) {
+      color: #164b51;
+      background: #fff9ea;
+      border-color: #9f916b;
+      font-size: 12px;
+    }
+    article .yrjump:not(.assessment *):hover { color: #fff9ea; background: #163442 }
     .crumb {
       display: flex;
       flex-wrap: wrap;
@@ -978,7 +985,10 @@
     <span class="dash"></span></div>
     <div id="earlyKey" hidden>
       <div id="courtKey">Court core <span></span></div>
-      Regional setting <span style="border-style:dotted;background:#e0b47166"></span>
+      <div id="settingKey">Regional setting <span style="border-style:dotted;background:#e0b47166"></span></div>
+      <div id="seatKey">Proposed centre　<big style="color:#ffe397">○</big></div>
+      <div id="cultureKey">Material culture <span style="background:#82d6ca38;border:1px dashed #82d6ca"></span></div>
+      <div id="findKey">Excavation　<big style="color:#90f5ed">◆</big></div>
     </div>
     <div id="reachKey" hidden>Wider ascendancy <span style="border:1px dashed #fce1b0"></span></div>
     <div id="revenueKey" hidden>Revenue rights <span style="background:repeating-linear-gradient(transparent 0 2px,#ffc679 2px 3px)"></span></div>
@@ -1121,6 +1131,7 @@
         ] || color(e.id);
       const layers = {
         Cities: true,
+        ...(D.earlyViews ? { Archaeology: true } : {}),
         Campaigns: true,
         Trade: true,
         Transmission: true,
@@ -1149,7 +1160,7 @@
         (x.status !== "ascendancy" || layers["Wider ascendancy"]) &&
         (layers["Revenue rights"] || x.status !== "revenue") &&
         (layers["Interpolated territory"] || (!x.inferred && x.status !== "interpolated")) &&
-        (layers["Historical regions"] || x.status !== "region") &&
+        (x.culture ? layers.Archaeology : layers["Historical regions"] || x.status !== "region") &&
         (layers["Outer centres"] || !x.context) &&
         (layers["Claims and disputes"] || !contested(x)) &&
         (layers["Low confidence"] || grade(x) !== "low");
@@ -1230,6 +1241,8 @@
         );
       }
       function status(x) {
+        if (x.model) return x.realm + " · low confidence";
+        if (x.kind && x.material) return x.material + " · " + range(x);
         if (x.kind) return (x.symbol || x.kind) + " · " + x.confidence + " confidence";
         if (x.setting) return x.setting + " · " + grade(x) + " confidence";
         if (x.status === "region") return "Historical region · ruler uncertain";
@@ -1713,21 +1726,15 @@
                   : grade(x) === "medium"
                     ? 0.75
                     : 0.9;
-          if (x.river) {
-            // A text's setting follows a reach. Keep the water visible through the wash.
+          if (x.culture) {
             c.save();
-            c.globalAlpha = 0.38;
+            c.globalAlpha = 0.16;
             c.fill(p, "evenodd");
-            c.clip(p, "evenodd");
-            const river = D.rivers.find(r => r.id === x.river);
-            c.globalAlpha = 1;
-            c.setLineDash(river.cert === "disputed" ? [5 / s, 4 / s] : []);
-            c.strokeStyle = "#102834af";
-            c.lineWidth = 3 / s;
-            c.stroke(geoPath(river));
-            c.strokeStyle = "#a5e2f5";
-            c.lineWidth = 1.5 / s;
-            c.stroke(geoPath(river));
+            c.globalAlpha = 0.8;
+            c.setLineDash([5 / s, 4 / s]);
+            c.strokeStyle = ink;
+            c.lineWidth = 1.3 / s;
+            c.stroke(p);
             c.restore();
             c.globalAlpha = 1;
             continue;
@@ -1855,8 +1862,13 @@
           } else c.arc(x, y, size, 0, Math.PI * 2);
           c.fillStyle = fill;
           c.fill();
+          if (e.model) {
+            c.strokeStyle = "#342119";
+            c.lineWidth = 3.8;
+            c.stroke();
+          }
           c.strokeStyle = stroke;
-          c.lineWidth = 1.3;
+          c.lineWidth = e.model ? 2 : 1.3;
           c.stroke();
           hits.push([x, y, Math.max(size + 4, 7), e]);
         }
@@ -1864,7 +1876,13 @@
           dot(e, e.symbol === "Fort" ? (scale > 55 ? 6 : 3) : e.symbol && e.symbol !== "Urban continuity" ? 4.2 : scale > 36 ? 2.6 : 1.9,
             e.symbol === "Fort" ? "#fff1c8" : e.symbol === "Literary port" ? "#ffd084" : "#90f5ed", "#163c47");
         if (layers.Capitals)
-          for (const e of seats) dot(e, zoom > 2 ? 3 : 2, "#fff6ca", "#342119");
+          for (const e of seats) {
+            if (e.model) {
+              dot(e, scale < 34 ? 3.5 : 5.5, "transparent", "#ffe397");
+              const [x, y] = point(pos(e));
+              occupied.push([x, y, 10, scale < 34 ? 5 : 10]);
+            } else dot(e, zoom > 2 ? 3 : 2, "#fff6ca", "#342119");
+          }
         for (const e of areas)
           if (!area(e)) dot(e, 4, realmColor(e), "#fff5d6");
         if (layers.Events)
@@ -1890,7 +1908,34 @@
             "px Lora,serif";
           const w = c.measureText(text).width;
           if (!fits(x, y, w, fontSize)) {
-            if (capital) {
+            if (e.material && e.status) {
+              // A small settlement area can have both a seat and an excavation.
+              // Offer short offsets, favouring the centre line of the area.
+              const dy = fontSize + 4, dx = Math.min(22, w / 3);
+              const shifts = [[0, -dy], [0, dy], [dx, -dy], [-dx, -dy],
+                [dx, dy], [-dx, dy], [0, -dy * 1.5], [0, dy * 1.5],
+                [dx + 10, 0], [-dx - 10, 0]];
+              const offset = shifts.find(([u, v]) => fits(x + u, y + v, w, fontSize));
+              if (offset) {
+                x += offset[0];
+                y += offset[1];
+              } else {
+                if (scale >= 34) return false;
+                // Use outside space at phone scale, with a leader back to the area.
+                const side = x > width / 2 ? 1 : -1;
+                const step = (w / 2 + 24) * side;
+                const rise = [0, -dy, dy, -2 * dy, 2 * dy].find(v => fits(x + step, y + v, w, fontSize));
+                if (rise === undefined) return false;
+                c.beginPath();
+                c.moveTo(x, y);
+                c.lineTo(x + 20 * side, y + rise);
+                c.strokeStyle = "#f5e6b990";
+                c.lineWidth = 1;
+                c.stroke();
+                x += step;
+                y += rise;
+              }
+            } else if (capital) {
               // A capital often shares its anchor with a polity name.
               const other = [-25, 14, -40].find((dy) => fits(x, y + dy, w, fontSize));
               if (!other) return false;
@@ -1922,6 +1967,7 @@
           c.fillStyle =
             e.kind === "Cities"
               ? "#bcfff5"
+              : e.culture ? "#a9eee1"
               : e.status === "region"
                 ? "#f1e3bc"
                 : capital
@@ -1979,10 +2025,12 @@
             }
           }
         }
+        // Prefer the selected people and current generation on crowded early maps.
+        const focus = new Set(figures.filter(f => f.year === year).map(f => f.id));
+        const labelPriority = e => e.culture ? 4 : !guide(e) ? 0 :
+          e.material && e.id === selected ? 1 : focus.has(e.id) ? 2 : 3;
         if (layers.Names)
-          for (const e of [...areas].sort(
-            (a, b) => Number(guide(a)) - Number(guide(b)),
-          )) {
+          for (const e of [...areas].sort((a, b) => labelPriority(a) - labelPriority(b))) {
             if (traceId && head(e) !== traceId) continue;
             if (e.context && e.status !== "occupation" &&
                 areas.some((a) => a.status === "occupation" && a.context) &&
@@ -2004,10 +2052,10 @@
             if (!e.setting && span < (e.context ? 14 : 17) && scale < 32 && e.id !== selected && e.status !== "occupation")
               continue;
             const size =
-              e.river && scale >= 38 ? 13 : e.status === "region"
-                ? 11
+              e.material && scale < 34 ? 10 :
+              e.status === "region" ? (e.material && scale >= 38 ? 13 : 11)
                 : clamp(Math.round(9 + span * 0.065), 11, 30);
-            const name = e.setting && scale < 50 ? e.name.split(" (")[0] : e.context && e.status === "occupation"
+            const name = e.setting && scale < 72 && !(selected === e.id || focus.has(e.id)) ? e.name.split(" (")[0] : e.context && e.status === "occupation"
               ? (D.names[e.id] || e.name)
               : scale >= 34 && !e.subtitle ? e.name : e.name.split(" (")[0];
             const text = size >= 18 ? name.toUpperCase() : name;
@@ -2018,6 +2066,7 @@
         if (layers.Capitals)
           for (const e of seats)
             if (
+              (!e.model || scale >= 86 || selected === e.id) &&
               (!traceId || head(e) === traceId) &&
               (scale >= 32 || areas.some((a) => a.id === e.id && area(a) > 40))
             )
@@ -2044,6 +2093,21 @@
         return found.reverse();
       }
       function pick(x, y) {
+        if (early) {
+          // A find and a seat may coincide. The centre of the diamond opens
+          // the excavation, its surrounding ring opens the seat proposal.
+          const targets = hits.filter(([, , , e, w]) => !w && (e.model || e.kind === "Cities" || e.approx));
+          let near, best = Infinity;
+          for (const [a, b, radius, e] of targets) {
+            const d = Math.hypot(a - x, b - y);
+            const gap = e.model ? Math.abs(d - (scale < 34 ? 3.5 : 5.5)) : d;
+            if (d <= radius && gap < best) {
+              best = gap;
+              near = e;
+            }
+          }
+          if (near) return near;
+        }
         for (const [a, b, radius, e, w] of hits)
           if (!w && e.kind === "Cities" && Math.hypot(a - x, b - y) < radius) return e;
         for (let i = hits.length - 1; i >= 0; i--) {
@@ -2152,6 +2216,7 @@
         tip.hidden = true;
         const chapters = D.chapters.filter(active);
         function priority(x) {
+          if (x.culture) return -4;
           return (
             { region: -3, sphere: -2, interpolated: -1, revenue: 1, ascendancy: 2, occupation: 3 }[x.status] ??
             (contested(x) ? 1 : 0)
@@ -2175,13 +2240,13 @@
         for (const id of divided) heads.delete(id);
         if (traceId)
           trace(areas.some((x) => head(x) === traceId) ? traceId : null);
-        seats = D.capitals.filter(active);
-        cities = layers.Cities
+        seats = D.capitals.filter(x => active(x) && (!x.model || visible(x)));
+        cities = (early ? layers.Archaeology : layers.Cities)
           ? (D.cities || []).filter(
               (x) =>
                 active(x) &&
                 visible(x) &&
-                (!layers.Capitals ||
+                (x.material || !layers.Capitals ||
                   !seats.some(
                     (s) =>
                       Math.hypot(s.pos[0] - x.pos[0], s.pos[1] - x.pos[1]) <
@@ -2234,7 +2299,11 @@
         $("courtKey").hidden = !areas.some(x => x.status === "control");
         $("reachKey").hidden = !areas.some((x) => x.status === "ascendancy");
         $("revenueKey").hidden = !areas.some((x) => x.status === "revenue");
-        $("sitesKey").hidden = !sites.some((x) => x.symbol === "Literary port" || x.symbol === "Archaeological site");
+        $("settingKey").hidden = !areas.some(x => x.setting && !x.culture && x.status === "region");
+        $("seatKey").hidden = !layers.Capitals || !seats.some(x => x.model);
+        $("cultureKey").hidden = !areas.some(x => x.culture);
+        $("findKey").hidden = !sites.some(x => x.material);
+        $("sitesKey").hidden = early || !sites.some((x) => x.symbol === "Literary port" || x.symbol === "Archaeological site");
         $("chapter").textContent = far ? view[0] : baseTitle;
         if (landmark) {
           events = [landmark, ...events.filter((e) => e !== landmark)];
@@ -2451,7 +2520,12 @@
           yearLabel(year),
           (early ? '<button class="link" data-ref="era-m1#ev-dates">Dates and geography →</button>' +
             '<button class="link" data-ref="lineages-m1">All lineages →</button>' +
-            (figures.length ? "<h4>Lineages near this year</h4>" : "") + figures.map(x => row(x, x.realm)).join("") : "") +
+            '<button class="link" data-ref="settlements-m1#ev-method">Peoples and their homelands →</button>' +
+            '<button class="link" data-ref="centres-m1">Proposed centres →</button>' +
+            '<button class="link" data-ref="archaeology-m1#ev-guide">Archaeology and dates →</button>' +
+            (figures.length ? "<h4>Lineages near this year</h4>" : "") + figures.map(x => row(x, x.realm)).join("") +
+            (areas.length ? "<h4>Regions and cultures</h4>" + areas.map(x => row(x, status(x))).join("") : "") +
+            (cities.length ? "<h4>Site evidence</h4>" + cities.map(x => row(x, x.material)).join("") : "") : "") +
           "<h4>Nearest events</h4>" +
             events.filter(e => !D.earlyViews || !!e.approx === early)
               .slice(
@@ -2584,9 +2658,11 @@
             '<button class="link" data-ref="' +
             x.ref +
             '">Read the evidence →</button>' +
+            (x.material ? "<p>" + escapeText(x.material) + "</p>" : "") +
             (x.support || []).map((ref) =>
-              '<button class="link" data-ref="' + escapeText(ref) + '">Compare ' +
-              escapeText(ref.replace("#ev-", " · ").replaceAll("-", " ")) + ' →</button>'
+              '<button class="link" data-ref="' + escapeText(ref) + '">' +
+              (ref.startsWith("archaeology-m1#") ? "Archaeological evidence" :
+                "Compare " + escapeText(ref.replace("#ev-", " · ").replaceAll("-", " "))) + ' →</button>'
             ).join("") +
             (D.gradeGuide ? '<button class="link" data-evidence="' +
               escapeText(x.id) + '">All territorial evidence →</button>' : "") +
@@ -2603,7 +2679,8 @@
                 overlap.map((a) => row(a, status(a))).join("")
               : "") +
             (places.length
-              ? "<h4>Capital</h4>" + places.map((a) => row(a)).join("")
+              ? (places[0].model ? "<h4>Proposed centre</h4>" : "<h4>Capital</h4>") +
+                places.map((a) => row(a, a.model ? a.note : "")).join("")
               : "") +
             (related.length ? "<h4>Lineages near this year</h4>" +
               related.map(f => row(f, f.realm)).join("") : "") +
@@ -3011,6 +3088,12 @@
             return;
           }
           const item = searchIndex[+a.dataset.match]?.[1];
+          if (item?.culture || (item?.kind && item.material)) layers.Archaeology = true;
+          if (item?.model || item?.material) {
+            if (item.confidence === "low") layers["Low confidence"] = true;
+            if (item.model) layers.Capitals = true;
+            if (item.status === "region") layers["Historical regions"] = true;
+          }
           go(0, Number(y));
           if (item?.figure) {
             read(item.ref);
@@ -3040,6 +3123,11 @@
             }
           }
           draw();
+          if (item?.model || (item?.kind && item.material)) read(item.ref);
+          else if (item?.material && item.status) {
+            locationPoint = pos(item);
+            inspect(item);
+          }
         } else if (layer) {
           layers[layer] = !layers[layer];
           a.lastElementChild.textContent = layers[layer] ? "On" : "Off";
@@ -3130,7 +3218,7 @@
             "<strong>" +
             escapeText(item.name) +
             "</strong>" +
-            (item.status || item.kind
+            (item.status || item.kind || item.model
               ? "<small>" +
                 escapeText(status(item)) +
                 "</small><p>" +
