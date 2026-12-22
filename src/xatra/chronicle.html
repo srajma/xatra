@@ -978,6 +978,8 @@
     <span class="dash"></span></div>
     <div id="earlyKey" hidden>
       <div id="courtKey">Court core <span></span></div>
+      <div id="seatKey">Possible seat　<big style="color:#fff6ca">○</big></div>
+      <div id="findKey">Excavation　<big style="color:#90f5ed">◆</big></div>
       Regional setting <span style="border-style:dotted;background:#e0b47166"></span>
     </div>
     <div id="reachKey" hidden>Wider ascendancy <span style="border:1px dashed #fce1b0"></span></div>
@@ -1230,6 +1232,7 @@
         );
       }
       function status(x) {
+        if (x.kind === "Proposed seat") return x.realm + " · possible seat";
         if (x.kind) return (x.symbol || x.kind) + " · " + x.confidence + " confidence";
         if (x.setting) return x.setting + " · " + grade(x) + " confidence";
         if (x.status === "region") return "Historical region · ruler uncertain";
@@ -1713,25 +1716,6 @@
                   : grade(x) === "medium"
                     ? 0.75
                     : 0.9;
-          if (x.river) {
-            // A text's setting follows a reach. Keep the water visible through the wash.
-            c.save();
-            c.globalAlpha = 0.38;
-            c.fill(p, "evenodd");
-            c.clip(p, "evenodd");
-            const river = D.rivers.find(r => r.id === x.river);
-            c.globalAlpha = 1;
-            c.setLineDash(river.cert === "disputed" ? [5 / s, 4 / s] : []);
-            c.strokeStyle = "#102834af";
-            c.lineWidth = 3 / s;
-            c.stroke(geoPath(river));
-            c.strokeStyle = "#a5e2f5";
-            c.lineWidth = 1.5 / s;
-            c.stroke(geoPath(river));
-            c.restore();
-            c.globalAlpha = 1;
-            continue;
-          }
           c.fill(p, "evenodd");
           if (x.status === "ascendancy" || (faint && !disputed && x.status !== "region" && !x.context)) {
             c.save();
@@ -1858,20 +1842,25 @@
           c.strokeStyle = stroke;
           c.lineWidth = 1.3;
           c.stroke();
+          if (early && e.kind) occupied.push([x, y, scale < 34 ? 2 : 5, scale < 34 ? 2 : 5]);
           hits.push([x, y, Math.max(size + 4, 7), e]);
         }
         for (const e of cities)
           dot(e, e.symbol === "Fort" ? (scale > 55 ? 6 : 3) : e.symbol && e.symbol !== "Urban continuity" ? 4.2 : scale > 36 ? 2.6 : 1.9,
             e.symbol === "Fort" ? "#fff1c8" : e.symbol === "Literary port" ? "#ffd084" : "#90f5ed", "#163c47");
         if (layers.Capitals)
-          for (const e of seats) dot(e, zoom > 2 ? 3 : 2, "#fff6ca", "#342119");
+          for (const e of seats) {
+            if (e.kind === "Proposed seat") dot(e, scale < 34 ? 2.2 : 3.7, "#38291d", "#fff2bf");
+            else dot(e, zoom > 2 ? 3 : 2, "#fff6ca", "#342119");
+          }
         for (const e of areas)
           if (!area(e)) dot(e, 4, realmColor(e), "#fff5d6");
         if (layers.Events)
           for (const e of events)
             if (e.year === year && e.pos) {
               dot(e, 10, "#faad4733", "#ffcf71");
-              dot(e, 4, "#fff4bc", "#983214");
+              if (!early || !layers.Capitals || !seats.some(a => Math.hypot(...a.pos.map((v,i) => v - e.pos[i])) * scale < 6))
+                dot(e, 4, "#fff4bc", "#983214");
               const [x, y] = point(e.pos);
               occupied.push([x, y, 18, 18]);
             }
@@ -1895,6 +1884,39 @@
               const other = [-25, 14, -40].find((dy) => fits(x, y + dy, w, fontSize));
               if (!other) return false;
               y += other;
+            } else if (e.setting) {
+              // The probable seat is often near the label anchor. Look on
+              // either side of it before giving up a small region's name.
+              const inside = (dx, dy) => c.isPointInPath(path(anchor.shape),
+                (x + dx - left) / s, (y + dy - top) / s, "evenodd");
+              c.save();
+              c.resetTransform();
+              let placed = false;
+              for (const dy of [-14, 14, -19, 19, -10, 10, 0, -26, 26, -34, 34, -6, 6]) {
+                const dx = [0, -9, 9, -18, 18, -27, 27].find(offset =>
+                  inside(offset, dy) && fits(x + offset, y + dy, w, fontSize));
+                if (dx != null) {
+                  x += dx;
+                  y += dy;
+                  placed = true;
+                  break;
+                }
+              }
+              c.restore();
+              if (!placed) {
+                // On phones the featured lineage can share a small basin
+                // with a seat, an excavation and the year's event ring.
+                if (scale >= 38 || !figures.some(f => f.id === e.id)) return false;
+                const offset = [-22, 22, -30, 30].find(dy => fits(x, y + dy, w, fontSize));
+                if (!offset) return false;
+                c.strokeStyle = "#ffeabd9e";
+                c.lineWidth = 1;
+                c.beginPath();
+                c.moveTo(x, y + Math.sign(offset) * 6);
+                y += offset;
+                c.lineTo(x, y - Math.sign(offset) * 7);
+                c.stroke();
+              }
             } else {
             if (!area(e) || (fontSize < 16 && !["occupation", "region"].includes(e.status))) return false;
             // Keep a large realm's name on its main extent when a marker
@@ -1981,7 +2003,9 @@
         }
         if (layers.Names)
           for (const e of [...areas].sort(
-            (a, b) => Number(guide(a)) - Number(guide(b)),
+            (a, b) => Number(guide(a)) - Number(guide(b)) ||
+              (early ? Number(b.id === selected) - Number(a.id === selected) ||
+                Number(figures.some(f => f.id === b.id)) - Number(figures.some(f => f.id === a.id)) : 0),
           )) {
             if (traceId && head(e) !== traceId) continue;
             if (e.context && e.status !== "occupation" &&
@@ -2004,14 +2028,15 @@
             if (!e.setting && span < (e.context ? 14 : 17) && scale < 32 && e.id !== selected && e.status !== "occupation")
               continue;
             const size =
-              e.river && scale >= 38 ? 13 : e.status === "region"
+              e.setting ? clamp(Math.round(9 + scale / 12), 11, 16) : e.status === "region"
                 ? 11
                 : clamp(Math.round(9 + span * 0.065), 11, 30);
-            const name = e.setting && scale < 50 ? e.name.split(" (")[0] : e.context && e.status === "occupation"
+            const name = e.setting && scale < 95 ? e.name.split(" (")[0] : e.context && e.status === "occupation"
               ? (D.names[e.id] || e.name)
               : scale >= 34 && !e.subtitle ? e.name : e.name.split(" (")[0];
             const text = size >= 18 ? name.toUpperCase() : name;
             if (label(e, text, size) ||
+                (e.setting && size > 11 && label(e, name.split(" (")[0], 11)) ||
                 (name.includes(" (") && label(e, name.split(" (")[0], size)))
               seen.add(e.id);
           }
@@ -2019,6 +2044,7 @@
           for (const e of seats)
             if (
               (!traceId || head(e) === traceId) &&
+              (e.kind !== "Proposed seat" || scale >= 76) &&
               (scale >= 32 || areas.some((a) => a.id === e.id && area(a) > 40))
             )
               label(e, e.name.split(" (")[0], 12, true);
@@ -2044,6 +2070,16 @@
         return found.reverse();
       }
       function pick(x, y) {
+        if (early) {
+          // In a small basin a seat and excavation may be only a few pixels apart.
+          let nearest, distance = Infinity;
+          for (const [a, b, radius, e, w] of hits) {
+            if (w || !e.kind) continue;
+            const d = Math.hypot(a - x, b - y);
+            if (d < radius && d < distance) { nearest = e; distance = d; }
+          }
+          if (nearest) return nearest;
+        }
         for (const [a, b, radius, e, w] of hits)
           if (!w && e.kind === "Cities" && Math.hypot(a - x, b - y) < radius) return e;
         for (let i = hits.length - 1; i >= 0; i--) {
@@ -2175,13 +2211,14 @@
         for (const id of divided) heads.delete(id);
         if (traceId)
           trace(areas.some((x) => head(x) === traceId) ? traceId : null);
-        seats = D.capitals.filter(active);
+        seats = D.capitals.filter(x => active(x) && (!x.kind ||
+          (visible(x) && areas.some(a => a.id === x.id))));
         cities = layers.Cities
           ? (D.cities || []).filter(
               (x) =>
                 active(x) &&
                 visible(x) &&
-                (!layers.Capitals ||
+                (early || !layers.Capitals ||
                   !seats.some(
                     (s) =>
                       Math.hypot(s.pos[0] - x.pos[0], s.pos[1] - x.pos[1]) <
@@ -2234,7 +2271,9 @@
         $("courtKey").hidden = !areas.some(x => x.status === "control");
         $("reachKey").hidden = !areas.some((x) => x.status === "ascendancy");
         $("revenueKey").hidden = !areas.some((x) => x.status === "revenue");
-        $("sitesKey").hidden = !sites.some((x) => x.symbol === "Literary port" || x.symbol === "Archaeological site");
+        $("seatKey").hidden = !layers.Capitals || !seats.some(inFrame);
+        $("findKey").hidden = !sites.length;
+        $("sitesKey").hidden = early || !sites.some((x) => x.symbol === "Literary port" || x.symbol === "Archaeological site");
         $("chapter").textContent = far ? view[0] : baseTitle;
         if (landmark) {
           events = [landmark, ...events.filter((e) => e !== landmark)];
@@ -2471,6 +2510,10 @@
               .join("") +
             (routes.length ? "<h4>Movements</h4>" : "") +
             routes.map((x) => row(x, status(x))).join("") +
+            (early && layers.Capitals && seats.length ? "<h4>Possible seats</h4>" +
+              seats.map(x => row(x, x.realm)).join("") : "") +
+            (early && cities.length ? "<h4>Excavations</h4>" +
+              cities.map(x => row(x, x.note)).join("") : "") +
             "<h4>Territories</h4>" +
             areas.map((x) => row(x, status(x))).join(""),
         );
@@ -2568,7 +2611,7 @@
         draw();
         const related = figures.filter(f => f.id === x.id);
         const people = rulers.filter((r) => r.id === x.id);
-        const places = seats.filter((a) => a.id === x.id);
+        const places = seats.filter((a) => a.id === x.id && (!early || layers.Capitals));
         const other = areas.filter((a) => a !== x && a.id === x.id);
         show(
           yearLabel(year),
@@ -2603,7 +2646,7 @@
                 overlap.map((a) => row(a, status(a))).join("")
               : "") +
             (places.length
-              ? "<h4>Capital</h4>" + places.map((a) => row(a)).join("")
+              ? (early ? "<h4>Possible seats</h4>" : "<h4>Capital</h4>") + places.map((a) => row(a, early ? a.note : "")).join("")
               : "") +
             (related.length ? "<h4>Lineages near this year</h4>" +
               related.map(f => row(f, f.realm)).join("") : "") +
@@ -2637,7 +2680,7 @@
         ...D.events,
         ...(D.routes || []),
         ...(D.cities || []),
-      ].map((x) => [normalize(x.name + " " + (D.aliases?.[x.id] || "")), x]);
+      ].map((x) => [normalize(x.name + " " + (x.aliases || D.aliases?.[x.id] || "")), x]);
       const indexOfEntry = new Map(searchIndex.map(([, x], i) => [x, i]));
       function results(input) {
         const q = normalize(input.trim()),
@@ -3006,15 +3049,22 @@
             go(+a.dataset.view, Number(y));
             return;
           }
-          if (!id) {
+          const item = searchIndex[+a.dataset.match]?.[1];
+          if (!id && !item?.approx) {
             showYear(Number(y));
             return;
           }
-          const item = searchIndex[+a.dataset.match]?.[1];
           go(0, Number(y));
-          if (item?.figure) {
+          if (item?.figure || (early && item?.year && !item.pos)) {
             read(item.ref);
             return;
+          }
+          if (early && item && (!visible(item) || item.kind)) {
+            if (item.kind === "Proposed seat") layers.Capitals = layers["Historical regions"] = true;
+            if (item.kind === "Cities") layers.Cities = true;
+            if (item.status === "region") layers["Historical regions"] = true;
+            if (grade(item) === "low") layers["Low confidence"] = true;
+            showYear(year);
           }
           selected = id;
           const found =
@@ -3066,7 +3116,7 @@
             )
             .join("") +
             (D.gradeGuide ? '<button class="link" data-ref="' + escapeText(D.gradeGuide) + '">Evidence &amp; confidence →</button>' : "") +
-            "<h4>Sources</h4><p>Anumāna · Pramāṇa. Boundaries from GADM 4.1. Terrain, coasts and rivers from Natural Earth" + (D.rivers ? ". Named rivers from OpenStreetMap and Natural Earth" : "") + ".</p><h4>Shortcuts</h4><p>E for Notes and sources · Space to play · ← → one year · / search</p>",
+            "<h4>Sources</h4><p>Anumāna · Pramāṇa. Boundaries from GADM 4.1 and historical sketches. Terrain, coasts and rivers from Natural Earth" + (D.rivers ? ". Named rivers from OpenStreetMap and Natural Earth" : "") + ".</p><h4>Shortcuts</h4><p>E for Notes and sources · Space to play · ← → one year · / search</p>",
         );
       let drag, frame;
       function redraw() {
