@@ -958,7 +958,7 @@
     <h1 id="chapter"></h1>
     <div id="narrative"></div>
   </aside>
-  <div id="xs-menu" role="navigation" aria-label="Maps" hidden><!--xatra-site:maps--><a href="/india" aria-current="page"><span class="xs-t">India Atlas</span><span class="xs-p">600 BCE – 1947 CE</span></a><a href="/india_world"><span class="xs-t">Sea routes of ancient India</span><span class="xs-p">Before 300 CE</span></a><a class="xs-old" href="https://old.xatra.indike.org/">old editor</a><!--/xatra-site:maps--></div>
+  <div id="xs-menu" role="navigation" aria-label="Maps" hidden><!--xatra-site:maps--><a href="/india" aria-current="page"><span class="xs-t">India Atlas</span><span class="xs-p">1700 BCE – 1947 CE</span></a><a href="/india_world"><span class="xs-t">Sea routes of ancient India</span><span class="xs-p">Before 300 CE</span></a><a class="xs-old" href="https://old.xatra.indike.org/">old editor</a><!--/xatra-site:maps--></div>
   <nav>
     <button
       id="search"
@@ -1870,7 +1870,7 @@
               if (!other) return false;
               y += other;
             } else {
-            if (!area(e) || (fontSize < 16 && !["occupation", "region"].includes(e.status))) return false;
+            if (!area(e) || (fontSize < 12 && !["occupation", "region"].includes(e.status))) return false;
             // Keep a large realm's name on its main extent when a marker
             // occupies the anchor. Only shift to another interior point.
             const offsets = [-1, 1, -2, 2].map((n) => n * fontSize);
@@ -2723,12 +2723,12 @@
           content =
             "<h4>Guide &amp; methodology</h4>" +
             C.guide.map(([s, t, , d]) => companionRow(s, t, d)).join("") +
-            "<h4>Era synthesis chapters (600 BCE – 1947 CE)</h4>" +
+            "<h4>Era synthesis chapters (" + yearLabel(D.start) + " – " + yearLabel(D.end) + ")</h4>" +
             C.eras.map(([s, t, p, d]) => companionRow(s, t, p + " · " + d)).join("") +
             "<h4>Greater India &amp; thematic studies</h4>" +
             C.themes.map(([s, t, p, d]) => companionRow(s, t, p + " · " + d)).join("");
         } else if (tab === "eras") {
-          const eid = sub || "m2";
+          const eid = sub || (C.eras[0]?.[0]?.slice(4) || "m2");
           const eRow = C.eras.find(([s]) => s === "era-" + eid) || C.eras[0];
           const list = C.dossiers.filter(([, , e]) => e === eid);
           content =
