@@ -1907,9 +1907,9 @@
           c.shadowBlur = 0;
           c.fillText(text, x, y);
           if (e.subtitle) {
-            c.font = "500 " + Math.max(10, fontSize * 0.7) + "px Lora,serif";
+            c.font = (e.subtitle.endsWith("?") ? "italic 500 " : "500 ") + Math.max(10, fontSize * 0.7) + "px Lora,serif";
             c.letterSpacing = "0px";
-            const sy = y + fontSize / 2 + 8;
+            const sy = y + fontSize / 2 + 10;
             const sw = c.measureText(e.subtitle).width;
             if (fits(x, sy, sw, 10)) {
               c.strokeText(e.subtitle, x, sy);
@@ -1981,9 +1981,10 @@
               e.status === "region"
                 ? 11
                 : clamp(Math.round(9 + span * 0.065), 11, 30);
+            const subInName = e.subtitle && e.name.includes(e.subtitle);
             const name = e.context && e.status === "occupation"
               ? (D.names[e.id] || e.name)
-              : scale >= 34 && !e.subtitle ? e.name : e.name.split(" (")[0];
+              : !subInName && (scale >= 34 || e.subtitle) ? e.name : e.name.split(" (")[0];
             const text = size >= 18 ? name.toUpperCase() : name;
             if (label(e, text, size) ||
                 (name.includes(" (") && label(e, name.split(" (")[0], size)))
