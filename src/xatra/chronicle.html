@@ -2731,18 +2731,26 @@
               yearLabel(y) +
               " →</button>";
         }
-        for (const [name, x] of searchIndex)
-          if (name.includes(q)) {
-            const key = [x.id, name, x.year || x.period[0]].join("/");
-            if (seen.has(key)) continue;
-            seen.add(key);
-            html += row(
-              x,
-              [x.realm, x.year || x.relative ? "" : range(x)].filter(Boolean).join(" · "),
-              true,
-            );
-            if (seen.size >= 80) break;
-          }
+        // In the early atlas, keep e.g. Uśīnara ahead of later namesakes.
+        // Preserve the original indices used to open the selected entry.
+        const matches = q ? searchIndex.filter(([name]) => name.includes(q)) : searchIndex;
+        if (early && q) {
+          const cutoff = D.earlyViews.at(-1)[0];
+          const priority = (x) =>
+            x.period && active(x) ? 0 : (x.year ?? x.period[0]) < cutoff ? 1 : 2;
+          matches.sort(([, a], [, b]) => priority(a) - priority(b));
+        }
+        for (const [name, x] of matches) {
+          const key = [x.id, name, x.year || x.period[0]].join("/");
+          if (seen.has(key)) continue;
+          seen.add(key);
+          html += row(
+            x,
+            [x.realm, x.year || x.relative ? "" : range(x)].filter(Boolean).join(" · "),
+            true,
+          );
+          if (seen.size >= 80) break;
+        }
         if (q.length > 1)
           for (const [kind, list] of [["Rivers", D.rivers || []], ["Mountains", D.ranges || []]])
             list.forEach((x, i) => {
