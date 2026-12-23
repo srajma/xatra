@@ -3547,22 +3547,26 @@
         music.innerHTML = icon("M3 9H7L12 5V19L7 15H3Z " +
           (muted ? "M16 10L21 15M21 10L16 15" : "M16 9Q19 12 16 15M19 6Q25 12 19 18"));
       }
-      function scoreTime() {
+      function scoreTime(y) {
         // Replace ordinary years inside each fast window with its authored
         // duration (also for starts partway through it). There is no year 0.
         const rate = Number(speed.value);
-        let time = (year - D.start - (D.start < 0 && year > 0 ? 1 : 0)) / rate;
+        let time = (y - D.start - (D.start < 0 && y > 0 ? 1 : 0)) / rate;
         for (const [a, b, ms] of D.fastForward || []) {
-          time += clamp(year - a, 0, b - a) * (ms / 1000 / (b - a) - 1 / rate);
+          time += clamp(y - a, 0, b - a) * (ms / 1000 / (b - a) - 1 / rate);
         }
         return Math.max(0, time);
       }
+      let silentOrigin, lastProgress;
       function stopMusic() {
         playRequest++;
         score.pause();
+        if (playing && speed.value !== "tour")
+          silentOrigin = performance.now() - scoreTime(year) * 1000;
       }
       function musicFailed(request) {
         if (request !== playRequest) return;
+        stopMusic();
         muted = true;
         musicControl();
         music.title = "Retry soundtrack";
@@ -3600,14 +3604,12 @@
           score.src = src.startsWith("data:") ? src :
             new URL(src, new URL(articleUrl, document.baseURI)).href;
         }
-        score.currentTime = scoreTime();
+        lastProgress = performance.now();
+        score.currentTime = scoreTime(year);
         score.play().catch(() => musicFailed(request));
       }
-      // The map remains the clock even if audio buffers or frames are slow.
-      score.onplaying = score.ontimeupdate = () => {
-        if (score.paused || score.seeking || !playing || muted) return;
-        const target = scoreTime();
-        if (Math.abs(score.currentTime - target) > 0.4) score.currentTime = target;
+      score.ontimeupdate = () => {
+        if (!score.paused && !score.seeking) lastProgress = performance.now();
       };
       music.onclick = () => {
         muted = !muted;
@@ -3616,8 +3618,9 @@
         else startMusic();
       };
       musicControl();
-      let timer;
+      let timer, playbackFrame;
       function pause() {
+        cancelAnimationFrame(playbackFrame);
         clearTimeout(timer);
         stopMusic();
         $("fast").hidden = true;
@@ -3657,46 +3660,41 @@
           scene();
           return;
         }
+        silentOrigin = performance.now() - scoreTime(year) * 1000;
         startMusic();
-        // Schedule from elapsed time so rendering cost doesn't accumulate.
-        let due = performance.now();
-        const interval = 1000 / Number($("speed").value);
+        let segment;
         function step() {
-          if (year >= D.end) return pause();
-          const segment = fastPeriod(year);
-          if (segment) {
-            const [start, end, ms] = segment;
-            const rate = (end - start) / ms;
-            const base = year, since = performance.now();
-            $("fast").textContent = "» " + Math.round(1000 * rate) + " y/s";
-            $("fast").hidden = false;
-            function advance() {
-              const next = Math.min(end, base + Math.floor((performance.now() - since) * rate));
-              if (next > year) showYear(next);
-              if (year < end) {
-                timer = setTimeout(advance, 40);
-              } else {
-                $("fast").hidden = true;
-                due = performance.now();
-                step();
-              }
-            }
-            timer = setTimeout(advance, 40);
-            return;
+          // Follow the audio clock, including buffering. Never seek the
+          // decoder to correct for a late paint or a slower device clock.
+          const now = performance.now();
+          if (soundtracks[speed.value] && !muted &&
+              (score.error || now - lastProgress > 5000))
+            musicFailed(playRequest);
+          const scored = soundtracks[speed.value] && !muted;
+          const time = scored
+            ? (score.readyState && !score.seeking ? score.currentTime : 0)
+            : (now - silentOrigin) / 1000;
+
+          // Paint only once per frame, even when several years have elapsed.
+          let next = year;
+          while (next < D.end) {
+            const candidate = next === -1 ? 1 : next + 1;
+            if (scoreTime(candidate) > time + 1e-6) break;
+            next = candidate;
           }
-          due += interval;
-          timer = setTimeout(() => {
-            // A busy frame can cost several years at 40 y/s. Paint the
-            // latest due year once instead of repeatedly rewinding music.
-            const now = performance.now();
-            let next = year === -1 ? 1 : year + 1;
-            while (due + interval <= now && next < D.end && !fastPeriod(next)) {
-              next = next === -1 ? 1 : next + 1;
-              due += interval;
+          if (scored && score.ended) next = D.end;
+          if (next !== year) showYear(next);
+          if (year >= D.end) return pause();
+          const currentSegment = fastPeriod(year);
+          if (segment !== currentSegment) {
+            segment = currentSegment;
+            $("fast").hidden = !segment;
+            if (segment) {
+              const [start, end, ms] = segment;
+              $("fast").textContent = "» " + Math.round(1000 * (end - start) / ms) + " y/s";
             }
-            showYear(next);
-            step();
-          }, due - performance.now());
+          }
+          playbackFrame = requestAnimationFrame(step);
         }
         step();
       }
