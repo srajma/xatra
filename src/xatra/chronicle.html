@@ -27,7 +27,22 @@
       --line: #294a472f;
       --base: #faf7ed;
       --rail: clamp(285px, 25vw, 390px);
+      --surface: #fffdf6;
+      --muted: #536863;
+      --wash: #faf7edee;
+      --float: #fffdf6f5;
       color-scheme: light;
+    }
+    :root.dark {
+      --base: #10232d;
+      --ink: #f9f0d7;
+      --accent: #ffba78;
+      --line: #c1e3dc38;
+      --surface: #172f39;
+      --muted: #afc7c9;
+      --wash: #10232dee;
+      --float: #152e39f7;
+      color-scheme: dark;
     }
     body {
       margin: 0;
@@ -188,7 +203,7 @@
       text-underline-offset: 0.18em;
     }
     .xs-site span {
-      color: #657571;
+      color: var(--muted);
       font: 1rem/1.35 Georgia, serif;
     }
     #xs-maps {
@@ -223,7 +238,7 @@
       max-height: calc(100dvh - 80px);
       overflow: auto;
       padding: 5px;
-      background: #fffdf6fa;
+      background: var(--float);
       backdrop-filter: blur(12px);
       border: 1px solid var(--line);
       border-radius: 10px;
@@ -248,7 +263,7 @@
       display: block;
       margin-top: 2px;
       font: 11.5px/1.3 Arial, sans-serif;
-      color: #536763;
+      color: var(--muted);
     }
     #xs-menu a[aria-current="page"] {
       background: #ba502212;
@@ -266,7 +281,7 @@
         "SFMono-Regular",
         Consolas,
         monospace;
-      color: #657571;
+      color: var(--muted);
     }
     #date {
       font:
@@ -384,7 +399,7 @@
     }
     .row small,
     small {
-      color: #536863;
+      color: var(--muted);
       font-size: 12px;
     }
     .row small {
@@ -395,7 +410,7 @@
     }
     .row em {
       font-style: normal;
-      color: #526562;
+      color: var(--muted);
       opacity: 0.65;
     }
     #more,
@@ -410,7 +425,7 @@
       right: 2.3vw;
       top: 4vh;
       gap: 2px;
-      background: #fffdf6f5;
+      background: var(--float);
       border: 1px solid var(--line);
       border-radius: 9px;
     }
@@ -449,13 +464,13 @@
       height: 9px;
       margin-left: 8px;
       background: #e0b471bd;
-      border: 1px solid #95582a;
+      border: 1px solid var(--sample, #95582a);
     }
     #key span.dash {
       background: repeating-linear-gradient(
         120deg,
         transparent 0 3px,
-        #95582a 3px 4px
+        var(--sample, #95582a) 3px 4px
       );
       border-style: dashed;
     }
@@ -574,13 +589,13 @@
       font-weight: 600;
       border: 1px solid var(--line);
       border-radius: 7px;
-      background: #fffdf6;
+      background: var(--surface);
       color: var(--accent);
       font-size: 13px;
     }
     #tip,
     dialog {
-      background: #fffdf6;
+      background: var(--surface);
       color: var(--ink);
       border: 1px solid #c7bb955e;
       border-radius: 12px;
@@ -615,7 +630,7 @@
     dialog header {
       position: sticky;
       top: 0;
-      background: #faf7ed;
+      background: var(--base);
       border-bottom: 1px solid var(--line);
       justify-content: space-between;
       padding: 5px 14px;
@@ -775,7 +790,7 @@
       border-radius: 14px;
       border: 1px solid var(--line);
       font-size: 12px;
-      color: #526562;
+      color: var(--muted);
       background: #f6f2e7;
     }
     .comp-tabs button.on, .comp-pills button.on {
@@ -866,7 +881,7 @@
         width: 100%;
         background: linear-gradient(
           var(--base) 52px,
-          #faf7edee 115px,
+          var(--wash) 115px,
           transparent 175px
         );
       }
@@ -1053,15 +1068,38 @@
       }
     }
     #key span.low {
-      background: radial-gradient(#95582a 1px, transparent 1.2px) 0 0/4px 4px
+      background: radial-gradient(var(--sample, #95582a) 1px, transparent 1.2px) 0 0/4px 4px
         #e0b47155;
     }
     #key {
-      background: #fffdf6f2;
+      background: var(--float);
       padding: 10px 14px;
       border-radius: 6px;
       line-height: 1.8;
     }
+    .dark p { color: #c8d8d9 }
+    .dark article p { color: inherit }
+    .dark dialog.reader, .dark .toc, .dark .comp-tabs button, .dark .comp-pills button {
+      background: var(--surface);
+      color: var(--ink);
+    }
+    .dark .comp-tabs button.on, .dark .comp-pills button.on {
+      background: var(--accent);
+      color: var(--base);
+    }
+    .dark .crumb, .dark .toc summary, .dark article a, .dark .crumb button {
+      color: #9ce0d6;
+    }
+    .dark .toc-list a, .dark article .yrjump:not(.assessment *) {
+      background: #20434e;
+      color: #ffda98;
+    }
+    .dark #body [data-layer] b { background: #30464f; color: var(--muted) }
+    .dark #body [data-layer][aria-pressed=true] b { background: #25504c; color: #b7f5de }
+    .dark .reader #body input::placeholder { color: var(--muted) }
+    .dark #key { --sample: #ffd289; --site: #8dece1 }
+    .dark nav button:hover, .dark .bar button:hover, .dark .round:hover,
+    .dark #xs-menu a:hover { background-color: #ffffff10 }
   </style>
   <canvas id="map" aria-label="Political map"></canvas>
   <svg id="paths" aria-hidden="true"></svg>
@@ -1106,13 +1144,13 @@
       <div id="groupKey" hidden></div>
       <div id="vassalKey" hidden>Cadet house <span style="border-style:dashed"></span></div>
       <div id="settingKey">Regional setting <span style="border-style:dotted;background:#e0b47166"></span></div>
-      <div id="seatKey">Proposed centre　<big style="color:#94591c">○</big></div>
-      <div id="cultureKey">Material culture <span style="background:#82d6ca38;border:1px dashed #327c74"></span></div>
-      <div id="findKey">Excavation　<big style="color:#146061">◆</big></div>
+      <div id="seatKey">Proposed centre　<big style="color:var(--sample, #94591c)">○</big></div>
+      <div id="cultureKey">Material culture <span style="background:#82d6ca38;border:1px dashed var(--site, #327c74)"></span></div>
+      <div id="findKey">Excavation　<big style="color:var(--site, #146061)">◆</big></div>
     </div>
-    <div id="reachKey" hidden>Wider ascendancy <span style="border:1px dashed #b27933"></span></div>
-    <div id="revenueKey" hidden>Revenue rights <span style="background:repeating-linear-gradient(transparent 0 2px,#995a17 2px 3px)"></span></div>
-    <div id="sitesKey" hidden>Excavation　<big style="color:#146061">◆</big><br>Literary port　<big style="color:#be5824">■</big></div>
+    <div id="reachKey" hidden>Wider ascendancy <span style="border:1px dashed var(--sample, #b27933)"></span></div>
+    <div id="revenueKey" hidden>Revenue rights <span style="background:repeating-linear-gradient(transparent 0 2px,var(--sample, #995a17) 2px 3px)"></span></div>
+    <div id="sitesKey" hidden>Excavation　<big style="color:var(--site, #146061)">◆</big><br>Literary port　<big style="color:var(--sample, #be5824)">■</big></div>
   </button>
   <footer>
     <div class="inline" id="controls">
@@ -1195,11 +1233,10 @@
         r.body.pipeThrough(new DecompressionStream("gzip")),
       ).json();
     }
-    const relief = new Image();
-    relief.src = "data:image/webp;base64,@@RELIEF@@";
+    @@THEME@@
     Promise.all([
       unpack("data:application/octet-stream;base64,@@DATA@@"),
-      relief.decode(),
+      atlasTheme.ready,
       document.fonts.load("500 16px Lora", "Aśoka"),
     ])
       .then(([data]) => start(data))
@@ -1270,6 +1307,7 @@
         Capitals: true,
         Events: true,
         "Group vassals by overlord": true,
+        "Internal borders": false,
         "Claims and disputes": true,
         ...(D.regions.some(x => x.status === "ascendancy") ? { "Wider ascendancy": true } : {}),
         ...(D.regions.some(x => x.status === "alliance") ? { Alliances: true } : {}),
@@ -1357,6 +1395,7 @@
         const parent = head(x);
         if (parent === x.id || !layers["Group vassals by overlord"]) return own;
         const base = color(courtColors.get(parent) || parent);
+        if (!layers["Internal borders"]) return base;
         // Keep the imperial hue, with slight local variation behind dashed boundaries.
         return (
           "rgb(" +
@@ -1465,7 +1504,7 @@
         panning = false;
       function geoLayer(c) {
         if (!rivers().length && !ranges().length) return;
-        const key = [scale, width, height, ratio, layers.Rivers, layers.Mountains];
+        const key = [scale, width, height, ratio, atlasTheme.dark, layers.Rivers, layers.Mountains];
         const hot = hover?.geo ? hover : null;
         const same =
           geoCache &&
@@ -1533,10 +1572,10 @@
             );
             if (!pass) {
               c.lineWidth = (w + clamp(scale / 14, 0.8, 1.6)) / s;
-              c.strokeStyle = x.former ? "#f6f7ee77" : "#fffbee9c";
+              c.strokeStyle = x.former ? themed("#f6f7ee77", "#03223d66") : themed("#fffbee9c", "#03223dbb");
             } else {
               c.lineWidth = w / s;
-              c.strokeStyle = hot ? "#00375f" : x.former ? "#6386a1" : "#237ba8";
+              c.strokeStyle = hot ? themed("#00375f", "#e6fbff") : x.former ? themed("#6386a1", "#86b6ca") : themed("#237ba8", "#6ebee4");
             }
             c.stroke(geoPath(x));
           }
@@ -1584,7 +1623,7 @@
           c.rotate(a);
           c.lineJoin = "round";
           c.lineWidth = 3;
-          c.strokeStyle = "#fffbeddb";
+          c.strokeStyle = themed("#fffbeddb", "#0e1926db");
           c.strokeText(text, 0, 0);
           c.fillStyle = ink;
           c.fillText(text, 0, 0);
@@ -1635,9 +1674,9 @@
               (px + d + w > width ? spots[1] : spots[0]);
             c.lineJoin = "round";
             c.lineWidth = 3;
-            c.strokeStyle = "#fffbeddb";
+            c.strokeStyle = themed("#fffbeddb", "#0e1926db");
             c.strokeText(a.name, tx, ty);
-            c.fillStyle = "#983708";
+            c.fillStyle = themed("#983708", "#ffb881");
             c.fillText(a.name, tx, ty);
             hits.push([px, py, 7, x]);
           }
@@ -1663,7 +1702,7 @@
             geoLabel(
               c, x,
               x.name.toUpperCase() + (x.cert === "disputed" ? " ?" : ""),
-              x.rank === 1 ? 12 : 11, fits, labelLeft, "#653c21", "italic 600 ",
+              x.rank === 1 ? 12 : 11, fits, labelLeft, themed("#653c21", "#ffe0a6"), "italic 600 ",
             );
         }
         c.letterSpacing = "0.3px";
@@ -1674,8 +1713,8 @@
             x.name + (x.former ? " (old course)" : x.cert === "disputed" ? " ?" : "");
           const full = scale >= 52 && x.modern ? name + " · " + x.modern : name;
           const size = x.rank === 1 ? 13 : x.rank === 2 ? 12 : 11;
-          geoLabel(c, x, full, size, fits, labelLeft, "#065577", "italic 500 ") ||
-            (full !== name && geoLabel(c, x, name, size, fits, labelLeft, "#065577", "italic 500 "));
+          geoLabel(c, x, full, size, fits, labelLeft, themed("#065577", "#b6e8fa"), "italic 500 ") ||
+            (full !== name && geoLabel(c, x, name, size, fits, labelLeft, themed("#065577", "#b6e8fa"), "italic 500 "));
         }
         c.letterSpacing = "0px";
       }
@@ -1792,6 +1831,88 @@
       pen.arc(2, 2, 0.85, 0, Math.PI * 2);
       pen.fill();
       const grain = ctx.createPattern(stipple, "repeat");
+      // Only political holdings share an outline. Claims, cultural distributions,
+      // fiscal rights and other overlays keep their independent line styles.
+      function borderGroups(paint) {
+        const groups = new Map(), membership = new Map();
+        if (layers["Internal borders"]) return membership;
+        for (const x of paint) {
+          if (!area(x) || x.members || x.reach || x.culture ||
+              !(x.status === "control" || x.status === "occupation" ||
+                x.status === "interpolated" || x.status.startsWith("vassal-of:"))) continue;
+          const ruler = head(x);
+          if (traceId && ruler !== traceId) continue;
+          const id = layers["Group vassals by overlord"] ? ruler : x.id;
+          if (!groups.has(id)) groups.set(id, []);
+          groups.get(id).push(x);
+        }
+        for (const parts of groups.values())
+          if (parts.length > 1)
+            for (const part of parts) membership.set(part, parts);
+        return membership;
+      }
+
+      // Keep at most one frame of cropped outlines. Hover and nearby years
+      // usually reuse them, and a change of scale or membership invalidates them.
+      let borderCache = new Map();
+      function shapeBounds(i) {
+        const shape = D.shapes[i];
+        if (!shape.bounds) {
+          let a = Infinity, b = Infinity, u = -Infinity, v = -Infinity;
+          for (const [, x, y] of shape[2].matchAll(/(-?\d+),(-?\d+)/g)) {
+            a = Math.min(a, x); b = Math.min(b, y);
+            u = Math.max(u, x); v = Math.max(v, y);
+          }
+          // A custom SVG path may use other coordinate syntax. Fall back
+          // to the full viewport when it isn't an atlas polygon.
+          shape.bounds = Number.isFinite(a) ? [a, b, u, v] :
+            [-Infinity, -Infinity, Infinity, Infinity];
+        }
+        return shape.bounds;
+      }
+
+      // Stroke the pieces on a transparent surface, then erase their interiors.
+      // Only outward-facing edges remain. Fill each shape separately so overlaps
+      // don't cancel and genuine holes (e.g. independent enclaves) survive.
+      function outerBorder(c, parts, s, cache) {
+        const boxes = parts.map(x => shapeBounds(x.shape));
+        const edge = (i, start, pick, pad) => Math.round(
+          ratio * (start + pick(...boxes.map(box => box[i])) * s + pad)
+        );
+        const x0 = Math.max(0, edge(0, left, Math.min, -3));
+        const y0 = Math.max(0, edge(1, top, Math.min, -3));
+        const w = Math.min(map.width, edge(2, left, Math.max, 3)) - x0;
+        const h = Math.min(map.height, edge(3, top, Math.max, 3)) - y0;
+        if (w <= 0 || h <= 0) return;
+        const dx = ratio * left - x0, dy = ratio * top - y0;
+        const key = [ratio, s, dx, dy, w, h, ...parts.map(x => x.shape)].join(",");
+        let canvas = borderCache.get(key);
+        if (!canvas) {
+          canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const b = canvas.getContext("2d");
+          b.setTransform(ratio * s, 0, 0, ratio * s, dx, dy);
+          b.lineJoin = "round";
+          const edges = new Path2D();
+          for (const x of parts) edges.addPath(path(x.shape));
+          b.strokeStyle = "#4a3628bc";
+          b.lineWidth = 3.2 / s;
+          b.stroke(edges);
+          b.globalCompositeOperation = "destination-out";
+          for (const x of parts) b.fill(path(x.shape), "evenodd");
+          // Clear the antialiased seam between separately simplified neighbours.
+          b.lineWidth = 1.45 / s;
+          b.strokeStyle = "#000";
+          b.stroke(edges);
+        }
+        cache.set(key, canvas);
+        c.save();
+        c.resetTransform();
+        c.drawImage(canvas, x0, y0);
+        c.restore();
+      }
+
       function draw() {
         layout();
         const materialMap = year < D.politicalStart || layers["Vedic polities"] === false;
@@ -1805,11 +1926,11 @@
         const c = ctx,
           s = scale / 1000;
         c.setTransform(ratio, 0, 0, ratio, 0, 0);
-        c.fillStyle = "#a1ced2";
+        c.fillStyle = themed("#a1ced2", "#0a2233");
         c.fillRect(0, 0, width, height);
         const [west, south, east, north] = D.bounds;
         c.drawImage(
-          relief,
+          atlasTheme.image,
           left + west * scale,
           top - north * scale,
           (east - west) * scale,
@@ -1828,7 +1949,7 @@
           c.lineTo(east * 1000, -y * 1000);
         }
         c.lineWidth = 0.55 / s;
-        c.strokeStyle = "#415c5822";
+        c.strokeStyle = themed("#415c5822", "#fff2cf19");
         c.stroke();
         c.lineJoin = "round";
         // Dim the background first so a claim or enclave cannot darken
@@ -1836,10 +1957,11 @@
         const paint = traceId
           ? [...areas].sort((a, b) => Number(head(a) === traceId) - Number(head(b) === traceId))
           : areas;
+        const borders = borderGroups(paint), nextCache = new Map();
         for (const x of paint) {
           if (!area(x)) continue;
           if (traceId && head(x) !== traceId) {
-            c.fillStyle = "#f6f3e5a8";
+            c.fillStyle = themed("#f6f3e5a8", "#051726ab");
             c.fill(path(x.shape), "evenodd");
             continue;
           }
@@ -1869,12 +1991,18 @@
             c.fill(p, "evenodd");
             c.globalAlpha = 0.9;
             c.setLineDash([5 / s, 4 / s]);
-            c.strokeStyle = "#316a66";
+            c.strokeStyle = themed("#316a66", "#93e4d7");
             c.lineWidth = 1.2 / s;
             c.stroke(p);
             c.restore();
             c.globalAlpha = 1;
             continue;
+          }
+          if (borders.has(x)) {
+            c.setLineDash([]);
+            c.strokeStyle = ink;
+            c.lineWidth = 0.45 / s;
+            c.stroke(p);
           }
           c.fill(p, "evenodd");
           if (x.status === "ascendancy" || (faint && !disputed && x.status !== "region" && !x.context)) {
@@ -1920,6 +2048,11 @@
             c.restore();
           }
           c.globalAlpha = 1;
+          const parts = borders.get(x);
+          if (parts) {
+            if (parts.at(-1) === x) outerBorder(c, parts, s, nextCache);
+            continue;
+          }
           c.setLineDash(
             x.status === "ascendancy"
               ? [7 / s, 4 / s]
@@ -1937,12 +2070,13 @@
             c.stroke(p);
           }
           c.lineWidth = (vassal ? 0.95 : 1.45) / s;
-          c.strokeStyle = disputed ? "#765638" : "#4a3628bc";
+          c.strokeStyle = disputed ? themed("#765638", "#e9ce93") : "#4a3628bc";
           c.stroke(p);
           c.lineWidth = 0.52 / s;
           c.strokeStyle = "#fff1c475";
           c.stroke(p);
         }
+        borderCache = nextCache;
         for (const x of areas) {
           if (!x.members || (traceId && traceId !== x.id)) continue;
           // Keep the local colours and boundaries visible through the wash.
@@ -1968,7 +2102,7 @@
               c.fill(path(x.shape));
             }
             c.lineWidth = (marked ? 3 : 2) / s;
-            c.strokeStyle = marked ? "#af3818" : "#17393b";
+            c.strokeStyle = marked ? themed("#af3818", "#ffdb86") : themed("#17393b", "#fff1c1");
             c.stroke(path(x.shape));
           }
         c.restore();
@@ -2012,7 +2146,7 @@
         for (const [lat, lon, name] of D.seas) {
           const [x, y] = point([lat, lon]);
           c.font = "italic " + clamp(scale * 0.72, 11, 20) + "px Georgia";
-          c.fillStyle = "#185969bb";
+          c.fillStyle = themed("#185969bb", "#afdce3c9");
           c.letterSpacing = "2px";
           if (fits(x, y, c.measureText(name).width, 15)) c.fillText(name, x, y);
         }
@@ -2048,7 +2182,7 @@
         for (const e of cities) {
           if (materialMap && e.material) occupied.push([...point(pos(e)), 9, 9]);
           dot(e, e.symbol === "Fort" ? (scale > 55 ? 6 : 3) : e.symbol && e.symbol !== "Urban continuity" ? 4.2 : scale > 36 ? 2.6 : 1.9,
-            e.symbol === "Fort" ? "#fff1c8" : e.symbol === "Literary port" ? "#ffd084" : "#166463", "#fffbef");
+            e.symbol === "Fort" ? "#fff1c8" : e.symbol === "Literary port" ? "#ffd084" : themed("#166463", "#91eee3"), themed("#fffbef", "#102a37"));
         }
         if (layers.Capitals)
           for (const e of seats) {
@@ -2056,14 +2190,14 @@
               dot(e, scale < 34 ? 3.5 : 5.5, "transparent", "#ffe397");
               const [x, y] = point(pos(e));
               occupied.push([x, y, 10, scale < 34 ? 5 : 10]);
-            } else dot(e, zoom > 2 ? 3 : 2, "#602c1b", "#fff9ec");
+            } else dot(e, zoom > 2 ? 3 : 2, themed("#602c1b", "#ffe69c"), themed("#fff9ec", "#2f2418"));
           }
         for (const e of areas)
           if (!area(e)) dot(e, 4, realmColor(e), "#fff5d6");
         if (layers.Events)
           for (const e of events)
             if (e.year === year && e.pos) {
-              dot(e, 10, "#f3902733", "#b54c1d");
+              dot(e, 10, "#f3902733", themed("#b54c1d", "#ffb658"));
               dot(e, 4, "#fff4bc", "#983214");
               const [x, y] = point(e.pos);
               occupied.push([x, y, 18, 18]);
@@ -2153,7 +2287,7 @@
                 c.beginPath();
                 c.moveTo(x, y);
                 c.lineTo(x + 20 * side, y + rise);
-                c.strokeStyle = "#31474699";
+                c.strokeStyle = themed("#31474699", "#fff0c9bb");
                 c.lineWidth = 1;
                 c.stroke();
                 x += step;
@@ -2196,16 +2330,16 @@
           if (stacked) y -= 7;
           c.lineJoin = "round";
           c.lineWidth = capital ? 2.6 : 3;
-          c.strokeStyle = "#fff8e4ba";
+          c.strokeStyle = themed("#fff8e4ba", "#0e1926c9");
           c.fillStyle =
             e.kind === "Cities"
-              ? "#184c4d"
-              : e.culture ? (materialMap ? "#202e30" : "#235f5c")
+              ? themed("#184c4d", "#b5fff1")
+              : e.culture ? (materialMap ? themed("#202e30", "#fff7de") : themed("#235f5c", "#9fe9df"))
               : e.status === "region"
-                ? "#564e3e"
+                ? themed("#564e3e", "#e4d6b1")
                 : capital
-                  ? "#593524"
-                  : "#202e30";
+                  ? themed("#593524", "#ffdf9f")
+                  : themed("#202e30", "#fff7de");
           c.strokeText(text, x, y);
           c.fillText(text, x, y);
           if (e.subtitle) {
@@ -3730,6 +3864,7 @@
           e.ctrlKey ||
           e.metaKey ||
           e.altKey ||
+          (e.target.id === "theme" && e.key === " ") ||
           e.target.tagName === "SELECT"
         )
           return;
@@ -3749,6 +3884,11 @@
           showYear(year + dir || dir);
         }
       };
+      atlasTheme.mount(() => {
+        transition?.cancel();
+        fade.hidden = true;
+        draw();
+      });
       window.onresize = size;
       if (/^#-?\d+$/.test(location.hash)) year = Number(location.hash.slice(1));
       window.onhashchange = () => {
