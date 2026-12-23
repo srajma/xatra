@@ -522,6 +522,28 @@
       padding: 6px;
       font-size: 13px;
     }
+    #pace {
+      position: relative;
+    }
+    #fast {
+      position: absolute;
+      right: 0;
+      bottom: calc(100% + 3px);
+      white-space: nowrap;
+      color: var(--gold);
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+    }
+    #begin {
+      display: flex;
+      margin: 9px 0;
+      padding: 7px 11px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: #0a1d2988;
+      color: var(--gold);
+      font-size: 13px;
+    }
     #tip,
     dialog {
       background: #0a1d29f7;
@@ -1011,7 +1033,7 @@
     <h1 id="chapter"></h1>
     <div id="narrative"></div>
   </aside>
-  <div id="xs-menu" role="navigation" aria-label="Maps" hidden><!--xatra-site:maps--><a href="/india" aria-current="page"><span class="xs-t">India Atlas</span><span class="xs-p">c. 1587 BCE – 1947 CE</span></a><a href="/india_world"><span class="xs-t">Sea routes of ancient India</span><span class="xs-p">Before 300 CE</span></a><a class="xs-old" href="https://old.xatra.indike.org/">old editor</a><!--/xatra-site:maps--></div>
+  <div id="xs-menu" role="navigation" aria-label="Maps" hidden><!--xatra-site:maps--><a href="/india" aria-current="page"><span class="xs-t">India Atlas</span><span class="xs-p">c. 3300 BCE – 1947 CE</span></a><a href="/india_world"><span class="xs-t">Sea routes of ancient India</span><span class="xs-p">Before 300 CE</span></a><a class="xs-old" href="https://old.xatra.indike.org/">old editor</a><!--/xatra-site:maps--></div>
   <nav>
     <button
       id="search"
@@ -1053,13 +1075,16 @@
       <input id="scrub" type="range" aria-label="Year" />
       <div id="ticks"></div>
     </div>
-    <select id="speed" title="Years per second" aria-label="Playback speed">
-      <option value="tour">Tour</option>
-      <option value="1">1 y/s</option>
-      <option value="5" selected>5 y/s</option>
-      <option value="15">15 y/s</option>
-      <option value="40">40 y/s</option>
-    </select>
+    <div id="pace">
+      <span id="fast" title="Fast forward until the end of this interval" hidden></span>
+      <select id="speed" title="Years per second" aria-label="Playback speed">
+        <option value="tour">Tour</option>
+        <option value="1">1 y/s</option>
+        <option value="5" selected>5 y/s</option>
+        <option value="15">15 y/s</option>
+        <option value="40">40 y/s</option>
+      </select>
+    </div>
     <button id="full" title="Fullscreen"></button>
   </footer>
   <button id="trace" hidden></button>
@@ -1719,6 +1744,7 @@
       const grain = ctx.createPattern(stipple, "repeat");
       function draw() {
         layout();
+        const materialMap = year < D.politicalStart || layers["Vedic polities"] === false;
         const pulse = $("pulse");
         pulse.hidden = !focusEvent?.pos || !layers.Events;
         if (!pulse.hidden) {
@@ -1789,7 +1815,7 @@
                     : 0.9;
           if (x.culture) {
             c.save();
-            c.globalAlpha = 0.16;
+            c.globalAlpha = materialMap ? 0.58 : 0.16;
             c.fill(p, "evenodd");
             c.globalAlpha = 0.8;
             c.setLineDash([5 / s, 4 / s]);
@@ -1961,9 +1987,11 @@
           c.stroke();
           hits.push([x, y, Math.max(size + 4, 7), e]);
         }
-        for (const e of cities)
+        for (const e of cities) {
+          if (materialMap && e.material) occupied.push([...point(pos(e)), 9, 9]);
           dot(e, e.symbol === "Fort" ? (scale > 55 ? 6 : 3) : e.symbol && e.symbol !== "Urban continuity" ? 4.2 : scale > 36 ? 2.6 : 1.9,
             e.symbol === "Fort" ? "#fff1c8" : e.symbol === "Literary port" ? "#ffd084" : "#90f5ed", "#163c47");
+        }
         if (layers.Capitals)
           for (const e of seats) {
             if (e.model) {
@@ -2001,12 +2029,12 @@
           const h = stacked ? fontSize + 14 : fontSize;
           if (stacked) {
             c.save();
-            c.font = "500 10px Lora,serif";
+            c.font = "500 " + Math.max(10, fontSize * 0.7) + "px Lora,serif";
             w = Math.max(w, c.measureText(e.subtitle).width);
             c.restore();
           }
           if (!fits(x, y, w, h)) {
-            if (e.material && e.status) {
+            if ((e.material || (e.culture && materialMap)) && e.status) {
               // A small settlement area can have both a seat and an excavation.
               // Offer short offsets, favouring the centre line of the area.
               const dy = h + 4, dx = clamp(w / 3, 14, 22);
@@ -2050,6 +2078,14 @@
                 x += step;
                 y += rise;
               }
+            } else if (materialMap && e.material && e.kind === "Cities") {
+              // In a dense group, tuck the name beside its own diamond.
+              const dx = w / 2 + 10;
+              const offset = [[0, -27], [dx, -12], [-dx, -12], [dx, 0], [-dx, 0]]
+                .find(([u, v]) => fits(x + u, y + v, w, h));
+              if (!offset) return false;
+              x += offset[0];
+              y += offset[1];
             } else if (capital) {
               // A capital often shares its anchor with a polity name.
               const other = [-25, 14, -40].find((dy) => fits(x, y + dy, w, fontSize));
@@ -2083,7 +2119,7 @@
           c.fillStyle =
             e.kind === "Cities"
               ? "#bcfff5"
-              : e.culture ? "#a9eee1"
+              : e.culture ? (materialMap ? "#fff8df" : "#a9eee1")
               : e.status === "region"
                 ? "#f1e3bc"
                 : capital
@@ -2172,6 +2208,7 @@
             if (!e.setting && span < (e.context ? 14 : 17) && scale < 32 && e.id !== selected && e.status !== "occupation")
               continue;
             const size =
+              e.culture && materialMap ? clamp(Math.round(10 + span * 0.032), 12, 18) :
               e.setting && e.subtitle ? 13 :
               e.material && scale < 34 ? 10 :
               e.status === "region" ? (e.material && scale >= 38 ? 13 : 11)
@@ -2303,6 +2340,11 @@
         changes.add(e.year);
         changes.add(e.year === -1 ? 1 : e.year + 1);
       }
+      // Fast playback can cross several years between paints.
+      function crossesChange(from, to) {
+        for (let t = from + 1; t <= to; t++) if (changes.has(t)) return true;
+        return false;
+      }
       function showYear(y, landmark = null) {
         // Follow the early regional overview only while the home view is untouched.
         const frame = D.earlyViews?.find(([end]) => y < end)?.[1];
@@ -2318,8 +2360,7 @@
           !focusEvent &&
           !hover &&
           !selected &&
-          y === (year === -1 ? 1 : year + 1) &&
-          !changes.has(y);
+          y > year && !crossesChange(year, y);
 
         focusEvent = landmark;
         if (!landmark) {
@@ -2450,12 +2491,20 @@
           (100 * (year - D.start)) / (D.end - D.start) + "%",
         );
         $("scrub").setAttribute("aria-valuetext", yearLabel(year));
+        const beforePolities = year < D.politicalStart;
+        const opening = D.politicalStart != null && chapters[0]?.period[0] === D.politicalStart;
         $("narrative").innerHTML =
           '<p id="summary">' +
           escapeText(
             far ? "In " + D.title + " · " + baseTitle : chapters[0]?.summary,
           ) +
           "</p>" +
+          (opening ? '<button id="begin">▶ &nbsp; Play from ' + yearLabel(D.start) + '</button>' : "") +
+          (beforePolities ? layers.Archaeology
+            ? "<h4>Settlement patterns</h4>" + areas.filter(x => x.culture)
+                .map(x => row(x, x.locality || "")).join("")
+            : '<button class="row" data-layer="Archaeology"><span>Show archaeology</span><small>Off</small></button>'
+            : "") +
           quarters.map((q, i) =>
             '<button class="row quarter" data-quarter="' + i + '" aria-pressed="' + (quarter === q) +
             '"><b>' + escapeText(q.direction) + '</b><span>' + escapeText(q.name) +
@@ -2496,7 +2545,7 @@
           (early
             ? (figures.length ? "<h4>Lineages</h4>" : "") + figures.slice(0, nearby.length > 1 ? 2 : 3)
                 .map((x, i) => row(x, x.realm, false, i ? "extra" : "")).join("") +
-              '<button id="more">Lineages &amp; events →</button>'
+              '<button id="more">' + (beforePolities ? 'Sites &amp; dates' : 'Lineages &amp; events') + ' →</button>'
             : (far
             ? "<h4>Contemporary rulers in " + escapeText(D.title) + "</h4>"
             : "<h4>Rulers</h4>") +
@@ -3207,7 +3256,12 @@
         const a = e.target.closest("a,button");
         if (!a) return;
         const { ref, year: y, id, layer } = a.dataset;
-        if (a.dataset.quarter != null) {
+        if (a.id === "begin") {
+          pause();
+          layers.Archaeology = true;
+          go(0, D.start);
+          play();
+        } else if (a.dataset.quarter != null) {
           const choice = quarters[+a.dataset.quarter];
           quarter = quarter === choice ? null : choice;
           // Frame all the lands even after a search zoomed into just one.
@@ -3303,7 +3357,7 @@
             }
           }
           draw();
-          if (item?.model || item?.proposed || (item?.kind && item.material)) read(item.ref);
+          if (item?.culture || item?.model || item?.proposed || (item?.kind && item.material)) read(item.ref);
           else if (item?.material && item.status) {
             locationPoint = pos(item);
             inspect(item);
@@ -3477,9 +3531,12 @@
           ? document.exitFullscreen()
           : document.documentElement.requestFullscreen();
       $("full").hidden = !document.fullscreenEnabled;
+      // Only authored half-open windows accelerate. Scrubbing stays linear.
+      const fastPeriod = y => D.fastForward?.find(([a, b]) => a <= y && y < b);
       let timer;
       function pause() {
         clearTimeout(timer);
+        $("fast").hidden = true;
         if (playing && location.protocol.startsWith("http"))
           history.replaceState(null, "", "#" + year);
         playing = false;
@@ -3511,7 +3568,7 @@
               panY = (e.pos[0] - view[1]) * scale * weight;
             }
             showYear(e.year, e);
-            timer = setTimeout(scene, Math.max(4300, e.name.length * 64));
+            timer = setTimeout(scene, fastPeriod(e.year)?.[2] ?? Math.max(4300, e.name.length * 64));
           }
           scene();
           return;
@@ -3521,6 +3578,27 @@
         const interval = 1000 / Number($("speed").value);
         function step() {
           if (year >= D.end) return pause();
+          const segment = fastPeriod(year);
+          if (segment) {
+            const [start, end, ms] = segment;
+            const rate = (end - start) / ms;
+            const base = year, since = performance.now();
+            $("fast").textContent = "» " + Math.round(1000 * rate) + " y/s";
+            $("fast").hidden = false;
+            function advance() {
+              const next = Math.min(end, base + Math.floor((performance.now() - since) * rate));
+              if (next > year) showYear(next);
+              if (year < end) {
+                timer = setTimeout(advance, 40);
+              } else {
+                $("fast").hidden = true;
+                due = performance.now();
+                step();
+              }
+            }
+            timer = setTimeout(advance, 40);
+            return;
+          }
           due = Math.max(due + interval, performance.now());
           timer = setTimeout(() => {
             showYear(year === -1 ? 1 : year + 1);
