@@ -985,7 +985,7 @@
     <h1 id="chapter"></h1>
     <div id="narrative"></div>
   </aside>
-  <div id="xs-menu" role="navigation" aria-label="Maps" hidden><!--xatra-site:maps--><a href="/india" aria-current="page"><span class="xs-t">India Atlas</span><span class="xs-p">c. 2000 BCE – 1947 CE</span></a><a href="/india_world"><span class="xs-t">Sea routes of ancient India</span><span class="xs-p">Before 300 CE</span></a><a class="xs-old" href="https://old.xatra.indike.org/">old editor</a><!--/xatra-site:maps--></div>
+  <div id="xs-menu" role="navigation" aria-label="Maps" hidden><!--xatra-site:maps--><a href="/india" aria-current="page"><span class="xs-t">India Atlas</span><span class="xs-p">c. 1587 BCE – 1947 CE</span></a><a href="/india_world"><span class="xs-t">Sea routes of ancient India</span><span class="xs-p">Before 300 CE</span></a><a class="xs-old" href="https://old.xatra.indike.org/">old editor</a><!--/xatra-site:maps--></div>
   <nav>
     <button
       id="search"
@@ -1004,7 +1004,7 @@
     ><br />Low confidence <span class="low"></span><br />Claim or dispute
     <span class="dash"></span></div>
     <div id="earlyKey" hidden>
-      <div id="courtKey">Court core <span></span></div>
+      <div id="courtKey">Control <span></span></div>
       <div id="groupKey" hidden></div>
       <div id="vassalKey" hidden>Cadet house <span style="border-style:dashed"></span></div>
       <div id="settingKey">Regional setting <span style="border-style:dotted;background:#e0b47166"></span></div>
@@ -1154,7 +1154,7 @@
         ] || color(e.id);
       const layers = {
         Cities: true,
-        ...(D.earlyViews ? { Archaeology: true } : {}),
+        ...(D.earlyViews ? { "Vedic polities": true, Archaeology: true } : {}),
         Campaigns: true,
         Trade: true,
         Transmission: true,
@@ -1180,7 +1180,10 @@
         x.status === "contested" ||
         x.status === "influence";
       const grade = (x) => x.confidence;
+      const vedicPolity = (x) =>
+        D.earlyViews && x.setting && (x.status === "control" || x.status?.startsWith("vassal-of:"));
       const visible = (x) =>
+        (!vedicPolity(x) || layers["Vedic polities"]) &&
         ((x.status !== "ascendancy" && !x.reach) || layers["Wider ascendancy"]) &&
         (x.status !== "alliance" || layers.Alliances) &&
         (layers["Revenue rights"] || x.status !== "revenue") &&
@@ -1973,11 +1976,18 @@
             if (e.material && e.status) {
               // A small settlement area can have both a seat and an excavation.
               // Offer short offsets, favouring the centre line of the area.
-              const dy = h + 4, dx = Math.min(22, w / 3);
+              const dy = h + 4, dx = clamp(w / 3, 14, 22);
               const shifts = [[0, -dy], [0, dy], [dx, -dy], [-dx, -dy],
                 [dx, dy], [-dx, dy], [0, -dy * 1.5], [0, dy * 1.5],
                 [dx + 10, 0], [-dx - 10, 0]];
-              let offset = shifts.find(([u, v]) => fits(x + u, y + v, w, h));
+              // Prefer the local territory. An adjacent kingdom's colour
+              // would make the displaced label read as its neighbour's.
+              const ground = ([u, v]) => at(x + u, y + v).find(vedicPolity);
+              const free = ([u, v]) => fits(x + u, y + v, w, h);
+              let offset = vedicPolity(e)
+                ? shifts.find(d => ground(d) === e && free(d)) ||
+                  shifts.find(d => !ground(d) && free(d))
+                : shifts.find(free);
               if (!offset && marching.has(e.id)) {
                 // Try farther along the tract, clear of its seat and the arrowhead.
                 const step = Math.min(w / 2 + 25, scale * 0.85);
@@ -1988,14 +1998,14 @@
                 x += offset[0];
                 y += offset[1];
               } else {
-                if (scale >= 34) return false;
-                // Use outside space at phone scale, with a leader back to the area.
+                if (scale >= 34 && !vedicPolity(e)) return false;
+                // Use outside space with a leader back to the area.
                 const outer = x > width / 2 ? 1 : -1;
                 const sides = marching.has(e.id) ? [outer, -outer] : [outer];
                 const rises = [0, -dy, dy, -2 * dy, 2 * dy];
                 const placement = sides.flatMap(side => rises.map(rise =>
                   [side, (w / 2 + 24) * side, rise]
-                )).find(([, u, v]) => fits(x + u, y + v, w, h));
+                )).find(([, u, v]) => !ground([u, v]) && fits(x + u, y + v, w, h));
                 if (!placement) return false;
                 const [side, step, rise] = placement;
                 c.beginPath();
@@ -2100,8 +2110,8 @@
         }
         // Prefer the selected people and current generation on crowded early maps.
         const focus = new Set(figures.filter(f => f.year === year).map(f => f.id));
-        const labelPriority = e => e.culture ? 4 : !guide(e) ? 0 :
-          e.material && e.id === selected ? 1 : marching.has(e.id) || focus.has(e.id) || (e.setting && e.subtitle) ? 2 : 3;
+        const labelPriority = e => e.culture ? 4 : e.setting && e.id === selected ? 0 :
+          e.setting && (marching.has(e.id) || focus.has(e.id) || e.subtitle) ? 1 : guide(e) ? 3 : 2;
         if (layers.Names)
           for (const e of [...areas].sort((a, b) => labelPriority(a) - labelPriority(b))) {
             if (e.members) continue;
@@ -2338,10 +2348,8 @@
             (a, b) =>
               Number(a.kind === "Campaigns") - Number(b.kind === "Campaigns"),
           );
-        const relative = early && year < D.firstEstimate;
-        figures = early ? D.figures.filter((x) => relative
-          ? x.relative : !x.relative && Math.abs(x.year - year) <= 15)
-          .sort((a, b) => relative ? 0 :
+        figures = early ? D.figures.filter((x) => x.year >= D.start && Math.abs(x.year - year) <= 15)
+          .sort((a, b) =>
             Number(b.year === year) - Number(a.year === year) ||
             Number(!!b.pos) - Number(!!a.pos) ||
             Math.abs(a.year - year) - Math.abs(b.year - year)) : [];
@@ -2386,7 +2394,7 @@
         ).join("<br>");
         $("reachKey").hidden = !areas.some((x) => !x.members && x.status === "ascendancy");
         $("revenueKey").hidden = !areas.some((x) => x.status === "revenue");
-        $("settingKey").hidden = !areas.some(x => x.setting && !x.culture && x.status === "region");
+        $("settingKey").hidden = !areas.some(x => x.setting && !x.culture && !x.reach && x.status === "region");
         $("seatKey").hidden = !layers.Capitals || !seats.some(x => x.model);
         $("cultureKey").hidden = !areas.some(x => x.culture);
         $("findKey").hidden = !sites.some(x => x.material);
@@ -2613,7 +2621,7 @@
             '<button class="link" data-ref="centres-m1">Proposed centres →</button>' +
             '<button class="link" data-ref="archaeology-m1#ev-guide">Archaeology and dates →</button>' +
             (figures.length ? "<h4>Lineages near this year</h4>" : "") + figures.map(x => row(x, x.realm)).join("") +
-            (areas.length ? "<h4>Regions and cultures</h4>" + areas.map(x => row(x, status(x))).join("") : "") +
+            (areas.length ? "<h4>Polities and cultures</h4>" + areas.map(x => row(x, status(x))).join("") : "") +
             (cities.length ? "<h4>Site evidence</h4>" + cities.map(x => row(x, x.material)).join("") : "") : "") +
           "<h4>Nearest events</h4>" +
             events.filter(e => !D.earlyViews || !!e.approx === early)
@@ -2844,8 +2852,9 @@
           seen.add(key);
           html += row(
             x,
-            [x.realm, x.year || x.relative ? "" : range(x)].filter(Boolean).join(" · "),
-            true,
+            [x.realm, x.year ? "" : range(x)].filter(Boolean).join(" · "),
+            // Earlier generations open their genealogy without moving the map.
+            !(x.figure && x.year < D.start),
           );
           if (seen.size >= 80) break;
         }
@@ -3203,6 +3212,7 @@
             if (item.confidence === "low") layers["Low confidence"] = true;
             if (item.model) layers.Capitals = true;
             if (item.members || item.reach) layers[item.status === "alliance" ? "Alliances" : "Wider ascendancy"] = true;
+            if (vedicPolity(item)) layers["Vedic polities"] = true;
             if (item.status === "region") layers["Historical regions"] = true;
           }
           go(0, Number(y));
@@ -3253,6 +3263,7 @@
         show(
           "Map layers",
           Object.entries(layers)
+            .filter(([k]) => early || k !== "Vedic polities")
             .map(
               ([k, v]) =>
                 '<button class="row" data-layer="' +
