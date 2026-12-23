@@ -307,6 +307,19 @@
       align-self: stretch;
       flex: none;
     }
+    #narrative:has(.march) h4 {
+      margin: 1.5vh 0 6px;
+    }
+    #narrative:has(.march) .row {
+      padding: 4px 0;
+    }
+    .row.march i {
+      background: var(--c);
+      width: 25px;
+      height: 10px;
+      align-self: center;
+      clip-path: polygon(0 39%, 65% 39%, 58% 0, 100% 50%, 58% 100%, 65% 61%, 0 61%);
+    }
     .row.grouping i {
       width: 25px;
       height: 2px;
@@ -992,6 +1005,8 @@
     <span class="dash"></span></div>
     <div id="earlyKey" hidden>
       <div id="courtKey">Court core <span></span></div>
+      <div id="groupKey" hidden></div>
+      <div id="vassalKey" hidden>Cadet house <span style="border-style:dashed"></span></div>
       <div id="settingKey">Regional setting <span style="border-style:dotted;background:#e0b47166"></span></div>
       <div id="seatKey">Proposed centre　<big style="color:#ffe397">○</big></div>
       <div id="cultureKey">Material culture <span style="background:#82d6ca38;border:1px dashed #82d6ca"></span></div>
@@ -1133,7 +1148,7 @@
         x.status === "region" ||
         x.status === "sphere" ||
         x.status === "interpolated";
-      const routeInk = (e) =>
+      const routeInk = (e) => e.ink ||
         ({ Trade: "#79f5e3", Migration: "#ffd998", Transmission: "#e2b7ff" })[
           e.kind
         ] || color(e.id);
@@ -1252,6 +1267,7 @@
       }
       function status(x) {
         if (x.model) return x.realm + " · low confidence";
+        if (x.proposed) return "Proposed campaign · " + grade(x) + " confidence";
         if (x.kind && x.material) return x.material + " · " + range(x);
         if (x.kind) return (x.symbol || x.kind) + " · " + x.confidence + " confidence";
         if (x.setting) return x.setting + " · " + grade(x) + " confidence";
@@ -1607,7 +1623,7 @@
           const ink = routeInk(e),
             bold = e.kind === "Campaigns",
             uncertain = e.confidence === "low";
-          const thickness = bold ? 3.6 : 1.65;
+          const thickness = e.proposed ? clamp(scale / 12, 2.4, 4.4) : bold ? 3.6 : 1.65;
           let d = "M" + pts[0].join(",");
           let angle;
           for (let i = 1; i < pts.length; i++) {
@@ -1628,16 +1644,18 @@
           c.lineCap = "round";
           c.lineJoin = "round";
           c.globalAlpha = bold || hover === e ? 1 : 0.76;
-          if (uncertain) c.setLineDash([4, 5]);
+          if (uncertain && !e.proposed) c.setLineDash([4, 5]);
           c.lineWidth = thickness + 2.8;
           c.strokeStyle = "#091424b8";
           c.stroke(line);
+          if (e.proposed && uncertain) c.setLineDash([2 * thickness, 1.8 * thickness]);
           c.lineWidth = thickness;
           c.strokeStyle = ink;
           c.stroke(line);
           c.setLineDash([]);
           c.translate(...pts.at(-1));
           c.rotate(angle);
+          if (e.proposed) c.scale(thickness / 3, thickness / 3);
           c.beginPath();
           c.moveTo(0, 0);
           c.lineTo(-12, -5);
@@ -1723,14 +1741,8 @@
             vassal = x.status.startsWith("vassal");
           const ink = realmColor(x);
           c.fillStyle = ink;
-          // A political grouping shares the map with its constituent peoples.
-          // Lay the wash below their colours and draw the rim above them.
-          if (x.members) {
-            c.globalAlpha = 0.14;
-            c.fill(p, "evenodd");
-            c.globalAlpha = 1;
-            continue;
-          }
+          // A reach-only locator shares its group's continuous fill.
+          if (x.members || x.reach) continue;
           const faint = grade(x) === "low";
           c.globalAlpha =
             x.status === "region"
@@ -1826,11 +1838,17 @@
         }
         for (const x of areas) {
           if (!x.members || (traceId && traceId !== x.id)) continue;
+          // Keep the local colours and boundaries visible through the wash.
+          const reach = x.status === "ascendancy";
+          c.fillStyle = color(x.id);
+          c.globalAlpha = reach ? 0.32 : 0.22;
+          c.fill(path(x.shape), "evenodd");
+          c.globalAlpha = 1;
           c.setLineDash([8 / s, 4 / s]);
-          c.lineWidth = 3.6 / s;
+          c.lineWidth = (reach ? 5 : 4) / s;
           c.strokeStyle = "#241910a6";
           c.stroke(path(x.shape));
-          c.lineWidth = 2 / s;
+          c.lineWidth = (reach ? 3 : 2.3) / s;
           c.strokeStyle = color(x.id);
           c.stroke(path(x.shape));
         }
@@ -1848,6 +1866,13 @@
         const labelLeft = width <= 760
           ? 0 : $("narrative").getBoundingClientRect().right;
         const occupied = [];
+        const marching = new Set();
+        for (const [, e] of tracks) {
+          if (!e.proposed) continue;
+          marching.add(e.id);
+          const tip = scale < 34 ? 10 : 18;
+          occupied.push([...point(e.points.at(-1)), tip, tip]);
+        }
         function fits(x, y, w, h) {
           if (x - w / 2 < labelLeft || x + w / 2 > width || y < 0 || y > height - 40)
             return false;
@@ -1952,17 +1977,27 @@
               const shifts = [[0, -dy], [0, dy], [dx, -dy], [-dx, -dy],
                 [dx, dy], [-dx, dy], [0, -dy * 1.5], [0, dy * 1.5],
                 [dx + 10, 0], [-dx - 10, 0]];
-              const offset = shifts.find(([u, v]) => fits(x + u, y + v, w, h));
+              let offset = shifts.find(([u, v]) => fits(x + u, y + v, w, h));
+              if (!offset && marching.has(e.id)) {
+                // Try farther along the tract, clear of its seat and the arrowhead.
+                const step = Math.min(w / 2 + 25, scale * 0.85);
+                offset = [[-step, dy / 2], [step, dy / 2]].find(([u, v]) =>
+                  at(x + u, y + v).includes(e) && fits(x + u, y + v, w, h));
+              }
               if (offset) {
                 x += offset[0];
                 y += offset[1];
               } else {
                 if (scale >= 34) return false;
                 // Use outside space at phone scale, with a leader back to the area.
-                const side = x > width / 2 ? 1 : -1;
-                const step = (w / 2 + 24) * side;
-                const rise = [0, -dy, dy, -2 * dy, 2 * dy].find(v => fits(x + step, y + v, w, h));
-                if (rise === undefined) return false;
+                const outer = x > width / 2 ? 1 : -1;
+                const sides = marching.has(e.id) ? [outer, -outer] : [outer];
+                const rises = [0, -dy, dy, -2 * dy, 2 * dy];
+                const placement = sides.flatMap(side => rises.map(rise =>
+                  [side, (w / 2 + 24) * side, rise]
+                )).find(([, u, v]) => fits(x + u, y + v, w, h));
+                if (!placement) return false;
+                const [side, step, rise] = placement;
                 c.beginPath();
                 c.moveTo(x, y);
                 c.lineTo(x + 20 * side, y + rise);
@@ -2066,7 +2101,7 @@
         // Prefer the selected people and current generation on crowded early maps.
         const focus = new Set(figures.filter(f => f.year === year).map(f => f.id));
         const labelPriority = e => e.culture ? 4 : !guide(e) ? 0 :
-          e.material && e.id === selected ? 1 : focus.has(e.id) || (e.setting && e.subtitle) ? 2 : 3;
+          e.material && e.id === selected ? 1 : marching.has(e.id) || focus.has(e.id) || (e.setting && e.subtitle) ? 2 : 3;
         if (layers.Names)
           for (const e of [...areas].sort((a, b) => labelPriority(a) - labelPriority(b))) {
             if (e.members) continue;
@@ -2096,7 +2131,7 @@
               e.status === "region" ? (e.material && scale >= 38 ? 13 : 11)
                 : clamp(Math.round(9 + span * 0.065), 11, 30);
             const name = e.setting && (e.subtitle || e.fullName) ? e.name :
-              e.setting && scale < 72 && !(selected === e.id || focus.has(e.id)) ? e.name.split(" (")[0] : e.context && e.status === "occupation"
+              e.setting && scale < 72 && !(selected === e.id || (scale >= 34 && focus.has(e.id))) ? e.name.split(" (")[0] : e.context && e.status === "occupation"
               ? (D.names[e.id] || e.name)
               : scale >= 34 && !e.subtitle ? e.name : e.name.split(" (")[0];
             const text = size >= 18 ? name.toUpperCase() : name;
@@ -2179,7 +2214,7 @@
           ">" +
           (x.year
             ? "<b>" + (x.approx ? "c. " : "") + yearLabel(x.year) + "</b>"
-            : '<i style="--c:' + color(x.id) + '"></i>') +
+            : '<i style="--c:' + (x.ink || color(x.id)) + '"></i>') +
           "<span>" +
           escapeText(x.name) +
           (x.setting && x.subtitle ? "<small>" + escapeText(x.subtitle) + "</small>" : "") +
@@ -2341,6 +2376,14 @@
         $("earlyKey").hidden = !early;
         $("courtKey").hidden = !areas.some(x => x.status === "control");
         const alignments = areas.filter(x => x.members);
+        const cadets = early ? areas.filter(x => x.setting && x.status.startsWith("vassal-of:")) : [];
+        $("vassalKey").hidden = !cadets.length;
+        $("groupKey").hidden = !alignments.length;
+        $("groupKey").innerHTML = alignments.map(x =>
+          (x.status === "ascendancy" ? "Ascendancy" : "Coalition") +
+          '<span style="border:2px dashed ' + color(x.id) +
+          ';background:color-mix(in srgb,' + color(x.id) + ' 32%,transparent)"></span>'
+        ).join("<br>");
         $("reachKey").hidden = !areas.some((x) => !x.members && x.status === "ascendancy");
         $("revenueKey").hidden = !areas.some((x) => x.status === "revenue");
         $("settingKey").hidden = !areas.some(x => x.setting && !x.culture && x.status === "region");
@@ -2365,6 +2408,7 @@
           ) +
           "</p>" +
           alignments.map(x => row(x, "", false, "grouping")).join("") +
+          cadets.map(x => row(x, x.setting, false, "cadet")).join("") +
           (feature ? row({ name: feature[2], ref: feature[3], id: feature[4].split(" ")[0] },
                           "Evidence & interpretation") : "") +
           (nearby.length ? "<h4>Nearest events</h4>" : "") +
@@ -2373,10 +2417,10 @@
             .map((x, i) => row(x, "", false, i ? "extra" : ""))
             .join("") +
           (links.some((x) => x.kind === "Campaigns")
-            ? "<h4>Campaigns</h4>" +
+            ? (early ? "<h4>Proposed campaigns</h4>" : "<h4>Campaigns</h4>") +
               links
                 .filter((x) => x.kind === "Campaigns")
-                .map((x) => row(x, x.confidence + " confidence"))
+                .map((x) => x.proposed ? row(x, "", false, "march") : row(x, x.confidence + " confidence"))
                 .join("")
             : "") +
           (far && links.some((x) => x.kind !== "Campaigns")
@@ -3150,6 +3194,10 @@
             return;
           }
           const item = searchIndex[+a.dataset.match]?.[1];
+          if (item?.proposed && item.points) {
+            layers[item.kind] = true;
+            if (item.confidence === "low") layers["Low confidence"] = true;
+          }
           if (item?.culture || (item?.kind && item.material)) layers.Archaeology = true;
           if (item?.model || item?.material) {
             if (item.confidence === "low") layers["Low confidence"] = true;
@@ -3186,7 +3234,7 @@
             }
           }
           draw();
-          if (item?.model || (item?.kind && item.material)) read(item.ref);
+          if (item?.model || item?.proposed || (item?.kind && item.material)) read(item.ref);
           else if (item?.material && item.status) {
             locationPoint = pos(item);
             inspect(item);
