@@ -440,6 +440,8 @@
       padding: 15px 2.6vw 24px;
       gap: 18px;
     }
+    #sound[hidden] { display: none }
+    #sound:disabled { opacity: .5 }
     #play {
       background: var(--gold);
       color: #0b1a23;
@@ -1085,6 +1087,8 @@
         <option value="40">40 y/s</option>
       </select>
     </div>
+    <button id="sound" hidden aria-label="Soundtrack" aria-keyshortcuts="M"></button>
+    <audio id="music" preload="none"></audio>
     <button id="full" title="Fullscreen"></button>
   </footer>
   <button id="trace" hidden></button>
@@ -3389,7 +3393,7 @@
             )
             .join("") +
             (D.gradeGuide ? '<button class="link" data-ref="' + escapeText(D.gradeGuide) + '">Evidence &amp; confidence →</button>' : "") +
-            "<h4>Sources</h4><p>Anumāna · Pramāṇa. Boundaries from GADM 4.1. Terrain, coasts and rivers from Natural Earth" + (D.rivers ? ". Named rivers from OpenStreetMap and Natural Earth" : "") + ".</p><h4>Shortcuts</h4><p>E for Notes and sources · Space to play · ← → one year · / search</p>",
+            "<h4>Sources</h4><p>Anumāna · Pramāṇa. Boundaries from GADM 4.1. Terrain, coasts and rivers from Natural Earth" + (D.rivers ? ". Named rivers from OpenStreetMap and Natural Earth" : "") + ".</p><h4>Shortcuts</h4><p>E for Notes and sources · Space to play · ← → one year · / search" + (sound.hidden ? "" : " · M sound") + "</p>",
         );
       let drag, frame;
       function redraw() {
@@ -3533,8 +3537,77 @@
       $("full").hidden = !document.fullscreenEnabled;
       // Only authored half-open windows accelerate. Scrubbing stays linear.
       const fastPeriod = y => D.fastForward?.find(([a, b]) => a <= y && y < b);
-      let timer;
-      function pause() {
+      // Build one timeline for both clocks. Year -1 is followed by +1.
+      const yearIndex = y => y < 0 ? y : y - 1;
+      function timeline(speed) {
+        const segments = [];
+        let time = 0, index = yearIndex(D.start);
+        function add(stop, duration = (stop - index) / speed) {
+          if (stop <= index) return;
+          segments.push({ time, index, stop, rate: (stop - index) / duration });
+          index = stop;
+          time += duration;
+        }
+        for (const [a, b, ms] of D.fastForward || []) {
+          add(yearIndex(a));
+          add(yearIndex(b), ms / 1000);
+        }
+        add(yearIndex(D.end) + 1);
+        return {
+          at(y) {
+            const i = yearIndex(y), s = segments.find(s => i < s.stop);
+            return s.time + (i - s.index) / s.rate;
+          },
+          year(t) {
+            const s = segments.findLast(s => t >= s.time);
+            const i = s.index + Math.floor((t - s.time) * s.rate);
+            return Math.min(D.end, i < 0 ? i : i + 1);
+          },
+        };
+      }
+
+      const scores = @@SOUNDTRACKS@@;
+      const sound = $("sound"), music = $("music"), speed = $("speed");
+      const assetBase = articleUrl.startsWith("data:") ? "" :
+        articleUrl.slice(0, articleUrl.lastIndexOf("/") + 1);
+      let enabled = true, fadeTimer, timer;
+      sound.hidden = !Object.keys(scores).length;
+      function soundState() {
+        const available = !!scores[speed.value];
+        sound.disabled = !available;
+        sound.title = available ? (enabled ? "Mute" : "Unmute") + " soundtrack (M)"
+          : "Soundtrack plays at 5, 15 & 40 y/s";
+        sound.setAttribute("aria-pressed", enabled && available);
+        sound.innerHTML = icon("M2 9H6L12 4V20L6 15H2Z " +
+          (enabled && available ? "M16 8Q20 12 16 16 M19 5Q26 12 19 19" : "M16 9L22 15 M22 9L16 15"));
+      }
+      soundState();
+      function fadeMusic(target) {
+        clearTimeout(fadeTimer);
+        const start = performance.now(), from = music.volume;
+        function tick() {
+          const f = Math.min(1, (performance.now() - start) / 110);
+          music.volume = from + (target - from) * f;
+          if (f < 1) fadeTimer = setTimeout(tick, 16);
+          else if (!target) music.pause();
+        }
+        tick();
+      }
+      function stopMusic() {
+        music.onplaying = music.onwaiting = music.onerror = music.onended = null;
+        if (!music.paused) fadeMusic(0);
+      }
+      sound.onclick = () => {
+        enabled = !enabled;
+        soundState();
+        if (playing) {
+          pause();
+          play();
+        } else stopMusic();
+      };
+      function pause(tail = false) {
+        if (!tail) stopMusic();
+        else music.onplaying = music.onwaiting = music.onerror = music.onended = null;
         clearTimeout(timer);
         $("fast").hidden = true;
         if (playing && location.protocol.startsWith("http"))
@@ -3573,46 +3646,73 @@
           scene();
           return;
         }
-        // Schedule from elapsed time so rendering cost doesn't accumulate.
-        let due = performance.now();
-        const interval = 1000 / Number($("speed").value);
-        function step() {
-          if (year >= D.end) return pause();
-          const segment = fastPeriod(year);
-          if (segment) {
-            const [start, end, ms] = segment;
-            const rate = (end - start) / ms;
-            const base = year, since = performance.now();
-            $("fast").textContent = "» " + Math.round(1000 * rate) + " y/s";
-            $("fast").hidden = false;
-            function advance() {
-              const next = Math.min(end, base + Math.floor((performance.now() - since) * rate));
-              if (next > year) showYear(next);
-              if (year < end) {
-                timer = setTimeout(advance, 40);
-              } else {
-                $("fast").hidden = true;
-                due = performance.now();
-                step();
-              }
+        const clock = timeline(+speed.value);
+        let offset = clock.at(year), since = performance.now(), locked = false;
+        const elapsed = () => offset + (performance.now() - since) / 1000;
+        if (enabled && scores[speed.value]) {
+          clearTimeout(fadeTimer);
+          music.volume = 0;
+          const url = assetBase + scores[speed.value];
+          music.pause();
+          if (music.error || music.getAttribute("src") !== url) music.src = url;
+          music.currentTime = offset;
+          // Keep the map moving while loading or stalled. Seek once on recovery.
+          function fallback() {
+            if (locked) {
+              offset = music.currentTime;
+              since = performance.now();
+              locked = false;
             }
-            timer = setTimeout(advance, 40);
-            return;
           }
-          due = Math.max(due + interval, performance.now());
-          timer = setTimeout(() => {
-            showYear(year === -1 ? 1 : year + 1);
-            step();
-          }, due - performance.now());
+          music.onwaiting = music.onended = fallback;
+          let recovering = false;
+          music.onplaying = () => {
+            if (Math.abs(music.currentTime - elapsed()) > 0.18) {
+              // A host without byte-range support can ignore the seek.
+              if (recovering) return failed();
+              recovering = true;
+              music.currentTime = Math.min(clock.at(D.end), elapsed());
+              return;
+            }
+            recovering = false;
+            locked = true;
+            fadeMusic(1);
+          };
+          function failed() {
+            if (music.onerror !== failed) return;
+            fallback();
+            stopMusic();
+            enabled = false;
+            soundState();
+            sound.title = "Soundtrack unavailable · Retry (M)";
+          }
+          music.onerror = failed;
+          music.play().catch(failed);
+        }
+        function step() {
+          const t = locked ? music.currentTime : elapsed();
+          const next = clock.year(t);
+          if (next > year) showYear(next);
+          if (year >= D.end) return pause(locked);
+          const segment = fastPeriod(year);
+          $("fast").hidden = !segment;
+          if (segment) {
+            const [a, b, ms] = segment;
+            $("fast").textContent = "» " + Math.round(1000 * (b - a) / ms) + " y/s";
+          }
+          const nextTime = clock.at(year === -1 ? 1 : year + 1);
+          const now = locked ? music.currentTime : elapsed();
+          timer = setTimeout(step, segment ? 40 : Math.max(10, (nextTime - now) * 1000));
         }
         step();
       }
       $("play").onclick = play;
-      $("speed").onchange = () => {
+      speed.onchange = () => {
+        soundState();
         if (playing) {
           pause();
           play();
-        }
+        } else stopMusic();
         $("speed").blur();
       };
       $("prev").onclick = () => {
@@ -3654,6 +3754,7 @@
           e.target.tagName === "SELECT"
         )
           return;
+        if (!sound.hidden && !e.repeat && e.key.toLowerCase() === "m") sound.click();
         if (e.key === "e" && D.companion) companionBrowser("overview");
         if (e.key === " ") {
           e.preventDefault();

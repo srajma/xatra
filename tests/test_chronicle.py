@@ -42,8 +42,25 @@ def test_chronicle_export(tmp_path):
         chronicle.export({"title": "A & B"}, articles, relief, output, split=split)
         text = output.read_text()
         assert "@@" not in text
+        assert "const scores = {}" in text
         assert "A &amp; B" in text
         if split:
             (path,) = tmp_path.glob("*.bin")
             assert path.name in text
             assert json.loads(gzip.decompress(path.read_bytes())) == articles
+
+
+def test_soundtrack_export(tmp_path):
+    import hashlib
+
+    source = tmp_path / "theme.mp3"
+    source.write_bytes(b"score")
+    digest = hashlib.sha256(b"score").hexdigest()[:16]
+    for split in (False, True):
+        output = tmp_path / str(split) / "atlas.html"
+        chronicle.export(
+            {"title": "Atlas"}, {}, source, output, split=split, soundtracks={5: source}
+        )
+        name = f"soundtrack-5-{digest}.mp3" if split else "soundtrack-5.mp3"
+        assert json.dumps({"5": name}) in output.read_text()
+        assert (output.parent / name).read_bytes() == source.read_bytes()
