@@ -525,6 +525,12 @@
     #pace {
       position: relative;
     }
+    #mute.muted {
+      opacity: 0.62;
+    }
+    #mute.inactive {
+      opacity: 0.38;
+    }
     #fast {
       position: absolute;
       right: 0;
@@ -1085,6 +1091,7 @@
         <option value="40">40 y/s</option>
       </select>
     </div>
+    <button id="mute" title="Mute soundtrack (M)" hidden></button>
     <button id="full" title="Fullscreen"></button>
   </footer>
   <button id="trace" hidden></button>
@@ -1123,6 +1130,8 @@
       minus: "M4 12H20",
       home: "M3 12L12 3 21 12 M6 10V21H18V10",
       full: "M3 9V3H9 M15 3H21V9 M3 15V21H9 M15 21H21V15",
+      soundOn: "M11 5L6 9H2V15H6L11 19Z M15.5 8.5A5 5 0 0 1 15.5 15.5 M18.5 5.5A9 9 0 0 1 18.5 18.5",
+      soundOff: "M11 5L6 9H2V15H6L11 19Z M22 9L16 15 M16 9L22 15",
       close: "M5 5L19 19 M19 5L5 19",
       back: "M20 12H4 M11 5L4 12 11 19",
       fwd: "M4 12H20 M13 5L20 12 13 19",
@@ -2558,6 +2567,8 @@
         if (!reuse) draw();
       }
       const articleUrl = "@@ARTICLES@@";
+      const soundtrackUrls = @@SOUNDTRACKS@@;
+      const hasSoundtracks = Object.keys(soundtrackUrls).length > 0;
       let articles,
         historyStack = [],
         forwardStack = [],
@@ -3389,7 +3400,7 @@
             )
             .join("") +
             (D.gradeGuide ? '<button class="link" data-ref="' + escapeText(D.gradeGuide) + '">Evidence &amp; confidence →</button>' : "") +
-            "<h4>Sources</h4><p>Anumāna · Pramāṇa. Boundaries from GADM 4.1. Terrain, coasts and rivers from Natural Earth" + (D.rivers ? ". Named rivers from OpenStreetMap and Natural Earth" : "") + ".</p><h4>Shortcuts</h4><p>E for Notes and sources · Space to play · ← → one year · / search</p>",
+            "<h4>Sources</h4><p>Anumāna · Pramāṇa. Boundaries from GADM 4.1. Terrain, coasts and rivers from Natural Earth" + (D.rivers ? ". Named rivers from OpenStreetMap and Natural Earth" : "") + ".</p><h4>Shortcuts</h4><p>E for Notes and sources · Space to play · ← → one year · / search" + (hasSoundtracks ? " · M mute" : "") + "</p>",
         );
       let drag, frame;
       function redraw() {
@@ -3532,11 +3543,172 @@
           : document.documentElement.requestFullscreen();
       $("full").hidden = !document.fullscreenEnabled;
       // Only authored half-open windows accelerate. Scrubbing stays linear.
-      const fastPeriod = y => D.fastForward?.find(([a, b]) => a <= y && y < b);
+      const fastSegments = (D.fastForward || []).slice().sort((a, b) => a[0] - b[0]);
+      const fastPeriod = (y) => fastSegments.find(([a, b]) => a <= y && y < b);
+      const normYear = (y) => (y > 0 ? y - 1 : y);
+      const yearStepCount = (a, b) => normYear(b) - normYear(a);
+      const advanceSteps = (y, steps) => {
+        const n = normYear(y) + steps;
+        return n >= 0 ? n + 1 : n;
+      };
+      function yearToTime(y, speed) {
+        let t = 0, cur = D.start;
+        const target = clamp(y, D.start, D.end);
+        for (const [a, b, ms] of fastSegments) {
+          if (target <= cur) break;
+          if (a > cur) {
+            const stop = Math.min(target, a);
+            t += yearStepCount(cur, stop) / speed;
+            cur = stop;
+          }
+          if (target <= cur) break;
+          if (cur < b) {
+            const stop = Math.min(target, b);
+            t += ((stop - cur) / (b - a)) * (ms / 1000);
+            cur = stop;
+          }
+        }
+        if (target > cur) t += yearStepCount(cur, target) / speed;
+        return t;
+      }
+      function timeToYear(sec, speed) {
+        let rem = Math.max(0, sec), cur = D.start;
+        for (const [a, b, ms] of fastSegments) {
+          if (a > cur) {
+            const normalSec = yearStepCount(cur, a) / speed;
+            if (rem < normalSec) return advanceSteps(cur, Math.floor(rem * speed));
+            rem -= normalSec;
+            cur = a;
+          }
+          const segSec = ms / 1000;
+          if (rem < segSec) {
+            return Math.min(b, cur + Math.floor((rem / segSec) * (b - a)));
+          }
+          rem -= segSec;
+          cur = b;
+        }
+        return clamp(advanceSteps(cur, Math.floor(rem * speed)), D.start, D.end);
+      }
+      const audioPool = new Map();
+      let muted = false,
+        activeAudio = null,
+        audioReadyForSync = false,
+        audioFadeTimer = null,
+        playBaseTime = 0,
+        playBaseWall = 0,
+        playSpeed = 5;
+      const wallTrackTime = () => playBaseTime + (performance.now() - playBaseWall) / 1000;
+      function syncMuteButton() {
+        const btn = $("mute");
+        btn.hidden = !hasSoundtracks;
+        if (!hasSoundtracks) return;
+        const speedKey = $("speed").value;
+        const hasForSpeed = Object.hasOwn(soundtrackUrls, speedKey);
+        btn.innerHTML = icon(muted ? icons.soundOff : icons.soundOn);
+        btn.classList.toggle("muted", muted);
+        btn.classList.toggle("inactive", !hasForSpeed);
+        btn.setAttribute("aria-pressed", String(muted));
+        const label = !hasForSpeed
+          ? "Soundtrack plays at 5, 15, and 40 y/s"
+          : muted
+            ? "Unmute soundtrack (M)"
+            : "Mute soundtrack (M)";
+        btn.title = label;
+        btn.setAttribute("aria-label", label);
+      }
+      function stopAudio(fadeTail = false) {
+        clearInterval(audioFadeTimer);
+        audioFadeTimer = null;
+        audioReadyForSync = false;
+        const a = activeAudio;
+        if (!a) return;
+        if (fadeTail && !muted && !a.paused) {
+          const remaining = Number.isFinite(a.duration) ? Math.max(0, a.duration - a.currentTime) : 2.5;
+          const fadeMs = clamp(remaining * 1000, 600, 3000);
+          const startVol = a.volume || 1;
+          const t0 = performance.now();
+          audioFadeTimer = setInterval(() => {
+            const p = Math.min(1, (performance.now() - t0) / fadeMs);
+            a.volume = Math.max(0, startVol * (1 - p));
+            if (p >= 1 || a.ended) {
+              clearInterval(audioFadeTimer);
+              audioFadeTimer = null;
+              a.pause();
+              a.volume = 1;
+              if (activeAudio === a) activeAudio = null;
+            }
+          }, 50);
+          return;
+        }
+        a.pause();
+        a.volume = 1;
+        activeAudio = null;
+      }
+      function startAudio(speedKey) {
+        stopAudio(false);
+        const url = soundtrackUrls[speedKey];
+        if (!url || muted) return null;
+        let audio = audioPool.get(speedKey);
+        if (!audio) {
+          audio = new Audio();
+          audio.preload = "auto";
+          audio.src = url;
+          audioPool.set(speedKey, audio);
+        }
+        activeAudio = audio;
+        audioReadyForSync = false;
+        audio.muted = false;
+        const seekToLive = () => {
+          if (activeAudio !== audio || !playing || muted) return;
+          const target = wallTrackTime();
+          const dur = Number.isFinite(audio.duration) ? audio.duration : target + 1;
+          const clamped = clamp(target, 0, Math.max(0, dur - 0.05));
+          if (Math.abs(audio.currentTime - clamped) > 0.15) {
+            try {
+              audio.currentTime = clamped;
+            } catch {}
+          }
+          audio.volume = 1;
+          audioReadyForSync = true;
+        };
+        if (audio.readyState >= 1) {
+          seekToLive();
+        } else {
+          audio.volume = wallTrackTime() > 0.25 ? 0 : 1;
+          const onMeta = () => {
+            audio.removeEventListener("loadedmetadata", onMeta);
+            seekToLive();
+          };
+          audio.addEventListener("loadedmetadata", onMeta);
+        }
+        const p = audio.play();
+        if (p && p.catch) p.catch(() => {});
+        return audio;
+      }
+      function toggleMute() {
+        if (!hasSoundtracks) return;
+        muted = !muted;
+        syncMuteButton();
+        if (muted) {
+          stopAudio(false);
+        } else if (playing && $("speed").value !== "tour") {
+          startAudio($("speed").value);
+        }
+      }
+      $("mute").onclick = toggleMute;
+      syncMuteButton();
+      window.__xatraAudio = {
+        urls: soundtrackUrls,
+        yearToTime,
+        timeToYear,
+        current: () => activeAudio,
+        muted: () => muted,
+      };
       let timer;
-      function pause() {
+      function pause(naturalEnd = false) {
         clearTimeout(timer);
         $("fast").hidden = true;
+        stopAudio(naturalEnd);
         if (playing && location.protocol.startsWith("http"))
           history.replaceState(null, "", "#" + year);
         playing = false;
@@ -3544,6 +3716,7 @@
       }
       function play() {
         if (playing) return pause();
+        stopAudio(false);
         if (year === D.end && $("speed").value !== "tour") showYear(D.start);
         playing = true;
         $("play").innerHTML = icon(icons.pause);
@@ -3573,42 +3746,56 @@
           scene();
           return;
         }
-        // Schedule from elapsed time so rendering cost doesn't accumulate.
-        let due = performance.now();
-        const interval = 1000 / Number($("speed").value);
-        function step() {
-          if (year >= D.end) return pause();
-          const segment = fastPeriod(year);
-          if (segment) {
-            const [start, end, ms] = segment;
-            const rate = (end - start) / ms;
-            const base = year, since = performance.now();
-            $("fast").textContent = "» " + Math.round(1000 * rate) + " y/s";
+        const speedKey = $("speed").value;
+        playSpeed = Number(speedKey);
+        playBaseTime = yearToTime(year, playSpeed);
+        playBaseWall = performance.now();
+        startAudio(speedKey);
+        let lastAudioTime = -1, lastAudioMoved = performance.now();
+        function syncFastBadge(y) {
+          const seg = fastPeriod(y);
+          if (seg) {
+            const [start, end, ms] = seg;
+            $("fast").textContent = "» " + Math.round(((end - start) * 1000) / ms) + " y/s";
             $("fast").hidden = false;
-            function advance() {
-              const next = Math.min(end, base + Math.floor((performance.now() - since) * rate));
-              if (next > year) showYear(next);
-              if (year < end) {
-                timer = setTimeout(advance, 40);
-              } else {
-                $("fast").hidden = true;
-                due = performance.now();
-                step();
-              }
-            }
-            timer = setTimeout(advance, 40);
-            return;
+          } else {
+            $("fast").hidden = true;
           }
-          due = Math.max(due + interval, performance.now());
-          timer = setTimeout(() => {
-            showYear(year === -1 ? 1 : year + 1);
-            step();
-          }, due - performance.now());
         }
-        step();
+        syncFastBadge(year);
+        function tick() {
+          if (!playing) return;
+          const now = performance.now();
+          let t = wallTrackTime();
+          if (activeAudio && !muted && !activeAudio.paused && activeAudio.readyState >= 2 && audioReadyForSync) {
+            const at = activeAudio.currentTime;
+            if (at !== lastAudioTime) {
+              lastAudioTime = at;
+              lastAudioMoved = now;
+            }
+            const audioAdvancing = now - lastAudioMoved < 450;
+            const drift = Math.abs(at - t);
+            if (audioAdvancing && drift < 0.75) {
+              t = at;
+              playBaseTime = at;
+              playBaseWall = now;
+            } else if (audioAdvancing && drift >= 0.75 && Number.isFinite(activeAudio.duration)) {
+              try {
+                activeAudio.currentTime = clamp(t, 0, Math.max(0, activeAudio.duration - 0.05));
+              } catch {}
+            }
+          }
+          const next = timeToYear(t, playSpeed);
+          if (next !== year) showYear(next);
+          syncFastBadge(year);
+          if (year >= D.end) return pause(true);
+          timer = setTimeout(tick, 20);
+        }
+        timer = setTimeout(tick, 20);
       }
       $("play").onclick = play;
       $("speed").onchange = () => {
+        syncMuteButton();
         if (playing) {
           pause();
           play();
@@ -3655,6 +3842,7 @@
         )
           return;
         if (e.key === "e" && D.companion) companionBrowser("overview");
+        if ((e.key === "m" || e.key === "M") && hasSoundtracks) toggleMute();
         if (e.key === " ") {
           e.preventDefault();
           play();

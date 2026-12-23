@@ -47,3 +47,35 @@ def test_chronicle_export(tmp_path):
             (path,) = tmp_path.glob("*.bin")
             assert path.name in text
             assert json.loads(gzip.decompress(path.read_bytes())) == articles
+
+
+def test_chronicle_export_with_soundtracks(tmp_path):
+    articles = {"a": "Maurya"}
+    relief = tmp_path / "relief.webp"
+    relief.write_bytes(b"image")
+    tracks = {}
+    for spd in ("5", "15", "40"):
+        p = tmp_path / f"track-{spd}.mp3"
+        p.write_bytes(f"ID3-fake-{spd}".encode())
+        tracks[spd] = p
+    offline = tmp_path / "offline.html"
+    chronicle.export(
+        {"title": "India"}, articles, relief, offline, split=False, soundtracks=tracks
+    )
+    offline_text = offline.read_text()
+    assert "@@" not in offline_text
+    assert offline_text.count("data:audio/mpeg;base64,") == 3
+    # Keep application/octet-stream strictly for gzipped JSON blobs.
+    assert offline_text.count("data:application/octet-stream;base64,") == 2
+
+    hosted_dir = tmp_path / "hosted"
+    hosted = hosted_dir / "index.html"
+    chronicle.export(
+        {"title": "India"}, articles, relief, hosted, split=True, soundtracks=tracks
+    )
+    hosted_text = hosted.read_text()
+    assert "@@" not in hosted_text
+    mp3s = sorted(hosted_dir.glob("soundtrack-*.mp3"))
+    assert len(mp3s) == 3
+    for mp3 in mp3s:
+        assert f'"{mp3.name}"' in hosted_text
