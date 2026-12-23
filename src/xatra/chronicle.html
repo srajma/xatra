@@ -440,6 +440,7 @@
       padding: 15px 2.6vw 24px;
       gap: 18px;
     }
+    footer button[hidden] { display: none }
     #play {
       background: var(--gold);
       color: #0b1a23;
@@ -919,6 +920,10 @@
         margin-top: 4px;
       }
     }
+    @media (max-width: 360px) {
+      #ticks span:nth-child(2) { display: none }
+      footer { padding-inline: 5px; gap: 2px }
+    }
     @media (max-height: 530px) {
       .brand,
       #key {
@@ -1085,6 +1090,8 @@
         <option value="40">40 y/s</option>
       </select>
     </div>
+    <button id="music" hidden></button>
+    <audio id="score" preload="none"></audio>
     <button id="full" title="Fullscreen"></button>
   </footer>
   <button id="trace" hidden></button>
@@ -1122,6 +1129,8 @@
       plus: "M4 12H20 M12 4V20",
       minus: "M4 12H20",
       home: "M3 12L12 3 21 12 M6 10V21H18V10",
+      music: "M3 9H7L12 5V19L7 15H3Z M16 9Q19 12 16 15 M19 6Q25 12 19 18",
+      silent: "M3 9H7L12 5V19L7 15H3Z M16 9L22 15 M22 9L16 15",
       full: "M3 9V3H9 M15 3H21V9 M3 15V21H9 M15 21H21V15",
       close: "M5 5L19 19 M19 5L5 19",
       back: "M20 12H4 M11 5L4 12 11 19",
@@ -3533,9 +3542,66 @@
       $("full").hidden = !document.fullscreenEnabled;
       // Only authored half-open windows accelerate. Scrubbing stays linear.
       const fastPeriod = y => D.fastForward?.find(([a, b]) => a <= y && y < b);
+      // The map clock stays authoritative even if audio is blocked or buffering.
+      // Count 1 BCE → 1 CE as one interval in both directions.
+      const ordinal = y => y > 0 ? y - 1 : y;
+      function scoreTime(y, speed) {
+        let seconds = (ordinal(y) - ordinal(D.start)) / speed;
+        for (const [a, b, ms] of D.fastForward || []) {
+          const span = ordinal(b) - ordinal(a);
+          const elapsed = clamp(ordinal(y) - ordinal(a), 0, span);
+          seconds += elapsed * (ms / 1000 / span - 1 / speed);
+        }
+        return Math.max(0, seconds);
+      }
+      const soundtracks = @@SOUNDTRACKS@@;
+      const music = $("music"), speed = $("speed"), audio = $("score");
+      let muted = false, source, started, offset;
+      function updateMusic() {
+        music.hidden = !soundtracks[speed.value];
+        music.title = muted ? "Unmute soundtrack" : "Mute soundtrack";
+        music.setAttribute("aria-label", music.title);
+        music.innerHTML = icon(muted ? icons.silent : icons.music);
+      }
+      function position() {
+        return offset + (performance.now() - started) / 1000;
+      }
+      function syncMusic() {
+        if (!playing || muted || audio.paused || audio.seeking || audio.readyState < 2) return;
+        const t = position();
+        if (Math.abs(t - audio.currentTime) > .35 && t < audio.duration)
+          audio.currentTime = t;
+      }
+      function playMusic() {
+        const track = soundtracks[speed.value];
+        if (!track || muted) return;
+        if (source !== track || audio.error) {
+          source = track;
+          // The site rebases the article URL for slashless map pages.
+          audio.src = track.startsWith("data:") ? track
+            : new URL(track, new URL(articleUrl, document.baseURI)).href;
+        }
+        audio.currentTime = position();
+        audio.play().catch(error => {
+          // A quick pause or change of source cancels a pending play().
+          if (error.name !== "AbortError" && playing && source === track) {
+            muted = true;
+            updateMusic();
+          }
+        });
+      }
+      audio.onplaying = audio.ontimeupdate = syncMusic;
+      music.onclick = () => {
+        muted = !muted;
+        updateMusic();
+        if (muted) audio.pause();
+        else if (playing) playMusic();
+      };
+      updateMusic();
       let timer;
       function pause() {
         clearTimeout(timer);
+        audio.pause();
         $("fast").hidden = true;
         if (playing && location.protocol.startsWith("http"))
           history.replaceState(null, "", "#" + year);
@@ -3574,7 +3640,10 @@
           return;
         }
         // Schedule from elapsed time so rendering cost doesn't accumulate.
-        let due = performance.now();
+        offset = scoreTime(year, Number(speed.value));
+        started = performance.now();
+        playMusic();
+        let due = started;
         const interval = 1000 / Number($("speed").value);
         function step() {
           if (year >= D.end) return pause();
@@ -3582,7 +3651,7 @@
           if (segment) {
             const [start, end, ms] = segment;
             const rate = (end - start) / ms;
-            const base = year, since = performance.now();
+            const base = year, since = due;
             $("fast").textContent = "» " + Math.round(1000 * rate) + " y/s";
             $("fast").hidden = false;
             function advance() {
@@ -3592,16 +3661,22 @@
                 timer = setTimeout(advance, 40);
               } else {
                 $("fast").hidden = true;
-                due = performance.now();
+                due = since + (end - base) / rate;
                 step();
               }
             }
             timer = setTimeout(advance, 40);
             return;
           }
-          due = Math.max(due + interval, performance.now());
+          due += interval;
           timer = setTimeout(() => {
-            showYear(year === -1 ? 1 : year + 1);
+            // Catch up after a slow paint, but never jump over a rate change.
+            const missed = Math.max(0, Math.floor((performance.now() - due) / interval));
+            const boundary = D.fastForward?.find(([a]) => a > year)?.[0] ?? D.end;
+            const steps = Math.min(1 + missed, ordinal(boundary) - ordinal(year));
+            due += (steps - 1) * interval;
+            const next = ordinal(year) + steps;
+            showYear(next < 0 ? next : next + 1);
             step();
           }, due - performance.now());
         }
@@ -3609,6 +3684,7 @@
       }
       $("play").onclick = play;
       $("speed").onchange = () => {
+        updateMusic();
         if (playing) {
           pause();
           play();
@@ -3651,6 +3727,7 @@
           e.ctrlKey ||
           e.metaKey ||
           e.altKey ||
+          e.target === music ||
           e.target.tagName === "SELECT"
         )
           return;

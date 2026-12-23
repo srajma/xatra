@@ -47,3 +47,22 @@ def test_chronicle_export(tmp_path):
             (path,) = tmp_path.glob("*.bin")
             assert path.name in text
             assert json.loads(gzip.decompress(path.read_bytes())) == articles
+
+
+def test_soundtracks(tmp_path):
+    track = tmp_path / "theme.mp3"
+    track.write_bytes(b"score")
+    output = tmp_path / "atlas.html"
+    for split in (False, True):
+        chronicle.export(
+            {"title": "India"}, {}, track, output, split=split, soundtracks={5: track}
+        )
+        text = output.read_text()
+        assert "@@" not in text
+        if split:
+            (mp3,) = tmp_path.glob("score-5-*.mp3")
+            assert mp3.read_bytes() == track.read_bytes()
+            assert f'"5": "{mp3.name}"' in text
+            assert "data:audio" not in text
+        else:
+            assert '"5": "data:audio/mpeg;base64,c2NvcmU="' in text
