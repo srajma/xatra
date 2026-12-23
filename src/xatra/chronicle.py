@@ -19,10 +19,22 @@ def pack(obj):
     return gzip.compress(raw.encode(), compresslevel=7, mtime=0)
 
 
-def export(data, articles, relief, output, *, split=False, terms=None, template=None):
+def export(
+    data,
+    articles,
+    relief,
+    output,
+    *,
+    split=False,
+    terms=None,
+    template=None,
+    soundtracks=None,
+):
     """Write one offline HTML, or defer article download with split=True.
 
     A custom template string may use the same @@ placeholders for static atlases.
+    soundtracks maps years per second to MP3 paths, scored from data["start"]
+    including fastForward intervals and skipping year zero.
     Article values are trusted editorial HTML. Shape paths are in thousandths
     of a degree, x east and y south. Positions are [latitude, longitude].
     Periods use Xatra's inclusive start and exclusive end.
@@ -45,6 +57,15 @@ def export(data, articles, relief, output, *, split=False, terms=None, template=
             (output.parent / terms_url).write_bytes(blob)
         else:
             terms_url = "data:application/octet-stream;base64," + encode(blob)
+    tracks = {}
+    for speed, path in (soundtracks or {}).items():
+        blob = Path(path).read_bytes()
+        if split:
+            name = f"score-{hashlib.sha256(blob).hexdigest()[:16]}.mp3"
+            (output.parent / name).write_bytes(blob)
+            tracks[int(speed)] = name
+        else:
+            tracks[int(speed)] = "data:audio/mpeg;base64," + encode(blob)
     if template is None:
         template = (ROOT / "chronicle.html").read_text()
     result = (
@@ -60,5 +81,6 @@ def export(data, articles, relief, output, *, split=False, terms=None, template=
         .replace("@@DATA@@", encode(pack(data)))
         .replace("@@ARTICLES@@", archive_url)
         .replace("@@TERMS@@", terms_url)
+        .replace("@@SOUNDTRACKS@@", json.dumps(tracks))
     )
     output.write_text(result, encoding="utf-8")

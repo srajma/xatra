@@ -515,6 +515,12 @@
       flex: 1;
       background: #accbd06b;
     }
+    #music[hidden] {
+      display: none;
+    }
+    #music[aria-pressed="true"] {
+      color: var(--gold);
+    }
     #speed {
       background: #132935;
       border: 1px solid var(--line);
@@ -1085,6 +1091,8 @@
         <option value="40">40 y/s</option>
       </select>
     </div>
+    <button id="music" hidden aria-label="Soundtrack"></button>
+    <audio id="score" preload="none"></audio>
     <button id="full" title="Fullscreen"></button>
   </footer>
   <button id="trace" hidden></button>
@@ -1353,7 +1361,7 @@
         map.width = width * ratio;
         map.height = height * ratio;
         draw();
-        const n = width < 760 ? 3 : width < 1050 ? 5 : 9;
+        const n = width < 380 ? 2 : width < 760 ? 3 : width < 1050 ? 5 : 9;
         $("ticks").innerHTML = Array.from({ length: n }, (_, i) => {
           const t = i / (n - 1),
             y =
@@ -3533,8 +3541,67 @@
       $("full").hidden = !document.fullscreenEnabled;
       // Only authored half-open windows accelerate. Scrubbing stays linear.
       const fastPeriod = y => D.fastForward?.find(([a, b]) => a <= y && y < b);
+      const soundtracks = @@SOUNDTRACKS@@;
+      const score = $("score"), music = $("music"), speed = $("speed");
+      let muted = false, failed = false, scoreRequest = 0;
+      function musicButton() {
+        music.hidden = !soundtracks[speed.value];
+        const on = !muted && !failed;
+        music.setAttribute("aria-pressed", String(on));
+        music.title = failed ? "Retry soundtrack" : on ? "Mute soundtrack" : "Enable soundtrack";
+        music.innerHTML = icon("M3 9H7L12 5V19L7 15H3Z " +
+          (on ? "M16 9Q19 12 16 15 M19 6Q25 12 19 18" : "M16 9L22 15 M22 9L16 15"));
+      }
+      function scoreTime() {
+        const index = y => y > 0 ? y - 1 : y;
+        const rate = Number(speed.value);
+        let seconds = (index(year) - index(D.start)) / rate;
+        for (const [a, b, ms] of D.fastForward || []) {
+          const years = clamp(year, a, b) - a;
+          seconds += years * (ms / 1000 / (b - a) - 1 / rate);
+        }
+        return Math.max(0, seconds);
+      }
+      function stopScore() {
+        scoreRequest++;
+        score.pause();
+      }
+      function startScore() {
+        const track = soundtracks[speed.value];
+        if (!playing || !track || muted) return;
+        const token = ++scoreRequest;
+        // The site wrapper qualifies the archive path for slashless map URLs.
+        if (score.dataset.speed !== speed.value || score.error) {
+          score.src = track.startsWith("data:") ? track :
+            new URL(track, new URL(articleUrl, document.baseURI)).href;
+          score.dataset.speed = speed.value;
+        }
+        score.currentTime = scoreTime();
+        function unavailable() {
+          if (token !== scoreRequest) return;
+          failed = true;
+          musicButton();
+        }
+        score.onerror = unavailable;
+        score.play().catch(unavailable);
+      }
+      // Rejoin after buffering, throttling or expensive map frames.
+      score.ontimeupdate = () => {
+        if (score.paused || score.seeking || !playing || !soundtracks[speed.value]) return;
+        const target = scoreTime();
+        if (Math.abs(score.currentTime - target) > .45) score.currentTime = target;
+      };
+      music.onclick = () => {
+        muted = !failed && !muted;
+        failed = false;
+        musicButton();
+        if (muted) stopScore();
+        else startScore();
+      };
+      musicButton();
       let timer;
       function pause() {
+        stopScore();
         clearTimeout(timer);
         $("fast").hidden = true;
         if (playing && location.protocol.startsWith("http"))
@@ -3546,6 +3613,9 @@
         if (playing) return pause();
         if (year === D.end && $("speed").value !== "tour") showYear(D.start);
         playing = true;
+        failed = false;
+        musicButton();
+        startScore();
         $("play").innerHTML = icon(icons.pause);
         tip.hidden = true;
         if ($("speed").value === "tour") {
@@ -3599,9 +3669,18 @@
             timer = setTimeout(advance, 40);
             return;
           }
-          due = Math.max(due + interval, performance.now());
+          const scored = !!soundtracks[speed.value];
+          due = scored ? due + interval : Math.max(due + interval, performance.now());
           timer = setTimeout(() => {
-            showYear(year === -1 ? 1 : year + 1);
+            // Drop late animation frames instead of rewinding the music on
+            // every expensive draw. Always stop at the next rate change.
+            const late = scored ? Math.max(0, Math.floor((performance.now() - due) / interval)) : 0;
+            let next = year + 1 + late;
+            if (year < 0 && next >= 0) next++;
+            due += late * interval;
+            for (const [start] of D.fastForward || [])
+              if (year < start && start < next) next = start;
+            showYear(Math.min(next, D.end));
             step();
           }, due - performance.now());
         }
@@ -3609,6 +3688,8 @@
       }
       $("play").onclick = play;
       $("speed").onchange = () => {
+        failed = false;
+        musicButton();
         if (playing) {
           pause();
           play();
@@ -3651,7 +3732,8 @@
           e.ctrlKey ||
           e.metaKey ||
           e.altKey ||
-          e.target.tagName === "SELECT"
+          e.target.tagName === "SELECT" ||
+          (e.target === music && e.key === " ")
         )
           return;
         if (e.key === "e" && D.companion) companionBrowser("overview");
