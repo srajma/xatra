@@ -1862,4 +1862,6 @@ hold a coast path and streams (paths for major rivers, then minor ones), in the
 same units as the shapes.
 Records link to a slug or slug#anchor via ref. Dates are annual, negative for
 BCE with no year zero. Periods exclude their end year. Events of rank 3 or
-higher form a guided tour. The exporter is independent of the Leaflet editor.
+higher form a guided tour. The page has a light and a dark theme: it follows
+the reader's system until they pick one. The exporter is independent of the
+Leaflet editor.
