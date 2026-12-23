@@ -3549,10 +3549,40 @@
         music.innerHTML = icon("M3 9H7L12 5V19L7 15H3Z " +
           (muted ? "M16 9L22 15M22 9L16 15" : "M16 9Q19 12 16 15M19 6Q25 12 19 18"));
       }
+      function unavailable(error) {
+        if (error.name === "AbortError") return;
+        score.pause();
+        muted = true;
+        musicIcon();
+        music.title = "Soundtrack unavailable · Retry";
+      }
+      // A server without byte ranges may report a seekable end of zero
+      // and reset every seek to the beginning. Buffer just that MP3 locally.
+      let download;
+      async function bufferScore() {
+        score.pause();
+        const request = download = new AbortController();
+        try {
+          const response = await fetch(score.src, { signal: request.signal });
+          if (!response.ok) throw Error("Download failed");
+          const blob = await response.blob();
+          if (request.signal.aborted) return;
+          download = null;
+          score.src = URL.createObjectURL(blob);
+          if (playing && !muted) startScore();
+        } catch (error) {
+          if (!request.signal.aborted) unavailable(error);
+        } finally {
+          if (request === download) download = null;
+        }
+      }
       function startScore() {
         const speed = $("speed").value;
         if (muted || !soundtracks[speed]) return;
         if (loadedSpeed !== speed || score.error) {
+          download?.abort();
+          download = null;
+          if (score.src.startsWith("blob:")) URL.revokeObjectURL(score.src);
           loadedSpeed = speed;
           // The hosted map can be opened as /india without a trailing slash.
           const base = new URL(location.href);
@@ -3561,12 +3591,10 @@
           const track = soundtracks[speed];
           score.src = track.startsWith("data:") ? track : new URL(track, base).href;
         }
+        if (download) return;
         score.currentTime = (performance.now() - clockStart) / 1000;
-        score.play().catch((error) => {
-          if (error.name === "AbortError" || loadedSpeed !== speed) return;
-          muted = true;
-          musicIcon();
-          music.title = "Soundtrack unavailable · Retry";
+        score.play().catch(error => {
+          if (loadedSpeed === speed) unavailable(error);
         });
       }
       music.onclick = () => {
@@ -3647,8 +3675,13 @@
           // Recover after network stalls without waiting for audio to render a year.
           const position = (performance.now() - clockStart) / 1000;
           if (!score.paused && !score.seeking && score.readyState >= 3 &&
-              Math.abs(score.currentTime - position) > .15)
-            score.currentTime = position;
+              Math.abs(score.currentTime - position) > .15) {
+            const ranges = score.seekable;
+            if (ranges.length && ranges.end(ranges.length - 1) >= position)
+              score.currentTime = position;
+            else if (score.src.startsWith("http"))
+              bufferScore();
+          }
           const due = clockStart + offset + duration(year);
           timer = setTimeout(step, segment ? 40 : Math.ceil(due - performance.now()));
         }
