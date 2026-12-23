@@ -440,6 +440,9 @@
       padding: 15px 2.6vw 24px;
       gap: 18px;
     }
+    footer button[hidden] {
+      display: none;
+    }
     #play {
       background: var(--gold);
       color: #0b1a23;
@@ -1085,6 +1088,8 @@
         <option value="40">40 y/s</option>
       </select>
     </div>
+    <button id="music" hidden aria-label="Soundtrack"></button>
+    <audio id="score" preload="none"></audio>
     <button id="full" title="Fullscreen"></button>
   </footer>
   <button id="trace" hidden></button>
@@ -3533,8 +3538,47 @@
       $("full").hidden = !document.fullscreenEnabled;
       // Only authored half-open windows accelerate. Scrubbing stays linear.
       const fastPeriod = y => D.fastForward?.find(([a, b]) => a <= y && y < b);
-      let timer;
+      const soundtracks = @@SOUNDTRACKS@@;
+      const music = $("music"), score = $("score");
+      let timer, muted = false, clockStart, loadedSpeed;
+
+      function musicIcon() {
+        music.hidden = !soundtracks[$("speed").value];
+        music.title = muted ? "Enable soundtrack" : "Mute soundtrack";
+        music.setAttribute("aria-pressed", String(!muted));
+        music.innerHTML = icon("M3 9H7L12 5V19L7 15H3Z " +
+          (muted ? "M16 9L22 15M22 9L16 15" : "M16 9Q19 12 16 15M19 6Q25 12 19 18"));
+      }
+      function startScore() {
+        const speed = $("speed").value;
+        if (muted || !soundtracks[speed]) return;
+        if (loadedSpeed !== speed || score.error) {
+          loadedSpeed = speed;
+          // The hosted map can be opened as /india without a trailing slash.
+          const base = new URL(location.href);
+          if (!base.pathname.endsWith(".html") && !base.pathname.endsWith("/"))
+            base.pathname += "/";
+          const track = soundtracks[speed];
+          score.src = track.startsWith("data:") ? track : new URL(track, base).href;
+        }
+        score.currentTime = (performance.now() - clockStart) / 1000;
+        score.play().catch((error) => {
+          if (error.name === "AbortError" || loadedSpeed !== speed) return;
+          muted = true;
+          musicIcon();
+          music.title = "Soundtrack unavailable · Retry";
+        });
+      }
+      music.onclick = () => {
+        muted = !muted;
+        musicIcon();
+        if (muted) score.pause();
+        else if (playing) startScore();
+      };
+      musicIcon();
+
       function pause() {
+        score.pause();
         clearTimeout(timer);
         $("fast").hidden = true;
         if (playing && location.protocol.startsWith("http"))
@@ -3544,6 +3588,7 @@
       }
       function play() {
         if (playing) return pause();
+        musicIcon();
         if (year === D.end && $("speed").value !== "tour") showYear(D.start);
         playing = true;
         $("play").innerHTML = icon(icons.pause);
@@ -3573,42 +3618,45 @@
           scene();
           return;
         }
-        // Schedule from elapsed time so rendering cost doesn't accumulate.
-        let due = performance.now();
+        // A single elapsed-time clock for the map and its recording. Compute
+        // the offset even on a deep link into a fast interval.
         const interval = 1000 / Number($("speed").value);
+        const nextYear = y => y === -1 ? 1 : y + 1;
+        function duration(y) {
+          const segment = fastPeriod(y);
+          return segment ? segment[2] / (segment[1] - segment[0]) : interval;
+        }
+        let offset = 0;
+        for (let y = D.start; y < year; y = nextYear(y)) offset += duration(y);
+        clockStart = performance.now() - offset;
+        startScore();
         function step() {
+          const elapsed = performance.now() - clockStart;
+          let y = year;
+          // Catch up in one redraw after an expensive frame.
+          while (y < D.end && offset + duration(y) <= elapsed) {
+            offset += duration(y);
+            y = nextYear(y);
+          }
+          if (y !== year) showYear(y);
           if (year >= D.end) return pause();
           const segment = fastPeriod(year);
-          if (segment) {
-            const [start, end, ms] = segment;
-            const rate = (end - start) / ms;
-            const base = year, since = performance.now();
-            $("fast").textContent = "» " + Math.round(1000 * rate) + " y/s";
-            $("fast").hidden = false;
-            function advance() {
-              const next = Math.min(end, base + Math.floor((performance.now() - since) * rate));
-              if (next > year) showYear(next);
-              if (year < end) {
-                timer = setTimeout(advance, 40);
-              } else {
-                $("fast").hidden = true;
-                due = performance.now();
-                step();
-              }
-            }
-            timer = setTimeout(advance, 40);
-            return;
-          }
-          due = Math.max(due + interval, performance.now());
-          timer = setTimeout(() => {
-            showYear(year === -1 ? 1 : year + 1);
-            step();
-          }, due - performance.now());
+          $("fast").hidden = !segment;
+          if (segment)
+            $("fast").textContent = "» " + Math.round(1000 / duration(year)) + " y/s";
+          // Recover after network stalls without waiting for audio to render a year.
+          const position = (performance.now() - clockStart) / 1000;
+          if (!score.paused && !score.seeking && score.readyState >= 3 &&
+              Math.abs(score.currentTime - position) > .15)
+            score.currentTime = position;
+          const due = clockStart + offset + duration(year);
+          timer = setTimeout(step, segment ? 40 : Math.ceil(due - performance.now()));
         }
         step();
       }
       $("play").onclick = play;
       $("speed").onchange = () => {
+        musicIcon();
         if (playing) {
           pause();
           play();
@@ -3651,6 +3699,7 @@
           e.ctrlKey ||
           e.metaKey ||
           e.altKey ||
+          (e.target === music && e.key === " ") ||
           e.target.tagName === "SELECT"
         )
           return;
