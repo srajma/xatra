@@ -1,3 +1,4 @@
+import base64
 import gzip
 import json
 from shapely.geometry import Polygon, mapping
@@ -47,3 +48,16 @@ def test_chronicle_export(tmp_path):
             (path,) = tmp_path.glob("*.bin")
             assert path.name in text
             assert json.loads(gzip.decompress(path.read_bytes())) == articles
+
+
+def test_chronicle_detail_relief(tmp_path):
+    relief, detail = tmp_path / "relief.webp", tmp_path / "detail.webp"
+    relief.write_bytes(b"image")
+    detail.write_bytes(b"finer image")
+    output = tmp_path / "atlas.html"
+    finer = base64.b64encode(b"finer image").decode()
+    for tile in (None, detail):
+        chronicle.export({"title": "Atlas"}, {}, relief, output, detail=tile)
+        text = output.read_text()
+        assert "@@" not in text
+        assert (finer in text) == bool(tile)

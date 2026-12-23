@@ -19,31 +19,38 @@
     * {
       box-sizing: border-box;
       scrollbar-width: thin;
-      scrollbar-color: #8c907b transparent;
+      scrollbar-color: #b9ab93 transparent;
     }
+    /* A printed atlas plate: warm paper, brown ink, one sindoor accent. */
     :root {
-      --gold: #f8ca80;
-      --cream: #fff6df;
-      --line: #f6e9bb35;
-      --base: #091a26;
-      --rail: clamp(265px, 24vw, 365px);
-      color-scheme: dark;
+      --paper: #f8f3e8;
+      --card: #fffcf5;
+      --ink: #2b231d;
+      --soft: #74685b;
+      --line: #4a35221f;
+      --accent: #9f3d22;
+      --tint: #9f3d220f;
+      --shadow: 0 1px 2px #4632201a, 0 8px 28px #4632201f;
+      --serif: Lora, Georgia, serif;
+      --rail: clamp(270px, 23vw, 350px);
+      --edge: clamp(20px, 2.4vw, 40px);
+      color-scheme: light;
     }
     body {
       margin: 0;
-      background: var(--base);
-      color: var(--cream);
-      font:
-        14px/1.42 Arial,
-        sans-serif;
+      background: var(--paper);
+      color: var(--ink);
+      font: 14px/1.45 var(--serif);
+      font-variant-numeric: lining-nums;
       overflow: hidden;
+      -webkit-font-smoothing: antialiased;
     }
     button,
     input,
     select {
       font: inherit;
       color: inherit;
-      accent-color: var(--gold);
+      accent-color: var(--accent);
     }
     button,
     select {
@@ -55,20 +62,20 @@
     button:hover,
     select:hover,
     a {
-      color: var(--gold);
+      color: var(--accent);
     }
     button:focus-visible,
     input:focus-visible,
     select:focus-visible {
-      outline: 2px solid var(--gold);
-      outline-offset: 1px;
+      outline: 2px solid #9f3d2288;
+      outline-offset: 2px;
     }
     svg {
       width: 19px;
       height: 19px;
       fill: none;
       stroke: currentColor;
-      stroke-width: 1.65;
+      stroke-width: 1.5;
       stroke-linecap: round;
       stroke-linejoin: round;
       vertical-align: middle;
@@ -81,28 +88,33 @@
       height: 100%;
       touch-action: none;
     }
+    #map {
+      cursor: grab;
+    }
     #veil {
       pointer-events: none;
       background:
         linear-gradient(
           90deg,
-          #061621 0%,
-          #061621f5 calc(var(--rail) - 60px),
-          transparent calc(var(--rail) + 115px)
+          #f8f3e8 0,
+          #f8f3e8f7 calc(var(--rail) * 0.72),
+          #f8f3e8d9 calc(var(--rail) * 0.94),
+          #f8f3e875 calc(var(--rail) + 34px),
+          #f8f3e81f calc(var(--rail) + 84px),
+          #f8f3e800 calc(var(--rail) + 124px)
         ),
-        linear-gradient(0deg, #061621 0%, #061621d6 68px, transparent 155px),
-        radial-gradient(ellipse at center, transparent 50%, #05162575);
+        linear-gradient(0deg, #f8f3e8 0, #f8f3e8f2 62px, #f8f3e88c 92px, #f8f3e800 138px);
     }
     aside {
       position: fixed;
-      left: 2.6vw;
-      top: 4vh;
-      width: calc(var(--rail) - 2vw);
-      bottom: 118px;
+      left: var(--edge);
+      top: 30px;
+      width: calc(var(--rail) - 16px);
+      bottom: 104px;
       overflow: auto;
-      padding-right: 8px;
-      mask-image: linear-gradient(black calc(100% - 12px), transparent);
-      padding-bottom: 15px;
+      padding: 0 10px 18px 0;
+      mask-image: linear-gradient(black calc(100% - 22px), transparent);
+      scrollbar-width: none;
     }
     .brand,
     .row,
@@ -115,21 +127,20 @@
     }
     .cap,
     h4 {
-      font:
-        bold 10px/1.4 Arial,
-        sans-serif;
+      font: 600 11px/1.4 var(--serif);
       text-transform: uppercase;
-      letter-spacing: 2px;
-      color: var(--gold);
+      letter-spacing: 1.7px;
+      color: var(--soft);
     }
     .brand {
       gap: 11px;
-      color: var(--gold);
+      color: var(--accent);
     }
     .brand svg {
-      width: 34px;
-      height: 34px;
+      width: 33px;
+      height: 33px;
       flex: none;
+      stroke-width: 1.3;
     }
     .brand-text {
       display: flex;
@@ -147,39 +158,37 @@
         Consolas,
         monospace;
       letter-spacing: 0;
-      color: var(--cream);
+      color: var(--ink);
     }
     .xs-site a {
       color: inherit;
       text-decoration: none;
     }
     .xs-site a:hover {
-      color: var(--gold);
+      color: var(--accent);
       text-decoration: underline;
       text-underline-offset: 0.18em;
     }
     .xs-site span {
-      color: #9bb0b8;
+      color: #a89a87;
       font: 1rem/1.35 Georgia, serif;
     }
     #xs-maps {
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      margin-top: 2px;
+      margin-top: 1px;
       padding: 1px 0;
-      font:
-        600 10.5px/1.35 Arial,
-        sans-serif;
-      letter-spacing: 1.6px;
+      font: 600 11px/1.35 var(--serif);
+      letter-spacing: 1.5px;
       text-transform: uppercase;
-      color: var(--gold);
+      color: var(--accent);
       text-align: left;
       white-space: nowrap;
     }
     #xs-maps:hover,
     #xs-maps[aria-expanded="true"] {
-      color: var(--cream);
+      color: var(--ink);
     }
     #xs-maps span {
       font-size: 11px;
@@ -189,72 +198,70 @@
     #xs-menu {
       position: fixed;
       z-index: 30;
-      min-width: 245px;
+      min-width: 250px;
       max-width: calc(100vw - 24px);
       max-height: calc(100dvh - 80px);
       overflow: auto;
-      padding: 5px;
-      background: #091d29f5;
-      backdrop-filter: blur(12px);
+      padding: 6px;
+      background: var(--card);
       border: 1px solid var(--line);
-      border-radius: 10px;
-      box-shadow: 0 12px 32px #020c14cc;
+      border-radius: 12px;
+      box-shadow: var(--shadow);
     }
     #xs-menu a {
       display: block;
       padding: 9px 13px;
-      border-radius: 7px;
+      border-radius: 8px;
       text-decoration: none;
-      color: var(--cream);
+      color: var(--ink);
     }
     #xs-menu a:hover {
-      background: #f6e9bb14;
-      color: var(--gold);
+      background: var(--tint);
     }
     #xs-menu .xs-t {
       display: block;
-      font: 500 15px/1.3 Lora, Georgia, serif;
+      font: 500 15px/1.3 var(--serif);
     }
     #xs-menu .xs-p {
       display: block;
-      margin-top: 2px;
-      font: 11.5px/1.3 Arial, sans-serif;
-      color: #a9bcc2;
+      margin-top: 1px;
+      font: 12px/1.35 var(--serif);
+      color: var(--soft);
     }
     #xs-menu a[aria-current="page"] {
-      background: #f8ca8018;
-      box-shadow: inset 3px 0 var(--gold);
+      background: var(--tint);
     }
     #xs-menu a[aria-current="page"] .xs-t {
-      color: var(--gold);
+      color: var(--accent);
     }
     #xs-menu .xs-old {
-      margin-top: 4px;
+      margin-top: 5px;
       border-top: 1px solid var(--line);
-      border-radius: 0 0 7px 7px;
+      border-radius: 0 0 8px 8px;
       font:
         12px/1.35 "Iosevka",
         "SFMono-Regular",
         Consolas,
         monospace;
-      color: #9bb0b8;
+      color: var(--soft);
     }
     #date {
-      font:
-        500 clamp(52px, 5.7vw, 96px)/1.12 Lora,
-        serif;
-      letter-spacing: -3px;
+      font: 400 clamp(54px, 5.4vw, 88px)/1.05 var(--serif);
+      letter-spacing: -0.035em;
       display: block;
-      margin: 3.2vh 0 1vh;
-      font-variant-numeric: lining-nums;
+      margin: 3.4vh 0 1.1vh -3px;
+      white-space: nowrap;
     }
     #date span {
-      font:
-        500 0.32em Lora,
-        serif;
-      letter-spacing: 1px;
-      color: var(--gold);
-      margin-left: 10px;
+      font: 500 0.27em var(--serif);
+      letter-spacing: 0.09em;
+      color: var(--accent);
+      margin-left: 9px;
+    }
+    #date span:first-child:not(:last-child) {
+      font-style: italic;
+      letter-spacing: 0;
+      margin: 0 7px 0 3px;
     }
     h1,
     h2,
@@ -266,45 +273,37 @@
     h1,
     h2,
     h3 {
-      font:
-        500 25px/1.2 Lora,
-        serif;
+      font: 500 25px/1.22 var(--serif);
+      text-wrap: balance;
     }
     h1 {
-      font-size: clamp(21px, 1.85vw, 34px);
+      font-size: clamp(20px, 1.6vw, 27px);
     }
     h3 {
       font-size: 18px;
     }
     p {
-      color: #c1cdd1;
+      color: #574b40;
       margin: 7px 0;
     }
     h4 {
-      display: flex;
-      gap: 10px;
-      align-items: center;
-      margin: 2.8vh 0 9px;
-    }
-    h4:after {
-      content: "";
-      flex: 1;
-      background: var(--line);
-      height: 1px;
+      margin: 2.6vh 0 6px;
     }
     .row {
       width: 100%;
-      gap: 10px;
+      gap: 11px;
       padding: 6px 0;
       text-align: left;
-      line-height: 1.4;
+      line-height: 1.38;
     }
     .row i {
       display: block;
       background: var(--c);
-      width: 4px;
-      border-radius: 3px;
-      align-self: stretch;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      box-shadow: inset 0 0 0 1px #2b231d3b;
+      margin: 0 1px;
       flex: none;
     }
     .quarter {
@@ -314,16 +313,16 @@
       border-bottom: 1px solid var(--line);
     }
     .quarter[aria-pressed="true"] {
-      color: var(--gold);
-      background: #ffda9021;
-      box-shadow: inset 2px 0 var(--gold);
+      color: var(--accent);
+      background: var(--tint);
+      box-shadow: inset 2px 0 var(--accent);
     }
     .quarter b {
       padding-left: 4px;
       min-width: 40px;
     }
     .quarter small {
-      font: italic 12px Lora, serif;
+      font: italic 12px var(--serif);
     }
     #narrative:has(.quarter) h4,
     #narrative:has(.march) h4 {
@@ -333,29 +332,30 @@
       padding: 4px 0;
     }
     .row.march i {
-      background: var(--c);
       width: 25px;
       height: 10px;
-      align-self: center;
-      clip-path: polygon(0 39%, 65% 39%, 58% 0, 100% 50%, 58% 100%, 65% 61%, 0 61%);
+      border-radius: 0;
+      box-shadow: none;
+      clip-path: polygon(0 45%, 65% 34%, 58% 0, 100% 50%, 58% 100%, 65% 66%, 0 55%);
     }
     .row.grouping i {
       width: 25px;
       height: 2px;
       border-radius: 0;
+      box-shadow: none;
       background: repeating-linear-gradient(to right, var(--c) 0 6px, transparent 6px 9px);
-      align-self: center;
     }
     .row b {
-      font-size: 11px;
-      color: var(--gold);
-      font-weight: normal;
-      min-width: 49px;
+      font-size: 12px;
+      color: var(--accent);
+      font-weight: 500;
+      min-width: 58px;
+      align-self: baseline;
     }
     .row small,
     small {
-      color: #aac0c8;
-      font-size: 12px;
+      color: var(--soft);
+      font-size: 12.5px;
     }
     .row small {
       display: block;
@@ -365,99 +365,179 @@
     }
     .row em {
       font-style: normal;
-      color: #c5d4d9;
-      opacity: 0.65;
+      color: #b3a48f;
+      transition: transform 0.15s;
+    }
+    .row:hover em {
+      color: var(--accent);
+      transform: translateX(2px);
     }
     #more,
     .link {
-      color: var(--gold);
-      font-size: 12px;
+      color: var(--accent);
+      font-size: 13px;
       margin-top: 9px;
+    }
+    #more:hover,
+    .link:hover {
+      text-decoration: underline;
+      text-underline-offset: 3px;
     }
     nav,
     .bar {
       position: fixed;
-      right: 2.3vw;
-      top: 4vh;
+      right: var(--edge);
+      top: 26px;
       gap: 2px;
-      background: #071b27e8;
+      padding: 3px;
+      background: #fffcf5e6;
+      backdrop-filter: blur(10px);
       border: 1px solid var(--line);
-      border-radius: 9px;
-      box-shadow: 0 4px 16px #00142135;
+      border-radius: 12px;
+      box-shadow: var(--shadow);
     }
     nav button,
     .bar button,
     footer button,
     .round {
-      width: 41px;
-      height: 41px;
+      width: 37px;
+      height: 37px;
       display: grid;
       place-items: center;
-      border-radius: 8px;
+      border-radius: 9px;
     }
     nav button:hover,
     .bar button:hover,
+    footer button:hover,
     .round:hover {
-      background: #ffffff15;
+      background: var(--tint);
     }
     .bar {
-      top: calc(4vh + 60px);
+      top: 80px;
       flex-direction: column;
     }
     #key {
       position: fixed;
-      right: 2.3vw;
-      bottom: 106px;
-      text-align: right;
-      font-size: 11px;
-      color: #ebeee4;
-      text-shadow: 0 1px 3px black;
+      right: var(--edge);
+      bottom: 104px;
+      padding: 10px 14px 10px 12px;
+      text-align: left;
+      font-size: 12px;
+      line-height: 1.25;
+      color: #574b40;
+      background: #fffcf5e6;
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      box-shadow: var(--shadow);
     }
-    #key span {
-      display: inline-block;
-      width: 16px;
-      height: 9px;
-      margin-left: 8px;
-      background: #e0b471bd;
-      border: 1px solid #f6d289;
+    #key:hover {
+      color: var(--accent);
     }
-    #key span.dash {
-      background: repeating-linear-gradient(
-        120deg,
-        transparent 0 3px,
-        #d5b88e 3px 4px
-      );
+    #key p {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin: 0;
+      padding: 2.5px 0;
+      color: inherit;
+    }
+    #key [hidden] {
+      display: none;
+    }
+    #key i {
+      flex: none;
+      width: 19px;
+      height: 12px;
+      border-radius: 2.5px;
+      background: #eec68c;
+      border: 1px solid #a5713a;
+    }
+    #key .vassal {
       border-style: dashed;
     }
-    #key span.low {
-      opacity: 0.55;
+    #key .low {
+      background: radial-gradient(#fff 0.9px, transparent 1.2px) 0 0/4px 4px #f3d7ae;
+      border-color: #c39a68;
+    }
+    #key .claim {
+      background: repeating-linear-gradient(120deg, #fff8ea 0 2.5px, #dfa862 2.5px 4.5px);
+      border-style: dashed;
+    }
+    #key .setting {
+      background: #f7ead3;
+      border: 1px dotted #a08a6c;
+    }
+    #key .culture {
+      background: #cfe3da;
+      border: 1px dashed #4f8a7d;
+    }
+    #key .reach {
+      background: #f7e2bf;
+      border: 1.5px dashed #b27c3c;
+    }
+    #key .revenue {
+      background: repeating-linear-gradient(#fdf1dc 0 2px, #d79a52 2px 3px);
+    }
+    #key .seat,
+    #key .find,
+    #key .port {
+      width: 9px;
+      height: 9px;
+      margin: 0 5px;
+      border-radius: 50%;
+      background: #fffcf5;
+      border: 1.6px solid var(--accent);
+    }
+    #key .find {
+      width: 8px;
+      height: 8px;
+      border-radius: 1px;
+      transform: rotate(45deg);
+      background: #2f8f86;
+      border: 1px solid #fffcf5;
+      box-shadow: 0 0 0 0.6px #1d5a55;
+    }
+    #key .port {
+      width: 8px;
+      height: 8px;
+      border-radius: 1px;
+      background: #c98a2d;
+      border: 1px solid #fffcf5;
+      box-shadow: 0 0 0 0.6px #6d4712;
     }
     footer {
       position: fixed;
       bottom: 0;
       left: 0;
       right: 0;
-      padding: 15px 2.6vw 24px;
-      gap: 18px;
+      padding: 0 var(--edge) 20px;
+      gap: 16px;
     }
-    #play {
-      background: var(--gold);
-      color: #0b1a23;
+    footer #play {
+      background: var(--accent);
+      color: var(--card);
       border-radius: 50%;
-      width: 47px;
-      height: 47px;
+      width: 44px;
+      height: 44px;
+      box-shadow: 0 2px 10px #9f3d2247;
+      transition: transform 0.15s;
+    }
+    footer #play:hover {
+      background: #b1472a;
+      transform: scale(1.05);
     }
     #play svg {
       fill: currentColor;
     }
     #controls {
-      gap: 4px;
+      gap: 5px;
     }
     #timeline {
       flex: 1;
       position: relative;
       height: 54px;
-      margin: 0 15px;
+      margin: 0 14px;
     }
     #scrub {
       margin: 0;
@@ -471,30 +551,47 @@
       background: transparent;
     }
     #scrub::-webkit-slider-runnable-track {
-      height: 3px;
+      height: 2px;
+      border-radius: 1px;
       background: linear-gradient(
         to right,
-        var(--gold) var(--pct),
-        #dae6e35e var(--pct)
+        var(--accent) var(--pct),
+        #4a352240 var(--pct)
+      );
+    }
+    #scrub::-moz-range-track {
+      height: 2px;
+      border-radius: 1px;
+      background: linear-gradient(
+        to right,
+        var(--accent) var(--pct),
+        #4a352240 var(--pct)
       );
     }
     #scrub::-webkit-slider-thumb {
       appearance: none;
-      width: 13px;
-      height: 13px;
-      border: 2px solid var(--gold);
-      background: #142836;
+      width: 15px;
+      height: 15px;
+      border: 3px solid var(--card);
+      background: var(--accent);
       border-radius: 50%;
-      margin-top: -5px;
-      box-shadow: 0 0 0 3px #f4c77944;
+      margin-top: -6.5px;
+      box-shadow: 0 0 0 1px #9f3d2266, 0 1px 5px #46322055;
+    }
+    #scrub::-moz-range-thumb {
+      width: 9px;
+      height: 9px;
+      border: 3px solid var(--card);
+      background: var(--accent);
+      border-radius: 50%;
+      box-shadow: 0 0 0 1px #9f3d2266, 0 1px 5px #46322055;
     }
     #ticks {
       position: absolute;
       top: 34px;
       width: 100%;
-      font-size: 11px;
-      color: #bdcdd2;
-      font-variant-numeric: tabular-nums;
+      font-size: 11.5px;
+      color: var(--soft);
     }
     #ticks span {
       position: absolute;
@@ -503,23 +600,19 @@
     }
     #marks {
       position: absolute;
-      left: 6px;
-      right: 6px;
-      bottom: 34px;
-      height: 20px;
-      display: flex;
-      align-items: end;
-      gap: 2px;
-    }
-    #marks i {
-      flex: 1;
-      background: #accbd06b;
+      left: 0;
+      width: 100%;
+      bottom: 33px;
+      height: 21px;
+      fill: #9f3d2230;
+      stroke: none;
+      overflow: visible;
     }
     #speed {
-      background: #132935;
+      background: transparent;
       border: 1px solid var(--line);
-      border-radius: 7px;
-      padding: 6px;
+      border-radius: 9px;
+      padding: 6px 7px;
       font-size: 13px;
     }
     #pace {
@@ -530,43 +623,48 @@
       right: 0;
       bottom: calc(100% + 3px);
       white-space: nowrap;
-      color: var(--gold);
-      font-size: 11px;
-      font-variant-numeric: tabular-nums;
+      color: var(--accent);
+      font-size: 12px;
+      font-variant-numeric: lining-nums tabular-nums;
     }
     #begin {
       display: flex;
-      margin: 9px 0;
-      padding: 7px 11px;
-      border: 1px solid var(--line);
-      border-radius: 7px;
-      background: #0a1d2988;
-      color: var(--gold);
-      font-size: 13px;
+      margin: 10px 0;
+      padding: 7px 13px;
+      border: 1px solid #9f3d2255;
+      border-radius: 9px;
+      background: var(--card);
+      color: var(--accent);
+      font-size: 13.5px;
+    }
+    #begin:hover {
+      border-color: var(--accent);
     }
     #tip,
     dialog {
-      background: #0a1d29f7;
-      color: var(--cream);
-      border: 1px solid #c7bb955e;
-      border-radius: 12px;
-      box-shadow: 0 16px 70px #0005;
+      background: var(--card);
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      box-shadow: var(--shadow);
     }
     #tip {
       position: fixed;
-      padding: 14px;
-      max-width: min(310px, 85vw);
+      padding: 12px 15px;
+      max-width: min(300px, 85vw);
       pointer-events: none;
       z-index: 2;
     }
     #tip strong {
       display: block;
-      font:
-        500 18px Lora,
-        serif;
+      font: 500 18px/1.3 var(--serif);
+    }
+    #tip small::first-letter {
+      text-transform: uppercase;
     }
     #tip p {
-      font-size: 13px;
+      font-size: 13.5px;
+      line-height: 1.42;
     }
     dialog {
       width: min(520px, 95vw);
@@ -575,118 +673,119 @@
       padding: 0;
     }
     dialog::backdrop {
-      background: #04111bb0;
+      background: #efe7d6a6;
       backdrop-filter: blur(3px);
     }
     dialog header {
       position: sticky;
       top: 0;
-      background: #0b202d;
+      background: #fffcf5f2;
+      backdrop-filter: blur(10px);
       border-bottom: 1px solid var(--line);
       justify-content: space-between;
-      padding: 5px 14px;
+      padding: 6px 14px;
       z-index: 1;
     }
     #body {
-      padding: 18px 24px 24px;
+      padding: 18px 26px 26px;
     }
     #body .row {
-      border-bottom: 1px solid #ffffff12;
+      border-bottom: 1px solid var(--line);
       padding: 11px 0;
     }
     #body input {
-      background: var(--base);
+      background: #fff;
       width: 100%;
-      padding: 12px;
-      border-radius: 7px;
-      border: 1px solid var(--line);
+      padding: 11px 13px;
+      border-radius: 9px;
+      border: 1px solid #4a352233;
       margin-bottom: 8px;
       font-size: 16px;
     }
-    .reader #body input {
-      color: var(--cream);
-      caret-color: var(--cream);
+    #body input::placeholder { color: #9b8d7c }
+    #body input::-webkit-search-cancel-button { filter: grayscale(1); opacity: 0.45 }
+    #body .link {
+      display: block;
+      margin: 7px 0 0;
     }
-    .reader #body input::placeholder { color: #b4c8cf }
+    #body h3 {
+      font-size: 16.5px;
+      line-height: 1.45;
+      margin: 10px 0 14px;
+    }
+    #body [data-layer] b {
+      min-width: 0;
+    }
+    #body [aria-pressed="false"] {
+      color: #9b8d7c;
+    }
+    #body [aria-pressed="false"] b {
+      color: inherit;
+    }
     dialog.reader {
       width: min(820px, 96vw);
-      background: #f8f1dd;
-      color: #192d32;
-    }
-    .reader header {
-      color: var(--cream);
     }
     article {
-      font:
-        16px/1.68 Lora,
-        serif;
+      font: 16px/1.7 var(--serif);
       overflow-wrap: anywhere;
       padding: 1vw;
     }
     article .assessment {
       position: static;
       width: auto;
-      bottom: auto;
-      left: auto;
-      top: auto;
+      inset: auto;
       mask-image: none;
       margin: 10px 0 16px;
-      border-left: 3px solid #ffc572;
-      background: #163442;
+      border-left: 2px solid var(--accent);
+      background: #f6efe0;
       padding: 10px 14px;
-      font: 13px/1.65 system-ui,sans-serif;
-      color: #deedf1;
-      border-radius: 0 6px 6px 0;
+      font-size: 13.5px;
+      line-height: 1.6;
+      color: #574b40;
+      border-radius: 0 8px 8px 0;
     }
     article .assessment summary { cursor: pointer }
-    article .assessment b { color: #ffdc99 }
-    article .assessment a { color: #ffdc99 }
+    article .assessment b { color: var(--ink) }
     .yrjump {
       display: inline-block;
-      padding: 1px 6px;
+      padding: 1px 7px;
       margin: 1px 2px;
-      font: 11px/1.4 system-ui,sans-serif;
-      background: #f8ca8024;
-      color: #ffdc99;
-      border: 1px solid #f8ca8055;
-      border-radius: 4px;
-    }
-    .yrjump:hover { background: #f8ca8044; color: #fff6df }
-    article .yrjump:not(.assessment *) {
-      color: #164b51;
-      background: #fff9ea;
-      border-color: #9f916b;
       font-size: 12px;
+      line-height: 1.45;
+      background: var(--card);
+      color: var(--accent);
+      border: 1px solid #9f3d2240;
+      border-radius: 6px;
     }
-    article .yrjump:not(.assessment *):hover { color: #fff9ea; background: #163442 }
+    .yrjump:hover { background: var(--accent); color: var(--card) }
     .crumb {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: 6px;
-      font: 12px/1.4 system-ui,sans-serif;
-      color: #4f666c;
+      font-size: 13px;
+      line-height: 1.4;
+      color: var(--soft);
       margin: 0 0 12px;
       padding-bottom: 8px;
-      border-bottom: 1px solid #7653;
+      border-bottom: 1px solid var(--line);
     }
     .crumb button {
-      color: #166268;
-      font-weight: 600;
+      color: var(--accent);
     }
-    .crumb button:hover { text-decoration: underline; color: #0e4449 }
+    .crumb button:hover { text-decoration: underline; text-underline-offset: 3px }
     .toc {
       margin: 0 0 14px;
-      padding: 8px 12px;
-      background: #efe5c8;
-      border: 1px solid #c7b48466;
-      border-radius: 7px;
-      font: 12px/1.5 system-ui,sans-serif;
+      padding: 8px 13px;
+      background: #f6efe0;
+      border-radius: 9px;
+      font-size: 13px;
+      line-height: 1.5;
     }
     .toc summary {
       cursor: pointer;
       font-weight: 600;
-      color: #364e54;
+      color: #574b40;
     }
     .toc-list {
       display: flex;
@@ -695,30 +794,30 @@
       margin-top: 8px;
     }
     .toc-list a {
-      padding: 2px 8px;
-      background: #fff9ea;
-      border: 1px solid #c7b48488;
+      padding: 2px 10px;
+      background: var(--card);
+      border: 1px solid var(--line);
       border-radius: 12px;
       text-decoration: none;
-      color: #16555c;
     }
-    .toc-list a:hover { background: #163442; color: #ffdc99 }
+    .toc-list a:hover { background: var(--accent); color: var(--card) }
     .era-nav {
       display: flex;
       justify-content: space-between;
       gap: 10px;
       margin-top: 22px;
       padding-top: 12px;
-      border-top: 1px solid #7653;
-      font: 13px/1.4 system-ui,sans-serif;
+      border-top: 1px solid var(--line);
+      font-size: 14px;
+      line-height: 1.4;
     }
     .era-nav button {
-      padding: 6px 11px;
-      background: #163442;
-      color: #ffdc99;
-      border-radius: 6px;
+      padding: 6px 12px;
+      border: 1px solid #9f3d2240;
+      color: var(--accent);
+      border-radius: 8px;
     }
-    .era-nav button:hover { background: #214a5d }
+    .era-nav button:hover { background: var(--tint) }
     .comp-tabs, .comp-pills {
       display: flex;
       flex-wrap: wrap;
@@ -726,18 +825,19 @@
       margin-bottom: 12px;
     }
     .comp-tabs button, .comp-pills button {
-      padding: 5px 11px;
-      border-radius: 14px;
+      padding: 5px 12px;
+      border-radius: 15px;
       border: 1px solid var(--line);
-      font-size: 12px;
-      color: #c5d4d9;
-      background: #0d2534;
+      font-size: 13px;
+      color: #574b40;
+    }
+    .comp-tabs button:hover, .comp-pills button:hover {
+      background: var(--tint);
     }
     .comp-tabs button.on, .comp-pills button.on {
-      background: var(--gold);
-      color: #0b1a23;
-      border-color: var(--gold);
-      font-weight: 600;
+      background: var(--accent);
+      color: var(--card);
+      border-color: var(--accent);
     }
     .round[hidden] { display: none }
     .hdr-nav { display: flex; align-items: center; gap: 2px }
@@ -754,10 +854,9 @@
     article .locator,
     .passages a {
       display: inline-block;
-      padding: 1px 7px;
-      background: #d9a65520;
-      border: 1px solid #daab5b66;
-      border-radius: 5px;
+      padding: 0 7px;
+      background: var(--tint);
+      border-radius: 6px;
       text-decoration: none;
     }
     .passages {
@@ -766,67 +865,97 @@
       gap: 8px;
     }
     .passages a {
-      padding: 5px 12px;
+      padding: 4px 12px;
     }
     article a {
-      color: #166268;
+      text-decoration-thickness: 1px;
+      text-decoration-color: #9f3d2266;
       text-underline-offset: 3px;
     }
     table {
       display: block;
       overflow: auto;
-      font:
-        14px/1.45 Arial,
-        sans-serif;
+      font: 14px/1.45 var(--serif);
       border-collapse: collapse;
     }
     td,
     th {
+      overflow-wrap: normal;
       padding: 8px;
-      border: 1px solid #7654;
+      border: 1px solid #4a35222e;
     }
     #loading {
       position: fixed;
       inset: 0;
-      background: var(--base);
+      background: var(--paper);
       display: grid;
       place-items: center;
       z-index: 4;
     }
     #trace {
       position: fixed;
-      top: 74px;
-      right: 92px;
-      padding: 9px 16px;
+      top: 32px;
+      left: 50%;
+      padding: 7px 16px;
       max-width: 48vw;
-      font-size: 13px;
-      border: 1px solid #ffd28a77;
-      background: #0d212ce8;
-      color: #ffd28a;
+      font-size: 13.5px;
+      border: 1px solid #9f3d2255;
+      background: var(--card);
+      color: var(--accent);
       border-radius: 18px;
+      box-shadow: var(--shadow);
     }
-    @media (max-width: 760px) {
-      #trace {
-        top: 112px;
-        right: 58px;
-        font-size: 11px;
-        padding: 6px 10px;
+    #fade,
+    #pulse {
+      pointer-events: none;
+    }
+    #pulse {
+      position: fixed;
+      width: 25px;
+      height: 25px;
+      margin: -12.5px;
+      border: 1.5px solid var(--accent);
+      border-radius: 50%;
+      animation: ripple 2.2s ease-out infinite;
+    }
+    @keyframes ripple {
+      to {
+        transform: scale(3);
+        opacity: 0;
+      }
+    }
+    #paths {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    #paths path {
+      animation: current 3.6s linear infinite;
+    }
+    @keyframes current {
+      to {
+        stroke-dashoffset: -48;
       }
     }
     @media (max-width: 760px) {
       :root {
         --rail: 0px;
+        --edge: 11px;
       }
       #veil {
         background: linear-gradient(
-          #051723ed,
-          transparent 23%,
-          transparent 65%,
-          #071923 87%
+          #f8f3e8fa 0,
+          #f8f3e8e0 105px,
+          #f8f3e800 190px,
+          #f8f3e800 calc(100% - 290px),
+          #f8f3e8e8 calc(100% - 225px),
+          #f8f3e8 calc(100% - 190px)
         );
       }
       aside {
-        inset: 16px 15px auto;
+        inset: 14px 15px auto;
         width: auto;
         mask-image: none;
         overflow: visible;
@@ -841,21 +970,20 @@
         gap: 8px;
       }
       .brand svg {
-        width: 24px;
-        height: 24px;
+        width: 25px;
+        height: 25px;
       }
       .xs-site {
         font-size: 0.82rem;
         gap: 0.32rem;
       }
       #xs-maps {
-        font-size: 9.5px;
+        font-size: 10px;
         letter-spacing: 1px;
       }
       #date {
-        margin: 4px 0 0;
-        font-size: 42px;
-        letter-spacing: -1px;
+        margin: 8px 0 2px -1px;
+        font-size: 44px;
       }
       h1 {
         font-size: 17px;
@@ -866,9 +994,12 @@
         bottom: 83px;
         left: 16px;
         right: 16px;
-        max-height: 16vh;
+        max-height: 19vh;
         overflow: auto;
         pointer-events: auto;
+      }
+      #narrative:has(.quarter) {
+        max-height: min(22vh, 180px);
       }
       #narrative h4,
       #summary,
@@ -877,46 +1008,60 @@
         display: none;
       }
       .row {
-        font-size: 13px;
+        font-size: 13.5px;
         padding: 4px 0;
       }
+      .row.quarter {
+        font-size: 12px;
+        padding: 6px 3px;
+      }
       nav {
-        top: 14px;
-        right: 11px;
+        top: 12px;
       }
       .bar {
-        right: 11px;
-        top: 66px;
+        top: 62px;
       }
       nav button,
       .bar button,
       footer button {
-        width: 32px;
-        height: 36px;
+        width: 34px;
+        height: 34px;
       }
-      #play {
-        width: 36px;
-        height: 36px;
+      footer #play {
+        width: 38px;
+        height: 38px;
       }
       footer {
-        padding: 9px 9px 17px;
+        padding: 0 9px 15px;
         gap: 4px;
       }
       #speed {
-        max-width: 54px;
-        padding: 4px;
+        max-width: 58px;
+        padding: 5px 3px;
+        font-size: 12px;
       }
       #ticks {
-        font-size: 9px;
+        font-size: 10px;
       }
       #controls {
         gap: 0;
       }
       #timeline {
-        margin: 0 11px;
+        margin: 0 13px;
       }
       #more {
         margin-top: 4px;
+      }
+      #body {
+        padding: 14px 17px 20px;
+      }
+      #trace {
+        top: 128px;
+        left: 15px;
+        right: auto;
+        max-width: 66vw;
+        font-size: 12px;
+        padding: 5px 12px;
       }
     }
     @media (max-height: 530px) {
@@ -943,74 +1088,11 @@
         right: 55%;
       }
     }
-
-    #fade,
-    #pulse {
-      pointer-events: none;
-    }
-    #pulse {
-      position: fixed;
-      width: 25px;
-      height: 25px;
-      margin: -12.5px;
-      border: 2px solid #ffe496;
-      border-radius: 50%;
-      box-shadow: 0 0 10px #ffab41;
-      animation: ripple 1.7s ease-out infinite;
-    }
-    @keyframes ripple {
-      to {
-        transform: scale(3);
-        opacity: 0;
-      }
-    }
-    @media (max-width: 760px) {
-      #narrative {
-        max-height: 19vh;
-      }
-      #narrative:has(.quarter) {
-        max-height: min(22vh, 180px);
-      }
-      .row.quarter {
-        font-size: 12px;
-        padding: 6px 3px;
-      }
-    }
     @media (prefers-reduced-motion: reduce) {
-      #pulse {
-        animation: none;
-      }
-    }
-    #paths {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      pointer-events: none;
-    }
-    #paths path {
-      animation: current 3.2s linear infinite;
-    }
-    @keyframes current {
-      to {
-        stroke-dashoffset: -48;
-      }
-    }
-    @media (prefers-reduced-motion: reduce) {
+      #pulse,
       #paths path {
         animation: none;
       }
-    }
-    #key span.low {
-      opacity: 1;
-      background: radial-gradient(#f9e5bb 1px, transparent 1.2px) 0 0/4px 4px
-        #e0b47155;
-    }
-    #key {
-      background: #071b27b8;
-      padding: 8px 10px;
-      border-radius: 6px;
-      line-height: 1.6;
     }
   </style>
   <canvas id="map" aria-label="Political map"></canvas>
@@ -1034,7 +1116,7 @@
     <div id="narrative"></div>
   </aside>
   <div id="xs-menu" role="navigation" aria-label="Maps" hidden><!--xatra-site:maps--><a href="/india" aria-current="page"><span class="xs-t">India Atlas</span><span class="xs-p">c. 3300 BCE – 1947 CE</span></a><a href="/india_world"><span class="xs-t">Sea routes of ancient India</span><span class="xs-p">Before 300 CE</span></a><a class="xs-old" href="https://old.xatra.indike.org/">old editor</a><!--/xatra-site:maps--></div>
-  <nav>
+  <nav id="tools">
     <button
       id="search"
       title="Find a kingdom, ruler, event or year (/)"
@@ -1042,27 +1124,26 @@
     <button id="companion" title="Notes and sources (E)"></button>
     <button id="options" title="Map layers"></button>
   </nav>
-  <div class="bar">
+  <div class="bar" id="zoom">
     <button id="plus" title="Zoom in"></button
     ><button id="minus" title="Zoom out"></button
     ><button id="home" title="Fit map"></button>
   </div>
   <button id="key" title="Map key">
-    <div id="politicalKey">Control <span></span><br />Vassal <span style="border-style: dashed"></span
-    ><br />Low confidence <span class="low"></span><br />Claim or dispute
-    <span class="dash"></span></div>
+    <div id="politicalKey"><p><i></i>Control</p><p><i class="vassal"></i>Vassal</p
+      ><p><i class="low"></i>Low confidence</p><p><i class="claim"></i>Claim or dispute</p></div>
     <div id="earlyKey" hidden>
-      <div id="courtKey">Control <span></span></div>
+      <p id="courtKey"><i></i>Control</p>
       <div id="groupKey" hidden></div>
-      <div id="vassalKey" hidden>Cadet house <span style="border-style:dashed"></span></div>
-      <div id="settingKey">Regional setting <span style="border-style:dotted;background:#e0b47166"></span></div>
-      <div id="seatKey">Proposed centre　<big style="color:#ffe397">○</big></div>
-      <div id="cultureKey">Material culture <span style="background:#82d6ca38;border:1px dashed #82d6ca"></span></div>
-      <div id="findKey">Excavation　<big style="color:#90f5ed">◆</big></div>
+      <p id="vassalKey" hidden><i class="vassal"></i>Cadet house</p>
+      <p id="settingKey"><i class="setting"></i>Regional setting</p>
+      <p id="seatKey"><i class="seat"></i>Proposed centre</p>
+      <p id="cultureKey"><i class="culture"></i>Material culture</p>
+      <p id="findKey"><i class="find"></i>Excavation</p>
     </div>
-    <div id="reachKey" hidden>Wider ascendancy <span style="border:1px dashed #fce1b0"></span></div>
-    <div id="revenueKey" hidden>Revenue rights <span style="background:repeating-linear-gradient(transparent 0 2px,#ffc679 2px 3px)"></span></div>
-    <div id="sitesKey" hidden>Excavation　<big style="color:#90f5ed">◆</big><br>Literary port　<big style="color:#ffd084">■</big></div>
+    <p id="reachKey" hidden><i class="reach"></i>Wider ascendancy</p>
+    <p id="revenueKey" hidden><i class="revenue"></i>Revenue rights</p>
+    <div id="sitesKey" hidden><p><i class="find"></i>Excavation</p><p><i class="port"></i>Literary port</p></div>
   </button>
   <footer>
     <div class="inline" id="controls">
@@ -1071,7 +1152,7 @@
       ><button id="next" title="Next event"></button>
     </div>
     <div id="timeline">
-      <div id="marks"></div>
+      <svg id="marks" viewBox="0 0 160 20" preserveAspectRatio="none" aria-hidden="true"></svg>
       <input id="scrub" type="range" aria-label="Year" />
       <div id="ticks"></div>
     </div>
@@ -1145,12 +1226,17 @@
         r.body.pipeThrough(new DecompressionStream("gzip")),
       ).json();
     }
-    const relief = new Image();
-    relief.src = "data:image/webp;base64,@@RELIEF@@";
+    const picture = (data) =>
+      Object.assign(new Image(), { src: "data:image/webp;base64," + data });
+    const relief = picture("@@RELIEF@@");
+    // An optional finer tile over D.basemap.detail, with feathered edges.
+    const fineRelief = "@@DETAIL@@" ? picture("@@DETAIL@@") : null;
     Promise.all([
       unpack("data:application/octet-stream;base64,@@DATA@@"),
       relief.decode(),
       document.fonts.load("500 16px Lora", "Aśoka"),
+      document.fonts.load("500 16px Lora", "Asoka"),
+      fineRelief?.decode(),
     ])
       .then(([data]) => start(data))
       .catch((e) => {
@@ -1174,6 +1260,7 @@
         height,
         ratio,
         scale,
+        across,
         left,
         top,
         zoom = 1,
@@ -1201,10 +1288,10 @@
         x.status === "region" ||
         x.status === "sphere" ||
         x.status === "interpolated";
-      const routeInk = (e) => e.ink ||
-        ({ Trade: "#79f5e3", Migration: "#ffd998", Transmission: "#e2b7ff" })[
+      const routeInk = (e) => tone(e.ink ||
+        ({ Trade: "#1c8f8a", Migration: "#c08a2a", Transmission: "#8a5bb0" })[
           e.kind
-        ] || color(e.id);
+        ] || color(e.id)).line;
       const layers = {
         Cities: true,
         ...(D.earlyViews ? { "Vedic polities": true, Archaeology: true } : {}),
@@ -1245,10 +1332,39 @@
         (layers["Outer centres"] || !x.context) &&
         (layers["Claims and disputes"] || !contested(x)) &&
         (layers["Low confidence"] || grade(x) !== "low");
-      const path = (i) => (D.shapes[i].path ??= new Path2D(D.shapes[i][2]));
+      // Schematic envelopes and settlement sketches have few vertices. Round
+      // their corners. Surveyed outlines are drawn exactly.
+      const sketched = new Set(
+        D.regions.filter((x) => x.context || x.setting).map((x) => x.shape),
+      );
+      function supple(d) {
+        return d.split("Z").filter(Boolean).map((ring) => {
+          const p = ring.slice(1).split(" ").map((v) => v.split(",").map(Number));
+          return "M" + p.map((b, i) => {
+            const a = p.at(i - 1), c = p[(i + 1) % p.length];
+            const u = Math.hypot(a[0] - b[0], a[1] - b[1]),
+              v = Math.hypot(c[0] - b[0], c[1] - b[1]),
+              r = Math.min(u, v) / 2;
+            if (r < 110) return b.join();
+            const near = ([x, y], len) =>
+              Math.round(b[0] + ((x - b[0]) * r) / len) + "," + Math.round(b[1] + ((y - b[1]) * r) / len);
+            return near(a, u) + "Q" + b + " " + near(c, v);
+          }).join("L") + "Z";
+        }).join("");
+      }
+      const path = (i) =>
+        (D.shapes[i].path ??= new Path2D(sketched.has(i) ? supple(D.shapes[i][2]) : D.shapes[i][2]));
       const area = (x) => (x.shape == null ? 0 : D.shapes[x.shape][0]);
       const pos = (x) => x.pos || D.shapes[x.shape][1];
-      const point = ([lat, lon]) => [left + lon * scale, top - lat * scale];
+      // One degree of longitude is drawn at its true width at 24° N, so
+      // that India keeps its proportions.
+      const ASPECT = Math.cos((24 * Math.PI) / 180);
+      const point = ([lat, lon]) => [left + lon * across, top - lat * scale];
+      // Draw in thousandths of a degree.
+      const enter = (c) => {
+        c.translate(left, top);
+        c.scale(across / 1000, scale / 1000);
+      };
       const palette = [
         "#d77554",
         "#4baba5",
@@ -1270,6 +1386,59 @@
         let hash = 0;
         for (const c of id || "") hash = (hash * 31 + c.charCodeAt(0)) >>> 0;
         return D.colors[id] || palette[hash % palette.length];
+      }
+      // Every colour is printed as a family of related tones, keeping its hue:
+      // a watercolour wash, the darker edge of that wash, a line and an ink.
+      const tones = new Map();
+      function tone(hex) {
+        let t = tones.get(hex);
+        if (t) return t;
+        const [r, g, b] = [1, 3, 5].map((i) => {
+          const v = parseInt(hex.slice(i, i + 2), 16) / 255;
+          return v > 0.04045 ? ((v + 0.055) / 1.055) ** 2.4 : v / 12.92;
+        });
+        const l = Math.cbrt(0.4122 * r + 0.5363 * g + 0.0515 * b),
+          m = Math.cbrt(0.2119 * r + 0.6807 * g + 0.1074 * b),
+          n = Math.cbrt(0.0883 * r + 0.2817 * g + 0.63 * b);
+        const L = 0.2105 * l + 0.7936 * m - 0.0041 * n,
+          A = 1.978 * l - 2.4286 * m + 0.4506 * n,
+          B = 0.0259 * l + 0.7828 * m - 0.8087 * n;
+        const C = Math.hypot(A, B),
+          a = A / (C || 1),
+          h = B / (C || 1);
+        // Out of gamut tones lose chroma, never hue.
+        const mix = (light, chroma) => {
+          for (let c = chroma; ; c -= 0.004) {
+            const l = (light + 0.3963 * c * a + 0.2158 * c * h) ** 3,
+              m = (light - 0.1056 * c * a - 0.0639 * c * h) ** 3,
+              n = (light - 0.0895 * c * a - 1.2915 * c * h) ** 3;
+            const out = [
+              4.0767 * l - 3.3077 * m + 0.231 * n,
+              -1.2685 * l + 2.6098 * m - 0.3413 * n,
+              -0.0042 * l - 0.7034 * m + 1.7076 * n,
+            ];
+            if (c > 0 && out.some((v) => v < -0.0005 || v > 1.0005)) continue;
+            return out.map((v) =>
+              Math.round(255 * clamp(v > 0.0031308 ? 1.055 * v ** (1 / 2.4) - 0.055 : 12.92 * v, 0, 1)));
+          }
+        };
+        const rgb = (v) => "rgb(" + v + ")";
+        const wash = mix(clamp(0.812 + (L - 0.6) * 0.4, 0.735, 0.892), clamp(C * 0.74, 0.042, 0.108));
+        const white = (k) => rgb(wash.map((v) => Math.round(v + (255 - v) * k)));
+        const edge = mix(clamp(0.565 + (L - 0.6) * 0.4, 0.47, 0.66), clamp(C * 0.86, 0.045, 0.12));
+        t = {
+          wash: rgb(wash),
+          pale: white(0.26),
+          faint: white(0.52),
+          ghost: white(0.72),
+          edge: rgb(edge),
+          rgb: edge,
+          line: rgb(mix(clamp(0.55 + (L - 0.6) * 0.3, 0.46, 0.62), clamp(C * 1.05, 0.06, 0.17))),
+          ink: rgb(mix(0.33, clamp(C * 0.5, 0.02, 0.07))),
+          halo: rgb(mix(0.955, clamp(C * 0.3, 0.012, 0.04))),
+        };
+        tones.set(hex, t);
+        return t;
       }
       let traceId = null;
       const heads = new Map(), courtColors = new Map();
@@ -1308,18 +1477,12 @@
         if (parent === x.id || !layers["Group vassals by overlord"]) return own;
         const base = color(courtColors.get(parent) || parent);
         // Keep the imperial hue, with slight local variation behind dashed boundaries.
-        return (
-          "rgb(" +
-          [1, 3, 5]
-            .map((i) =>
-              Math.round(
-                0.87 * parseInt(base.slice(i, i + 2), 16) +
-                  0.13 * parseInt(own.slice(i, i + 2), 16),
-              ),
-            )
-            .join(",") +
-          ")"
-        );
+        return "#" + [1, 3, 5].map((i) =>
+          Math.round(
+            0.9 * parseInt(base.slice(i, i + 2), 16) +
+              0.1 * parseInt(own.slice(i, i + 2), 16),
+          ).toString(16).padStart(2, "0"),
+        ).join("");
       }
       function status(x) {
         if (x.model) return x.realm + " · low confidence";
@@ -1388,10 +1551,11 @@
         scale =
           zoom *
           Math.min(
-            (width - margin) / (mobile && view === views[0] ? 35 : view[3]),
+            (width - margin) / ((mobile && view === views[0] ? 35 : view[3]) * ASPECT),
             Math.max(150, h) / view[4],
           );
-        left = (width + margin) / 2 - view[2] * scale + panX;
+        across = scale * ASPECT;
+        left = (width + margin) / 2 - view[2] * across + panX;
         top =
           (mobile ? height / 2 - 23 : h / 2) +
           view[1] * scale +
@@ -1406,7 +1570,7 @@
       const riverRank = () => (scale >= 44 ? 3 : scale >= 19 ? 2 : 1);
       const rangeRank = () => (scale >= 40 ? 3 : scale >= 17 ? 2 : 1);
       const onScreen = ([w, s, e, n]) =>
-        left + e * scale > 0 && left + w * scale < width &&
+        left + e * across > 0 && left + w * across < width &&
         top - s * scale > 0 && top - n * scale < height;
       // The layer is drawn once into its own canvas and reused while the view,
       // the hovered line and the layers stay the same (year changes, polity hovers).
@@ -1435,8 +1599,7 @@
         cv.height = Math.round(height * ratio);
         const g = cv.getContext("2d");
         g.setTransform(ratio, 0, 0, ratio, 0, 0);
-        g.translate(left, top);
-        g.scale(scale / 1000, scale / 1000);
+        enter(g);
         drawGeography(g, scale / 1000);
         geoCache = { canvas: cv, key, hot, focus: geoFocus, left, top, time: performance.now() };
         c.drawImage(geoCache.canvas, 0, 0, width, height);
@@ -1451,14 +1614,14 @@
             hot = hover === x || geoFocus === x,
             band = clamp(scale * 0.22, 5, 15) * (x.rank === 1 ? 1 : 0.8);
           c.lineCap = "round";
-          c.globalAlpha = hot ? 0.42 : 0.26;
-          c.strokeStyle = "#1c1008";
+          c.globalAlpha = hot ? 0.34 : 0.2;
+          c.strokeStyle = "#a98a5e";
           c.lineWidth = band / s;
           c.stroke(p);
           // Short butt-ended dashes across a wide stroke read as ridge hachures.
           c.lineCap = "butt";
           c.globalAlpha = hot ? 0.95 : 0.62;
-          c.strokeStyle = "#ecd09a";
+          c.strokeStyle = "#7d5c34";
           c.lineWidth = (band * 0.85) / s;
           c.setLineDash([1.2 / s, 3.2 / s]);
           c.stroke(p);
@@ -1483,10 +1646,10 @@
             );
             if (!pass) {
               c.lineWidth = (w + clamp(scale / 14, 0.8, 1.6)) / s;
-              c.strokeStyle = x.former ? "#0620295e" : "#061d29a0";
+              c.strokeStyle = x.former ? "#fbf7ec80" : "#fbf7ecc0";
             } else {
               c.lineWidth = w / s;
-              c.strokeStyle = hot ? "#e4f8ff" : x.former ? "#a9d7e6" : "#86cfee";
+              c.strokeStyle = hot ? "#0f5c86" : x.former ? "#7ba5b8" : "#3f8bb0";
             }
             c.stroke(geoPath(x));
           }
@@ -1499,10 +1662,10 @@
               if (!a.path) continue;
               c.setLineDash([6 / s, 5 / s]);
               c.lineWidth = 4 / s;
-              c.strokeStyle = "#1a0d04d0";
+              c.strokeStyle = "#fffaeed0";
               c.stroke(geoPath(a));
               c.lineWidth = 2.2 / s;
-              c.strokeStyle = "#ff8f4a";
+              c.strokeStyle = "#cf5a22";
               c.stroke(geoPath(a));
             }
         c.setLineDash([]);
@@ -1515,7 +1678,7 @@
           if (x < labelLeft || x > width || y < 0 || y > height - 40) continue;
           c.font = font + size + "px Lora,serif";
           const w = c.measureText(text).width;
-          let a = (deg * Math.PI) / 180,
+          let a = Math.atan(Math.tan((deg * Math.PI) / 180) / ASPECT),
             cx,
             cy;
           if (Math.abs(a) > 1.05) {
@@ -1534,7 +1697,7 @@
           c.rotate(a);
           c.lineJoin = "round";
           c.lineWidth = 3;
-          c.strokeStyle = "#0b1a24c0";
+          c.strokeStyle = "#fbf7ecd0";
           c.strokeText(text, 0, 0);
           c.fillStyle = ink;
           c.fillText(text, 0, 0);
@@ -1566,9 +1729,9 @@
               c.lineTo(px + 5, py + 4);
               c.lineTo(px - 5, py + 4);
               c.closePath();
-              c.fillStyle = "#ff8f4a";
+              c.fillStyle = "#cf5a22";
               c.fill();
-              c.strokeStyle = "#24160c";
+              c.strokeStyle = "#fffaee";
               c.lineWidth = 1.2;
               c.stroke();
             }
@@ -1585,9 +1748,9 @@
               (px + d + w > width ? spots[1] : spots[0]);
             c.lineJoin = "round";
             c.lineWidth = 3;
-            c.strokeStyle = "#0b1a24d0";
+            c.strokeStyle = "#fbf7ece0";
             c.strokeText(a.name, tx, ty);
-            c.fillStyle = "#ffc49a";
+            c.fillStyle = "#a8431a";
             c.fillText(a.name, tx, ty);
             hits.push([px, py, 7, x]);
           }
@@ -1602,9 +1765,9 @@
             c.lineTo(px + 5, py + 4);
             c.lineTo(px - 5, py + 4);
             c.closePath();
-            c.fillStyle = hover === x || geoFocus === x ? "#fff4d2" : "#f2d6a2";
+            c.fillStyle = hover === x || geoFocus === x ? "#5b3d18" : "#8b6737";
             c.fill();
-            c.strokeStyle = "#24160c";
+            c.strokeStyle = "#fffaee";
             c.lineWidth = 1.2;
             c.stroke();
             hits.push([px, py, 7, x]);
@@ -1613,7 +1776,7 @@
             geoLabel(
               c, x,
               x.name.toUpperCase() + (x.cert === "disputed" ? " ?" : ""),
-              x.rank === 1 ? 12 : 11, fits, labelLeft, "#f6deb0", "italic 600 ",
+              x.rank === 1 ? 12 : 11, fits, labelLeft, "#6f5128", "italic 600 ",
             );
         }
         c.letterSpacing = "0.3px";
@@ -1624,15 +1787,15 @@
             x.name + (x.former ? " (old course)" : x.cert === "disputed" ? " ?" : "");
           const full = scale >= 52 && x.modern ? name + " · " + x.modern : name;
           const size = x.rank === 1 ? 13 : x.rank === 2 ? 12 : 11;
-          geoLabel(c, x, full, size, fits, labelLeft, "#bfe9fb", "italic 500 ") ||
-            (full !== name && geoLabel(c, x, name, size, fits, labelLeft, "#bfe9fb", "italic 500 "));
+          geoLabel(c, x, full, size, fits, labelLeft, "#22658a", "italic 500 ") ||
+            (full !== name && geoLabel(c, x, name, size, fits, labelLeft, "#22658a", "italic 500 "));
         }
         c.letterSpacing = "0px";
       }
       function pickGeography(x, y) {
-        const lon = (x - left) / scale,
+        const lon = (x - left) / across,
           lat = (top - y) / scale,
-          slack = 10 / scale;
+          slack = 10 / across;
         ctx.save();
         ctx.resetTransform();
         let found = null;
@@ -1647,7 +1810,7 @@
               near(f) &&
               ctx.isPointInStroke(
                 geoPath(f),
-                ((x - left) * 1000) / scale,
+                ((x - left) * 1000) / across,
                 ((y - top) * 1000) / scale,
               ),
           );
@@ -1671,17 +1834,51 @@
           '</p><span class="link">Click for names, texts and identification →</span>'
         );
       }
+      // Campaigns sweep from a fine tail to a broad head. Other movements are
+      // even lines. A broken stroke marks low confidence.
+      function arrow(c, run, ink, girth, head, broken) {
+        const length = (run.length - 1) * 2,
+          neck = Math.max(1, run.length - 1 - Math.round((head * 1.5) / 2));
+        const side = (i, dir, reach) => {
+          const [x, y] = run[i],
+            [a, b] = run[Math.max(0, i - 1)],
+            [u, v] = run[Math.min(run.length - 1, i + 1)],
+            n = Math.hypot(u - a, v - b) || 1;
+          return [x - (dir * reach * (v - b)) / n, y + (dir * reach * (u - a)) / n];
+        };
+        const girthAt = (i) => (girth[0] + (girth[1] - girth[0]) * (i / neck) ** 0.8) / 2;
+        const shape = new Path2D(),
+          dash = broken ? 5 : neck,
+          gap = broken ? 3 : 0;
+        for (let i = 0; i < neck; i += dash + gap) {
+          const end = Math.min(neck, i + dash);
+          for (let k = i; k <= end; k++) shape[k === i ? "moveTo" : "lineTo"](...side(k, 1, girthAt(k)));
+          for (let k = end; k >= i; k--) shape.lineTo(...side(k, -1, girthAt(k)));
+          shape.closePath();
+        }
+        const tip = run.at(-1),
+          barb = Math.max(0, neck - Math.round(head * 0.16));
+        shape.moveTo(...tip);
+        shape.lineTo(...side(barb, 1, head * 0.56));
+        shape.lineTo(...run[neck]);
+        shape.lineTo(...side(barb, -1, head * 0.56));
+        shape.closePath();
+        c.lineJoin = "round";
+        c.lineWidth = length < 40 ? 1.6 : 2.4;
+        c.strokeStyle = "#fffaeecc";
+        c.stroke(shape);
+        c.fillStyle = ink;
+        c.fill(shape);
+      }
       function drawRoutes(c) {
         let svg = "";
         tracks = [];
         for (const e of routes) {
           const pts = e.points.map(point);
-          const ink = routeInk(e),
-            bold = e.kind === "Campaigns",
+          const bold = e.kind === "Campaigns",
             uncertain = e.confidence === "low";
-          const thickness = e.proposed ? clamp(scale / 12, 2.4, 4.4) : bold ? 3.6 : 1.65;
           let d = "M" + pts[0].join(",");
-          let angle;
+          const fine = [pts[0]];
           for (let i = 1; i < pts.length; i++) {
             const [x, y] = pts[i - 1],
               [u, v] = pts[i];
@@ -1692,56 +1889,376 @@
             const a = (x + u) / 2 + (v - y) * bend,
               b = (v + y) / 2 - (u - x) * bend;
             d += " Q" + a + "," + b + " " + u + "," + v;
-            angle = Math.atan2(v - b, u - a);
+            for (let k = 1; k <= 24; k++) {
+              const t = k / 24, r = 1 - t;
+              fine.push([r * r * x + 2 * r * t * a + t * t * u, r * r * y + 2 * r * t * b + t * t * v]);
+            }
           }
-          const line = new Path2D(d);
-          tracks.push([line, e]);
+          tracks.push([new Path2D(d), e]);
+          // Resample at even steps of two pixels.
+          const run = [fine[0]];
+          let rest = 2;
+          for (let i = 1; i < fine.length; i++) {
+            let [x, y] = fine[i - 1];
+            const [u, v] = fine[i];
+            let left = Math.hypot(u - x, v - y);
+            while (left >= rest && run.length < 4000) {
+              x += ((u - x) * rest) / left;
+              y += ((v - y) * rest) / left;
+              left -= rest;
+              rest = 2;
+              run.push([x, y]);
+            }
+            rest -= left;
+          }
+          if (run.length < 4) continue;
+          const weight = clamp(scale / 24, 0.85, 1.5) * (hover === e ? 1.25 : 1);
           c.save();
-          c.lineCap = "round";
-          c.lineJoin = "round";
-          c.globalAlpha = bold || hover === e ? 1 : 0.76;
-          if (uncertain && !e.proposed) c.setLineDash([4, 5]);
-          c.lineWidth = thickness + 2.8;
-          c.strokeStyle = "#091424b8";
-          c.stroke(line);
-          if (e.proposed && uncertain) c.setLineDash([2 * thickness, 1.8 * thickness]);
-          c.lineWidth = thickness;
-          c.strokeStyle = ink;
-          c.stroke(line);
-          c.setLineDash([]);
-          c.translate(...pts.at(-1));
-          c.rotate(angle);
-          if (e.proposed) c.scale(thickness / 3, thickness / 3);
-          c.beginPath();
-          c.moveTo(0, 0);
-          c.lineTo(-12, -5);
-          c.lineTo(-9, 0);
-          c.lineTo(-12, 5);
-          c.closePath();
-          c.strokeStyle = "#17222d";
-          c.lineWidth = 2;
-          c.stroke();
-          c.fillStyle = ink;
-          c.fill();
+          c.globalAlpha = bold || hover === e ? 1 : 0.85;
+          arrow(c, run, routeInk(e),
+            bold ? [1.1 * weight, 4.6 * weight] : [1.35, 1.35],
+            Math.min(run.length, bold ? 15 * weight : 9), uncertain);
           c.restore();
           if (!uncertain)
             svg +=
               '<path d="' +
               d +
-              '" stroke="#fff7dbde" stroke-dasharray="1 47" stroke-width="' +
-              (bold ? 3 : 2) +
+              '" stroke="#fffdf4" stroke-dasharray="1 47" stroke-width="' +
+              (bold ? 2.2 : 1.8) +
               '"/>';
         }
         $("paths").innerHTML = svg;
       }
       const stipple = document.createElement("canvas");
-      stipple.width = stipple.height = 6;
+      stipple.width = stipple.height = 10;
       const pen = stipple.getContext("2d");
-      pen.fillStyle = "#fff5d5";
-      pen.beginPath();
-      pen.arc(2, 2, 0.85, 0, Math.PI * 2);
-      pen.fill();
+      pen.fillStyle = "#fff";
+      for (const [x, y] of [[2.5, 2.5], [7.5, 7.5]]) {
+        pen.beginPath();
+        pen.arc(x, y, 1.15, 0, Math.PI * 2);
+        pen.fill();
+      }
       const grain = ctx.createPattern(stipple, "repeat");
+
+      // The territories are painted opaque on a plate of their own, then
+      // printed over the relief with a multiply blend, so that the terrain
+      // shades through every wash. The plate is kept between frames.
+      const sheet = (options) => {
+        const canvas = document.createElement("canvas");
+        return { canvas, c: canvas.getContext("2d", options) };
+      };
+      const ground = sheet(),
+        plate = sheet(),
+        ident = sheet({ willReadFrequently: true }),
+        bloom = sheet();
+      let owner = null, // which realm holds each pixel of the plate
+        moving = 0;
+      const basemap = D.basemap || {};
+      const coast = basemap.coast && new Path2D(basemap.coast);
+      const streams = (basemap.streams || []).map((d) => new Path2D(d));
+      const solid = (x) =>
+        !x.culture && !x.members && !x.reach && !contested(x) &&
+        x.status !== "revenue" && x.status !== "ascendancy";
+      const realm = (x) =>
+        guide(x) || !layers["Group vassals by overlord"] ? x.id : head(x);
+
+      // Hatch the clipped area in screen space. The lines keep their place
+      // on the ground while the map is dragged.
+      function hatch(c, step, weight, ink, level = false) {
+        c.setTransform(ratio, 0, 0, ratio, 0, 0);
+        c.beginPath();
+        if (level)
+          for (let y = ((top % step) + step) % step; y < height; y += step) {
+            c.moveTo(0, y);
+            c.lineTo(width, y);
+          }
+        else
+          for (let i = (((left + top) % step) + step) % step; i < width + height; i += step) {
+            c.moveTo(i, 0);
+            c.lineTo(i - height, height);
+          }
+        c.lineWidth = weight;
+        c.strokeStyle = ink;
+        c.stroke();
+      }
+
+      function paintTerritories(materialMap) {
+        const c = plate.c,
+          s = scale / 1000;
+        plate.canvas.width = Math.round(width * ratio);
+        plate.canvas.height = Math.round(height * ratio);
+        c.setTransform(ratio, 0, 0, ratio, 0, 0);
+        c.save();
+        enter(c);
+        c.lineJoin = "round";
+        if (coast) {
+          c.lineWidth = 0.8 / s;
+          c.strokeStyle = "#7f979f";
+          c.stroke(coast);
+        }
+        // Dim the background first so a claim or enclave cannot darken
+        // the selected ruler again on top of an already painted territory.
+        const paint = traceId
+          ? [...areas].sort((a, b) => Number(head(a) === traceId) - Number(head(b) === traceId))
+          : areas;
+        for (const x of paint) {
+          if (!area(x)) continue;
+          const p = path(x.shape),
+            t = tone(realmColor(x));
+          if (traceId && head(x) !== traceId) {
+            if (!solid(x)) continue;
+            c.fillStyle = t.ghost;
+            c.fill(p, "evenodd");
+            c.lineWidth = 0.6 / s;
+            c.strokeStyle = t.faint;
+            c.stroke(p);
+            continue;
+          }
+          // A reach-only locator shares its group's continuous fill.
+          if (x.members || x.reach) continue;
+          if (x.culture) {
+            c.globalAlpha = materialMap ? 0.9 : 0.4;
+            c.fillStyle = materialMap ? t.pale : t.faint;
+            c.fill(p, "evenodd");
+            c.globalAlpha = 0.85;
+            c.setLineDash([5 / s, 3.5 / s]);
+            c.strokeStyle = t.edge;
+            c.lineWidth = 1.1 / s;
+            c.stroke(p);
+            c.setLineDash([]);
+            c.globalAlpha = 1;
+            continue;
+          }
+          const disputed = contested(x) || x.status === "revenue",
+            vassal = x.status.startsWith("vassal"),
+            low = grade(x) === "low",
+            wash = x.status === "region" ? t.faint
+              : low ? t.faint : grade(x) === "medium" ? t.pale : t.wash;
+          c.fillStyle = disputed ? t.wash : wash;
+          c.globalAlpha = x.status === "ascendancy" ? 0.78 : disputed ? 0.2 : 1;
+          c.fill(p, "evenodd");
+          c.globalAlpha = 1;
+          const dotted = x.status === "ascendancy" ||
+            (low && !disputed && x.status !== "region" && !x.context);
+          if (dotted || disputed || x.stripe) {
+            c.save();
+            c.clip(p, "evenodd");
+            if (dotted) {
+              c.setTransform(ratio * 0.62, 0, 0, ratio * 0.62, ratio * (left % 6.2), ratio * (top % 6.2));
+              c.fillStyle = grain;
+              c.fillRect(-20, -20, width / 0.62 + 40, height / 0.62 + 40);
+            }
+            if (x.stripe && !disputed)
+              hatch(c, 13, 4.6, low ? tone(color(x.stripe)).pale : tone(color(x.stripe)).wash);
+            if (disputed) {
+              c.globalAlpha = low ? 0.5 : 0.8;
+              if (x.status === "revenue") hatch(c, 5, 1.1, t.edge, true);
+              else hatch(c, 8, x.status === "influence" ? 2.6 : 1.9, t.edge);
+            }
+            c.restore();
+          }
+          // The limits of outer powers are schematic. Give them no drawn line.
+          if (x.context && x.status !== "ascendancy" && !disputed) continue;
+          c.setLineDash(
+            x.status === "ascendancy" ? [7 / s, 4 / s]
+              : guide(x) ? [1.2 / s, 2.8 / s]
+              : disputed ? [4 / s, 3 / s]
+              : vassal ? [3.4 / s, 2.4 / s]
+              : [],
+          );
+          c.globalAlpha = guide(x) ? 0.65 : 0.8;
+          c.lineWidth = (x.status === "ascendancy" ? 1.5 : vassal ? 0.85 : 0.9) / s;
+          c.strokeStyle = vassal ? tone(color(x.color || x.id)).edge : t.edge;
+          c.stroke(p);
+          c.setLineDash([]);
+          c.globalAlpha = 1;
+        }
+        for (const x of areas) {
+          if (!x.members || (traceId && traceId !== x.id)) continue;
+          // Keep the local colours and boundaries visible through the wash.
+          const reach = x.status === "ascendancy",
+            t = tone(color(x.id));
+          c.fillStyle = t.wash;
+          c.globalAlpha = reach ? 0.42 : 0.3;
+          c.fill(path(x.shape), "evenodd");
+          c.globalAlpha = 1;
+          c.setLineDash([]);
+          c.lineWidth = (reach ? 5 : 4.4) / s;
+          c.strokeStyle = "#ffffffb0";
+          c.stroke(path(x.shape));
+          c.setLineDash([8 / s, 5 / s]);
+          c.lineWidth = (reach ? 2.4 : 1.9) / s;
+          c.strokeStyle = t.line;
+          c.stroke(path(x.shape));
+        }
+        c.setLineDash([]);
+        c.lineCap = "round";
+        streams.forEach((p, i) => {
+          if (i && scale < 17) return;
+          c.globalAlpha = i ? 0.42 : 0.62;
+          c.lineWidth = (i ? 0.7 : 1.05) * clamp(scale / 30, 0.8, 1.7) / s;
+          c.strokeStyle = "#5f97b3";
+          c.stroke(p);
+        });
+        c.restore();
+        paintEdges();
+        c.drawImage(bloom.canvas, 0, 0, width, height);
+      }
+
+      // Pigment gathers at the border of a wash. Deepen each realm towards its
+      // own outer limit, passing over the boundaries of its vassals.
+      function paintEdges() {
+        const W = Math.round(width), H = Math.round(height), q = ident.c;
+        for (const { canvas } of [ident, bloom]) {
+          canvas.width = W;
+          canvas.height = H;
+        }
+        q.save();
+        enter(q);
+        q.lineWidth = 1100 / scale;
+        const index = new Map(), pigment = [0], strength = [0];
+        const table = new Uint16Array(65536), check = [0];
+        for (const x of areas) {
+          if (!area(x) || !solid(x)) continue;
+          const id = realm(x);
+          let k = index.get(id);
+          if (!k) {
+            k = pigment.length;
+            index.set(id, k);
+            const [r, g, b] = tone(realmColor(x)).rgb;
+            pigment.push(r | (g << 8) | (b << 16));
+            strength.push(traceId && head(x) !== traceId ? 0 : guide(x) || x.context ? 1 : 2);
+            check.push((k * 149) & 255);
+            table[(k & 255) | (((k * 83) & 255) << 8)] = k;
+          }
+          // A hairline closes the seam between a ruler and a vassal.
+          q.strokeStyle = q.fillStyle = "rgb(" + [k & 255, (k * 83) & 255, check[k]] + ")";
+          q.fill(path(x.shape), "evenodd");
+          q.stroke(path(x.shape));
+        }
+        q.restore();
+        const seen = new Uint32Array(q.getImageData(0, 0, W, H).data.buffer);
+        const who = new Uint16Array(W * H), away = new Uint8Array(W * H).fill(255);
+        for (let y = 0, i = 0; y < H; y++)
+          for (let x = 0; x < W; x++, i++) {
+            const v = seen[i];
+            let k = 0, blend = false;
+            if (v >>> 24) {
+              k = table[v & 65535];
+              // A blended pixel lies on a border. Lend it to a neighbour.
+              if (!k || check[k] !== ((v >> 16) & 255) || v >>> 24 < 255) {
+                blend = true;
+                k = (x && who[i - 1]) || (y && who[i - W]) || 0;
+              }
+            }
+            who[i] = k;
+            if (blend) away[i] = 0;
+            if (x && who[i - 1] !== k) away[i] = away[i - 1] = 0;
+            if (y && who[i - W] !== k) away[i] = away[i - W] = 0;
+          }
+        const near = (i, j, d) => {
+          const v = away[j] + d;
+          if (v < away[i]) away[i] = v;
+        };
+        for (let y = 1, i = W; y < H; y++)
+          for (let x = 0; x < W; x++, i++) {
+            near(i, i - W, 3);
+            if (x) near(i, i - 1, 3), near(i, i - W - 1, 4);
+          }
+        for (let y = H - 2, i = W * (H - 1) - 1; y >= 0; y--)
+          for (let x = W - 1; x >= 0; x--, i--) {
+            near(i, i + W, 3);
+            if (x < W - 1) near(i, i + 1, 3), near(i, i + W + 1, 4);
+          }
+        const reach = clamp(scale * 0.3, 5, 17) * 3;
+        const curve = [0, 0.5, 1].map((k) =>
+          Uint8Array.from({ length: 256 }, (_, d) =>
+            d >= reach ? 0 : 255 * k * (0.4 * (1 - d / reach) ** 1.8 + 0.16 * Math.exp(-((d / 4) ** 2)))));
+        const out = new ImageData(W, H), ink = new Uint32Array(out.data.buffer);
+        for (let i = 0; i < ink.length; i++) {
+          const k = who[i];
+          if (k && away[i] < reach) ink[i] = ((curve[strength[k]][away[i]] << 24) | pigment[k]) >>> 0;
+        }
+        bloom.c.putImageData(out, 0, 0);
+        owner = who;
+      }
+      const holder = (x, y) => {
+        // The plate may lag behind the view for a moment during a gesture.
+        const k = plate.scale / scale;
+        const u = Math.round(plate.left + (x - left) * k),
+          v = Math.round(plate.top + (y - top) * k);
+        return u < 0 || v < 0 || u >= Math.round(width) || v >= Math.round(height)
+          ? 0 : owner[v * Math.round(width) + u];
+      };
+
+      // Sea, relief and graticule. Kept while the view stays put, and drawn
+      // straight to the map, less finely, while it moves.
+      function printGround(c) {
+        const key = [scale, left, top, width, height, ratio];
+        const lay = (g, quality) => {
+          g.imageSmoothingQuality = quality;
+          g.fillStyle = "#9bbccb";
+          g.fillRect(0, 0, width, height);
+          const place = (image, [w, s, e, n]) =>
+            g.drawImage(image, left + w * across, top - n * scale, (e - w) * across, (n - s) * scale);
+          // The finer tile is opaque three degrees inside its edge.
+          const [w, so, e, n] = basemap.detail || [];
+          const fine = fineRelief && basemap.detail && scale * ratio > 24;
+          const enough = fine && left + (w + 3) * across < 0 && left + (e - 3) * across > width &&
+            top - (n - 3) * scale < 0 && top - (so + 3) * scale > height;
+          if (!enough) place(relief, D.bounds);
+          if (fine) place(fineRelief, basemap.detail);
+          const [west, south, east, north] = D.bounds;
+          g.beginPath();
+          for (let x = west; x <= east; x += 5) {
+            g.moveTo(left + x * across, top - north * scale);
+            g.lineTo(left + x * across, top - south * scale);
+          }
+          for (let y = -10; y <= north; y += 5) {
+            g.moveTo(left + west * across, top - y * scale);
+            g.lineTo(left + east * across, top - y * scale);
+          }
+          g.lineWidth = 0.6;
+          g.strokeStyle = "#ffffff4d";
+          g.stroke();
+        };
+        if (!ground.key?.every((v, i) => v === key[i])) {
+          if (performance.now() - moving < 160) {
+            clearTimeout(settle);
+            settle = setTimeout(redraw, 180);
+            return lay(c, "low");
+          }
+          ground.canvas.width = Math.round(width * ratio);
+          ground.canvas.height = Math.round(height * ratio);
+          ground.c.setTransform(ratio, 0, 0, ratio, 0, 0);
+          lay(ground.c, "high");
+          ground.key = key;
+        }
+        c.drawImage(ground.canvas, 0, 0, width, height);
+      }
+
+      let settle;
+      function printTerritories(c, materialMap) {
+        const key = [areas, traceId, width, height, ratio, layers["Group vassals by overlord"], materialMap];
+        const same = plate.key?.every((v, i) => v === key[i]);
+        const still = same && plate.scale === scale && plate.left === left && plate.top === top;
+        const now = performance.now();
+        // During a gesture, move the finished plate and repaint as often as
+        // this device can afford. Repaint sharply once the map comes to rest.
+        const wait = plate.cost < 11 ? 0 : clamp(plate.cost * 3, 60, 220);
+        if (!still && same && now - moving < 160 && now - plate.time < wait) {
+          clearTimeout(settle);
+          settle = setTimeout(redraw, 180);
+        } else if (!still) {
+          paintTerritories(materialMap);
+          Object.assign(plate, { key, scale, left, top, time: performance.now() });
+          plate.cost = performance.now() - now;
+        }
+        const k = scale / plate.scale;
+        c.globalCompositeOperation = "multiply";
+        c.drawImage(plate.canvas, left - plate.left * k, top - plate.top * k, width * k, height * k);
+        c.globalCompositeOperation = "source-over";
+      }
       function draw() {
         layout();
         const materialMap = year < D.politicalStart || layers["Vedic polities"] === false;
@@ -1755,170 +2272,18 @@
         const c = ctx,
           s = scale / 1000;
         c.setTransform(ratio, 0, 0, ratio, 0, 0);
-        c.fillStyle = "#0a1f2f";
-        c.fillRect(0, 0, width, height);
-        const [west, south, east, north] = D.bounds;
-        c.drawImage(
-          relief,
-          left + west * scale,
-          top - north * scale,
-          (east - west) * scale,
-          (north - south) * scale,
-        );
+        printGround(c);
+        printTerritories(c, materialMap);
         c.save();
-        c.translate(left, top);
-        c.scale(s, s);
-        c.beginPath();
-        for (let x = west; x <= east; x += 5) {
-          c.moveTo(x * 1000, -north * 1000);
-          c.lineTo(x * 1000, -south * 1000);
-        }
-        for (let y = -10; y <= north; y += 5) {
-          c.moveTo(west * 1000, -y * 1000);
-          c.lineTo(east * 1000, -y * 1000);
-        }
-        c.lineWidth = 0.55 / s;
-        c.strokeStyle = "#fef9d31b";
-        c.stroke();
+        enter(c);
         c.lineJoin = "round";
-        // Dim the background first so a claim or enclave cannot darken
-        // the selected ruler again on top of an already painted territory.
-        const paint = traceId
-          ? [...areas].sort((a, b) => Number(head(a) === traceId) - Number(head(b) === traceId))
-          : areas;
-        for (const x of paint) {
-          if (!area(x)) continue;
-          if (traceId && head(x) !== traceId) {
-            c.fillStyle = "#03152288";
-            c.fill(path(x.shape), "evenodd");
-            continue;
-          }
-          const p = path(x.shape),
-            disputed = contested(x) || x.status === "revenue",
-            vassal = x.status.startsWith("vassal");
-          const ink = realmColor(x);
-          c.fillStyle = ink;
-          // A reach-only locator shares its group's continuous fill.
-          if (x.members || x.reach) continue;
-          const faint = grade(x) === "low";
-          c.globalAlpha =
-            x.status === "region"
-              ? 0.55
-              : x.status === "ascendancy"
-                ? (faint ? 0.53 : 0.68)
-              : disputed
-                ? (x.status === "revenue" ? 0.48 : faint ? 0.06 : 0.2)
-                : grade(x) === "low"
-                  ? 0.52
-                  : grade(x) === "medium"
-                    ? 0.75
-                    : 0.9;
-          if (x.culture) {
-            c.save();
-            c.globalAlpha = materialMap ? 0.58 : 0.16;
-            c.fill(p, "evenodd");
-            c.globalAlpha = 0.8;
-            c.setLineDash([5 / s, 4 / s]);
-            c.strokeStyle = ink;
-            c.lineWidth = 1.3 / s;
-            c.stroke(p);
-            c.restore();
-            c.globalAlpha = 1;
-            continue;
-          }
-          c.fill(p, "evenodd");
-          if (x.status === "ascendancy" || (faint && !disputed && x.status !== "region" && !x.context)) {
-            c.save();
-            c.clip(p, "evenodd");
-            c.setTransform(ratio, 0, 0, ratio, 0, 0);
-            c.globalAlpha = 0.65;
-            c.fillStyle = grain;
-            c.fillRect(0, 0, width, height);
-            c.restore();
-          }
-          if (x.stripe && !disputed) {
-            c.save();
-            c.clip(p, "evenodd");
-            c.strokeStyle = color(x.stripe);
-            c.globalAlpha = grade(x) === "low" ? 0.55 : 0.88;
-            c.lineWidth = 4.2 / s;
-            c.beginPath();
-            for (let i = -height; i < width; i += 9) {
-              c.moveTo((i - left) / s, (height - top) / s);
-              c.lineTo((i + height - left) / s, -top / s);
-            }
-            c.stroke();
-            c.restore();
-          }
-          if (disputed) {
-            c.save();
-            c.clip(p, "evenodd");
-            c.strokeStyle = ink;
-            c.globalAlpha = faint ? 0.58 : 0.9;
-            c.lineWidth = (x.status === "influence" ? 3 : 1.7) / s;
-            c.beginPath();
-            if (x.status === "revenue") {
-              for (let y = 0; y < height; y += 6) {
-                c.moveTo(-left / s, (y - top) / s);
-                c.lineTo((width - left) / s, (y - top) / s);
-              }
-            } else for (let i = -height; i < width; i += 8) {
-              c.moveTo((i - left) / s, (height - top) / s);
-              c.lineTo((i + height - left) / s, -top / s);
-            }
-            c.stroke();
-            c.restore();
-          }
-          c.globalAlpha = 1;
-          c.setLineDash(
-            x.status === "ascendancy"
-              ? [7 / s, 4 / s]
-              : guide(x)
-              ? [1 / s, 3 / s]
-              : disputed
-                ? [4 / s, 3 / s]
-                : vassal
-                  ? [2 / s, 2 / s]
-                  : [],
-          );
-          if (vassal && layers["Group vassals by overlord"]) {
-            c.lineWidth = 2.2 / s;
-            c.strokeStyle = color(x.color || x.id);
-            c.stroke(p);
-          }
-          c.lineWidth = (vassal ? 0.95 : 1.45) / s;
-          c.strokeStyle = disputed ? "#ffd9ab" : "#30221fc2";
-          c.stroke(p);
-          c.lineWidth = 0.52 / s;
-          c.strokeStyle = "#fff1c491";
-          c.stroke(p);
-        }
-        for (const x of areas) {
-          if (!x.members || (traceId && traceId !== x.id)) continue;
-          // Keep the local colours and boundaries visible through the wash.
-          const reach = x.status === "ascendancy";
-          c.fillStyle = color(x.id);
-          c.globalAlpha = reach ? 0.32 : 0.22;
-          c.fill(path(x.shape), "evenodd");
-          c.globalAlpha = 1;
-          c.setLineDash([8 / s, 4 / s]);
-          c.lineWidth = (reach ? 5 : 4) / s;
-          c.strokeStyle = "#241910a6";
-          c.stroke(path(x.shape));
-          c.lineWidth = (reach ? 3 : 2.3) / s;
-          c.strokeStyle = color(x.id);
-          c.stroke(path(x.shape));
-        }
-        c.setLineDash([]);
         for (const x of areas)
           if (area(x) && (hover === x || selected === x.id || quarter?.places.includes(x.id))) {
             const marked = quarter?.places.includes(x.id);
-            if (marked) {
-              c.fillStyle = "#ffe1a244";
-              c.fill(path(x.shape));
-            }
-            c.lineWidth = (marked ? 3 : 2) / s;
-            c.strokeStyle = marked ? "#ffe099" : "#ffefbb";
+            c.fillStyle = marked ? "#ffffff38" : "#ffffff2e";
+            c.fill(path(x.shape), "evenodd");
+            c.lineWidth = (marked ? 2.6 : 1.9) / s;
+            c.strokeStyle = marked ? "#9f3d22" : tone(realmColor(x)).ink;
             c.stroke(path(x.shape));
           }
         c.restore();
@@ -1927,7 +2292,12 @@
         hits = [];
         const labelLeft = width <= 760
           ? 0 : $("narrative").getBoundingClientRect().right;
-        const occupied = [];
+        // Keep lettering clear of the panels that float over the map.
+        const occupied = ["key", "tools", "zoom"]
+          .map((id) => $(id).getBoundingClientRect())
+          .filter((r) => r.width)
+          .map((r) => [(r.left + r.right) / 2, (r.top + r.bottom) / 2, r.width, r.height]);
+        const labelTop = width <= 760 ? 124 : 4;
         const marching = new Set();
         for (const [, e] of tracks) {
           if (!e.proposed) continue;
@@ -1936,7 +2306,7 @@
           occupied.push([...point(e.points.at(-1)), tip, tip]);
         }
         function fits(x, y, w, h) {
-          if (x - w / 2 < labelLeft || x + w / 2 > width || y < 0 || y > height - 40)
+          if (x - w / 2 < labelLeft || x + w / 2 > width || y - h / 2 < labelTop || y > height - 40)
             return false;
           if (
             occupied.some(
@@ -1953,9 +2323,10 @@
         c.textBaseline = "middle";
         for (const [lat, lon, name] of D.seas) {
           const [x, y] = point([lat, lon]);
-          c.font = "italic " + clamp(scale * 0.72, 11, 20) + "px Georgia";
-          c.fillStyle = "#b9d9e192";
-          c.letterSpacing = "2px";
+          const size = clamp(scale * 0.82, 12, 24);
+          c.font = "italic 500 " + size + "px Lora,serif";
+          c.fillStyle = "#4d7f98d9";
+          c.letterSpacing = size * 0.15 + "px";
           c.fillText(name, x, y);
         }
         c.letterSpacing = "0px";
@@ -1978,35 +2349,42 @@
           c.fillStyle = fill;
           c.fill();
           if (e.model) {
-            c.strokeStyle = "#342119";
-            c.lineWidth = 3.8;
+            c.strokeStyle = "#fffcf5";
+            c.lineWidth = 4;
             c.stroke();
           }
           c.strokeStyle = stroke;
-          c.lineWidth = e.model ? 2 : 1.3;
+          c.lineWidth = e.model ? 1.7 : 1;
           c.stroke();
           hits.push([x, y, Math.max(size + 4, 7), e]);
         }
         for (const e of cities) {
           if (materialMap && e.material) occupied.push([...point(pos(e)), 9, 9]);
-          dot(e, e.symbol === "Fort" ? (scale > 55 ? 6 : 3) : e.symbol && e.symbol !== "Urban continuity" ? 4.2 : scale > 36 ? 2.6 : 1.9,
-            e.symbol === "Fort" ? "#fff1c8" : e.symbol === "Literary port" ? "#ffd084" : "#90f5ed", "#163c47");
+          dot(e, e.symbol === "Fort" ? (scale > 55 ? 6 : 3) : e.symbol && e.symbol !== "Urban continuity" ? 4.2 : scale > 36 ? 2.7 : 2.1,
+            e.symbol === "Fort" ? "#6b4a2b" : e.symbol === "Literary port" ? "#c98a2d"
+              : e.symbol === "Archaeological site" || e.material ? "#2f8f86" : "#4a3f36", "#fffcf5");
         }
         if (layers.Capitals)
           for (const e of seats) {
             if (e.model) {
-              dot(e, scale < 34 ? 3.5 : 5.5, "transparent", "#ffe397");
+              dot(e, scale < 34 ? 3.5 : 5.5, "transparent", "#9f3d22");
               const [x, y] = point(pos(e));
               occupied.push([x, y, 10, scale < 34 ? 5 : 10]);
-            } else dot(e, zoom > 2 ? 3 : 2, "#fff6ca", "#342119");
+            } else {
+              // The seat of a minor court is a plain point until enlarged.
+              const land = areas.find((a) => a.id === e.id && area(a));
+              const minor = scale < 34 && (!land || Math.sqrt(area(land)) * scale < (land.status === "control" ? 30 : 62));
+              if (minor) dot(e, 1.5, "#2b231dc4", "#fffcf580");
+              else dot(e, scale > 34 ? 3 : 2.2, "#fffcf5", "#2b231d");
+            }
           }
         for (const e of areas)
-          if (!area(e)) dot(e, 4, realmColor(e), "#fff5d6");
+          if (!area(e)) dot(e, scale > 34 ? 4 : 3.2, tone(realmColor(e)).line, "#fffcf5");
         if (layers.Events)
           for (const e of events)
             if (e.year === year && e.pos) {
-              dot(e, 10, "#faad4733", "#ffcf71");
-              dot(e, 4, "#fff4bc", "#983214");
+              dot(e, 9.5, "#9f3d2218", "#9f3d22");
+              dot(e, 3.4, "#9f3d22", "#fffcf5");
               const [x, y] = point(e.pos);
               occupied.push([x, y, 18, 18]);
             }
@@ -2014,15 +2392,40 @@
         function label(e, text, fontSize, capital = false, anchor = e) {
           let [x, y] = point(pos(anchor));
           if (capital || !area(e)) y += 12;
-          c.letterSpacing = fontSize >= 18 ? "2px" : "0.25px";
+          const large = fontSize >= 18 && !capital;
+          c.letterSpacing = large ? fontSize * 0.1 + "px" : "0.2px";
           c.font =
             (e.status === "region"
               ? "italic 500 "
-              : capital
+              : capital || large
                 ? "500 "
                 : "600 ") +
             fontSize +
             "px Lora,serif";
+          if (large) {
+            // Centre a great realm's name and open its letters across the land.
+            // Look past small enclaves on the way.
+            const k = holder(x, y);
+            const extent = (dir) => {
+              let end = x;
+              for (let u = x, gap = 0; k && gap < 7 && u > labelLeft && u < width; u += 4 * dir)
+                if (holder(u, y) === k) (end = u), (gap = 0);
+                else gap++;
+              return end;
+            };
+            const a = extent(-1), b = extent(1);
+            const bare = c.measureText(text).width;
+            if (k && b - a < bare) {
+              // Keep a long name on its own land.
+              fontSize = Math.round(Math.max(15, fontSize * 0.7, (fontSize * (b - a)) / bare));
+              c.font = "500 " + fontSize + "px Lora,serif";
+              c.letterSpacing = fontSize * 0.06 + "px";
+            } else if (k) {
+              x += clamp((a + b) / 2 - x, -0.2 * (b - a), 0.2 * (b - a));
+              const extra = (0.62 * (b - a) - bare) / text.length;
+              c.letterSpacing = clamp(fontSize * 0.1 + extra, fontSize * 0.1, fontSize * 0.42) + "px";
+            }
+          }
           // Reserve the two lines together for a proposed identification.
           const stacked = e.setting && e.subtitle;
           let w = c.measureText(text).width;
@@ -2072,7 +2475,7 @@
                 c.beginPath();
                 c.moveTo(x, y);
                 c.lineTo(x + 20 * side, y + rise);
-                c.strokeStyle = "#f5e6b990";
+                c.strokeStyle = "#5a4e4499";
                 c.lineWidth = 1;
                 c.stroke();
                 x += step;
@@ -2102,7 +2505,7 @@
               (offset) =>
                 c.isPointInPath(
                   path(anchor.shape),
-                  (x - left) / s,
+                  ((x - left) * 1000) / across,
                   (y + offset - top) / s,
                   "evenodd",
                 ) && fits(x, y + offset, w, fontSize),
@@ -2114,21 +2517,18 @@
           }
           if (stacked) y -= 7;
           c.lineJoin = "round";
-          c.lineWidth = capital ? 2.4 : 3.2;
-          c.strokeStyle = "#191b22ad";
+          c.lineWidth = capital ? 2.4 : large ? 3.4 : 2.8;
+          const t = capital || !e.status ? null : tone(realmColor(e));
+          c.strokeStyle = t && !guide(e) ? t.halo : "#fbf6ea";
           c.fillStyle =
             e.kind === "Cities"
-              ? "#bcfff5"
-              : e.culture ? (materialMap ? "#fff8df" : "#a9eee1")
-              : e.status === "region"
-                ? "#f1e3bc"
-                : capital
-                  ? "#ffebba"
-                  : "#fff8df";
-          c.shadowColor = "#141621";
-          c.shadowBlur = 4;
+              ? (e.material ? "#1f625c" : "#5a4e44")
+              : e.status === "region" && !e.culture
+                ? "#7b6a55"
+                : t ? t.ink : "#2b231d";
+          c.globalAlpha = capital ? 0.72 : 0.6;
           c.strokeText(text, x, y);
-          c.shadowBlur = 0;
+          c.globalAlpha = 1;
           c.fillText(text, x, y);
           if (e.subtitle) {
             c.font = "500 " + Math.max(10, fontSize * 0.7) + "px Lora,serif";
@@ -2243,7 +2643,7 @@
             area(e) &&
             ctx.isPointInPath(
               path(e.shape),
-              ((x - left) * 1000) / scale,
+              ((x - left) * 1000) / across,
               ((y - top) * 1000) / scale,
               "evenodd",
             ),
@@ -2297,7 +2697,7 @@
           ">" +
           (x.year
             ? "<b>" + (x.approx ? "c. " : "") + yearLabel(x.year) + "</b>"
-            : '<i style="--c:' + (x.ink || color(x.id)) + '"></i>') +
+            : '<i style="--c:' + tone(x.ink || color(x.id)).line + '"></i>') +
           "<span>" +
           escapeText(x.name) +
           (x.setting && x.subtitle ? "<small>" + escapeText(x.subtitle) + "</small>" : "") +
@@ -2470,10 +2870,10 @@
         $("vassalKey").hidden = !cadets.length;
         $("groupKey").hidden = !alignments.length;
         $("groupKey").innerHTML = alignments.map(x =>
-          (x.status === "ascendancy" ? "Ascendancy" : "Coalition") +
-          '<span style="border:2px dashed ' + color(x.id) +
-          ';background:color-mix(in srgb,' + color(x.id) + ' 32%,transparent)"></span>'
-        ).join("<br>");
+          '<p><i style="border:1.5px dashed ' + tone(color(x.id)).edge +
+          ";background:" + tone(color(x.id)).faint + '"></i>' +
+          (x.status === "ascendancy" ? "Ascendancy" : "Coalition") + "</p>"
+        ).join("");
         $("reachKey").hidden = !areas.some((x) => !x.members && x.status === "ascendancy");
         $("revenueKey").hidden = !areas.some((x) => x.status === "revenue");
         $("settingKey").hidden = !areas.some(x => x.setting && !x.culture && !x.reach && x.status === "region");
@@ -2555,7 +2955,10 @@
             .join("") +
           '<button id="more">All rulers &amp; events →</button>');
         $("more").onclick = chronology;
-        if (!reuse) draw();
+        if (reuse) return;
+        // Let one map melt into the next while time runs.
+        if (playing && !landmark && plate.key && plate.cost < 70) dissolve(260);
+        draw();
       }
       const articleUrl = "@@ARTICLES@@";
       let articles,
@@ -2961,7 +3364,7 @@
               if (normalize(x.name + " " + (x.names || "") + " " + (x.modern || "")).includes(q))
                 html +=
                   '<button class="row" data-geo="' + kind + ":" + i + '"><i style="--c:' +
-                  (kind === "Rivers" ? "#86cfee" : "#f2d6a2") + '"></i><span>' +
+                  (kind === "Rivers" ? "#4f8fae" : "#a5835a") + '"></i><span>' +
                   escapeText(x.name) + "<small>" + escapeText(x.modern || kind) +
                   "</small></span><em>›</em></button>";
             });
@@ -3290,7 +3693,7 @@
           layout();
           zoom = clamp(Math.min(view[3] / Math.max(3, (e - w) * 1.8), view[4] / Math.max(3, (n - so) * 1.8)), 1, 5);
           layout();
-          panX = (view[2] - (w + e) / 2) * scale;
+          panX = (view[2] - (w + e) / 2) * across;
           panY = ((so + n) / 2 - view[1]) * scale;
           geoFocus = x;
           draw();
@@ -3352,7 +3755,7 @@
                     ? 3.5
                     : 2;
               layout();
-              panX = (view[2] - lon) * scale;
+              panX = (view[2] - lon) * across;
               panY = (lat - view[1]) * scale;
             }
           }
@@ -3365,6 +3768,7 @@
         } else if (layer) {
           layers[layer] = !layers[layer];
           a.lastElementChild.textContent = layers[layer] ? "On" : "Off";
+          a.setAttribute("aria-pressed", layers[layer]);
           showYear(year);
         }
       };
@@ -3381,7 +3785,7 @@
               ([k, v]) =>
                 '<button class="row" data-layer="' +
                 k +
-                '"><span>' +
+                '" aria-pressed="' + v + '"><span>' +
                 k +
                 "</span><b>" +
                 (v ? "On" : "Off") +
@@ -3389,7 +3793,7 @@
             )
             .join("") +
             (D.gradeGuide ? '<button class="link" data-ref="' + escapeText(D.gradeGuide) + '">Evidence &amp; confidence →</button>' : "") +
-            "<h4>Sources</h4><p>Anumāna · Pramāṇa. Boundaries from GADM 4.1. Terrain, coasts and rivers from Natural Earth" + (D.rivers ? ". Named rivers from OpenStreetMap and Natural Earth" : "") + ".</p><h4>Shortcuts</h4><p>E for Notes and sources · Space to play · ← → one year · / search</p>",
+            "<h4>Sources</h4><p>Anumāna · Pramāṇa. Boundaries from GADM 4.1. Terrain and sea depths from Mapzen Terrain Tiles. Coasts and rivers from Natural Earth" + (D.rivers ? ". Named rivers from OpenStreetMap and Natural Earth" : "") + ".</p><h4>Shortcuts</h4><p>E for Notes and sources · Space to play · ← → one year · / search</p>",
         );
       let drag, frame;
       function redraw() {
@@ -3436,6 +3840,7 @@
             panX = drag.a + dx;
             panY = drag.b + dy;
             panning = true;
+            moving = performance.now();
             redraw();
           }
           return;
@@ -3473,7 +3878,7 @@
         if (drag && !drag.moved) {
           locationPoint = [
             (top - e.clientY) / scale,
-            (e.clientX - left) / scale,
+            (e.clientX - left) / across,
           ];
           const item = pick(e.clientX, e.clientY);
           if (!item?.geo && geoFocus) geoFocus = null;
@@ -3510,13 +3915,14 @@
       };
       function magnify(f, x = width / 2, y = height / 2) {
         const next = clamp(zoom * f, 0.35, 20);
-        const lon = (x - left) / scale,
+        const lon = (x - left) / across,
           lat = (top - y) / scale;
         zoom = next;
         layout();
-        panX += x - left - lon * scale;
+        panX += x - left - lon * across;
         panY += y - top + lat * scale;
         tip.hidden = true;
+        moving = performance.now();
         redraw();
       }
       map.onwheel = (e) => {
@@ -3564,7 +3970,7 @@
               zoom = width > 760 ? 1.39 : 1.24;
               layout();
               const weight = Math.abs(e.pos[1] - view[2]) > 18 ? 1 : 0.63;
-              panX = (view[2] - e.pos[1]) * scale * weight;
+              panX = (view[2] - e.pos[1]) * across * weight;
               panY = (e.pos[0] - view[1]) * scale * weight;
             }
             showYear(e.year, e);
@@ -3637,14 +4043,14 @@
             ((e.year - D.start) / (D.end - D.start + 1)) * counts.length,
           )
         ]++;
-      $("marks").innerHTML = counts
-        .map(
-          (n) =>
-            '<i style="height:' +
-            Math.round(20 * Math.sqrt(n / Math.max(...counts))) +
-            'px"></i>',
-        )
-        .join("");
+      const spread = counts.map((_, i) =>
+        [1, 3, 4, 3, 1].reduce((sum, w, k) => sum + w * (counts[clamp(i + k - 2, 0, 159)] || 0), 0));
+      const peak = Math.max(...spread);
+      const crest = spread.map((n) => (20 - 20 * Math.sqrt(n / peak)).toFixed(2));
+      $("marks").innerHTML = '<path d="M0,20 L0,' + crest[0] +
+        crest.slice(1).map((y, i) =>
+          " Q" + (i + 0.5) + "," + crest[i] + " " + (i + 1) + "," + ((+crest[i] + +y) / 2).toFixed(2)).join("") +
+        " L160," + crest[159] + ' L160,20Z"/>';
       window.onkeydown = (e) => {
         if (
           panel.open ||

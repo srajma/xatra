@@ -1856,6 +1856,10 @@ arrays of regions, shapes, capitals, rulers, events and chapters. Each shape
 stores area, anchor [latitude, longitude] and an SVG path in thousandths of a
 degree (east positive, south positive). A region references a shape by index
 or supplies a position. Article keys are slugs and values are trusted HTML.
+An optional finer relief, transparent towards its edges, is passed as detail
+and appears when zoomed in. data["basemap"] gives its bounds as detail, and may
+hold a coast path and streams (paths for major rivers, then minor ones), in the
+same units as the shapes.
 Records link to a slug or slug#anchor via ref. Dates are annual, negative for
 BCE with no year zero. Periods exclude their end year. Events of rank 3 or
 higher form a guided tour. The exporter is independent of the Leaflet editor.

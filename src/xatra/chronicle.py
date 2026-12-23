@@ -19,8 +19,23 @@ def pack(obj):
     return gzip.compress(raw.encode(), compresslevel=7, mtime=0)
 
 
-def export(data, articles, relief, output, *, split=False, terms=None, template=None):
+def export(
+    data,
+    articles,
+    relief,
+    output,
+    *,
+    detail=None,
+    split=False,
+    terms=None,
+    template=None,
+):
     """Write one offline HTML, or defer article download with split=True.
+
+    detail is an optional finer relief image with transparent, feathered edges.
+    It covers data["basemap"]["detail"], as [west, south, east, north].
+    data["basemap"] may also hold path data for the "coast" and for "streams"
+    (major rivers, then minor ones).
 
     A custom template string may use the same @@ placeholders for static atlases.
     Article values are trusted editorial HTML. Shape paths are in thousandths
@@ -57,6 +72,7 @@ def export(data, articles, relief, output, *, split=False, terms=None, template=
         )
         .replace("@@LICENSE@@", (ROOT / "Lora-OFL.txt").read_text())
         .replace("@@RELIEF@@", encode(Path(relief).read_bytes()))
+        .replace("@@DETAIL@@", encode(Path(detail).read_bytes()) if detail else "")
         .replace("@@DATA@@", encode(pack(data)))
         .replace("@@ARTICLES@@", archive_url)
         .replace("@@TERMS@@", terms_url)
