@@ -307,6 +307,25 @@
       align-self: stretch;
       flex: none;
     }
+    .quarter {
+      font-size: 13px;
+      gap: 5px;
+      padding: 7px 4px;
+      border-bottom: 1px solid var(--line);
+    }
+    .quarter[aria-pressed="true"] {
+      color: var(--gold);
+      background: #ffda9021;
+      box-shadow: inset 2px 0 var(--gold);
+    }
+    .quarter b {
+      padding-left: 4px;
+      min-width: 40px;
+    }
+    .quarter small {
+      font: italic 12px Lora, serif;
+    }
+    #narrative:has(.quarter) h4,
     #narrative:has(.march) h4 {
       margin: 1.5vh 0 6px;
     }
@@ -927,6 +946,13 @@
       #narrative {
         max-height: 19vh;
       }
+      #narrative:has(.quarter) {
+        max-height: min(22vh, 180px);
+      }
+      .row.quarter {
+        font-size: 12px;
+        padding: 6px 3px;
+      }
     }
     @media (prefers-reduced-motion: reduce) {
       #pulse {
@@ -1129,6 +1155,8 @@
         panX = 0,
         panY = 0,
         playing = false;
+      let quarters = [],
+        quarter = null;
       let areas = [],
         seats = [],
         figures = [],
@@ -1857,9 +1885,14 @@
         }
         c.setLineDash([]);
         for (const x of areas)
-          if (area(x) && (hover === x || selected === x.id)) {
-            c.lineWidth = 2 / s;
-            c.strokeStyle = "#ffefbb";
+          if (area(x) && (hover === x || selected === x.id || quarter?.places.includes(x.id))) {
+            const marked = quarter?.places.includes(x.id);
+            if (marked) {
+              c.fillStyle = "#ffe1a244";
+              c.fill(path(x.shape));
+            }
+            c.lineWidth = (marked ? 3 : 2) / s;
+            c.strokeStyle = marked ? "#ffe099" : "#ffefbb";
             c.stroke(path(x.shape));
           }
         c.restore();
@@ -2110,7 +2143,10 @@
         }
         // Prefer the selected people and current generation on crowded early maps.
         const focus = new Set(figures.filter(f => f.year === year).map(f => f.id));
-        const labelPriority = e => e.culture ? 4 : e.setting && e.id === selected ? 0 :
+        const featured = new Set(quarters.flatMap(q => q.places));
+        const labelPriority = e => e.culture ? 4 :
+          e.setting && (e.id === selected || quarter?.places.includes(e.id)) ? 0 :
+          featured.has(e.id) ? 0.5 :
           e.setting && (marching.has(e.id) || focus.has(e.id) || e.subtitle) ? 1 : guide(e) ? 3 : 2;
         if (layers.Names)
           for (const e of [...areas].sort((a, b) => labelPriority(a) - labelPriority(b))) {
@@ -2258,6 +2294,7 @@
         [
           ...D.regions,
           ...D.capitals,
+          ...D.chapters.filter(c => c.quarters),
           ...(D.cities || []),
           ...(D.routes || []),
         ].flatMap((x) => x.period),
@@ -2302,6 +2339,8 @@
         hover = null;
         tip.hidden = true;
         const chapters = D.chapters.filter(active);
+        quarters = (layers["Vedic polities"] && chapters[0]?.quarters) || [];
+        if (!quarters.includes(quarter)) quarter = null;
         function priority(x) {
           if (x.culture) return -4;
           if (x.members) return -3.5;
@@ -2372,7 +2411,9 @@
           const rank = (r) => order.includes(r.id) ? order.indexOf(r.id) : Infinity;
           rulers.sort((a, b) => rank(a) - rank(b));
         }
-        const nearby = events.filter((x) => (!far || (x.pos && inFrame(x))) &&
+        const nearby = events.filter((x) =>
+          (!quarters.length || x.ref !== chapters[0].ref) &&
+          (!far || (x.pos && inFrame(x))) &&
           (early ? x.approx && Math.abs(x.year - year) <= 40 : !x.approx));
         const links = routes.filter((x) =>
           x.points.some((pos) => inFrame({ pos })),
@@ -2415,6 +2456,13 @@
             far ? "In " + D.title + " · " + baseTitle : chapters[0]?.summary,
           ) +
           "</p>" +
+          quarters.map((q, i) =>
+            '<button class="row quarter" data-quarter="' + i + '" aria-pressed="' + (quarter === q) +
+            '"><b>' + escapeText(q.direction) + '</b><span>' + escapeText(q.name) +
+            '</span><small>' + escapeText(q.title) + '</small></button>'
+          ).join("") +
+          (quarters.length ? '<button class="link" data-ref="' + escapeText(chapters[0].ref) +
+            '">Read the evidence →</button>' : "") +
           alignments.map(x => row(x, "", false, "grouping")).join("") +
           cadets.map(x => row(x, x.setting, false, "cadet")).join("") +
           (feature ? row({ name: feature[2], ref: feature[3], id: feature[4].split(" ")[0] },
@@ -3159,7 +3207,14 @@
         const a = e.target.closest("a,button");
         if (!a) return;
         const { ref, year: y, id, layer } = a.dataset;
-        if (a.getAttribute("href")?.startsWith("#read/")) {
+        if (a.dataset.quarter != null) {
+          const choice = quarters[+a.dataset.quarter];
+          quarter = quarter === choice ? null : choice;
+          // Frame all the lands even after a search zoomed into just one.
+          if (quarter) go(0);
+          else showYear(year);
+          $("narrative").querySelector('[data-quarter="' + a.dataset.quarter + '"]')?.focus();
+        } else if (a.getAttribute("href")?.startsWith("#read/")) {
           e.preventDefault();
           read(a.getAttribute("href").slice(6));
         } else if (a.getAttribute("href")?.startsWith("#")) {
@@ -3193,16 +3248,20 @@
         } else if (a.dataset.local) localHistory();
         else if (ref) read(ref);
         else if (y) {
-          panel.close();
           if (a.dataset.view != null) {
+            panel.close();
             go(+a.dataset.view, Number(y));
             return;
           }
+          const item = searchIndex[+a.dataset.match]?.[1];
+          // Keep the search panel open when replacing it with a reading.
+          // Its asynchronous close event would cancel a pending article load.
           if (!id) {
             showYear(Number(y));
+            if (item?.approx && item.ref) read(item.ref);
+            else panel.close();
             return;
           }
-          const item = searchIndex[+a.dataset.match]?.[1];
           if (item?.proposed && item.points) {
             layers[item.kind] = true;
             if (item.confidence === "low") layers["Low confidence"] = true;
@@ -3248,7 +3307,7 @@
           else if (item?.material && item.status) {
             locationPoint = pos(item);
             inspect(item);
-          }
+          } else panel.close();
         } else if (layer) {
           layers[layer] = !layers[layer];
           a.lastElementChild.textContent = layers[layer] ? "On" : "Off";
