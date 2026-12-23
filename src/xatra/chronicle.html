@@ -3555,13 +3555,13 @@
         add(yearIndex(D.end) + 1);
         return {
           at(y) {
-            const i = yearIndex(y), s = segments.find(s => i < s.stop);
+            const i = yearIndex(y), s = segments.find(s => i < s.stop) || segments.at(-1);
             return s.time + (i - s.index) / s.rate;
           },
           year(t) {
-            const s = segments.findLast(s => t >= s.time);
+            const s = segments.findLast(s => t >= s.time) || segments[0];
             const i = s.index + Math.floor((t - s.time) * s.rate);
-            return Math.min(D.end, i < 0 ? i : i + 1);
+            return Math.max(D.start, Math.min(D.end, i < 0 ? i : i + 1));
           },
         };
       }
@@ -3585,6 +3585,10 @@
       function fadeMusic(target) {
         clearTimeout(fadeTimer);
         const start = performance.now(), from = music.volume;
+        if (from === target) {
+          if (!target) music.pause();
+          return;
+        }
         function tick() {
           const f = Math.min(1, (performance.now() - start) / 110);
           music.volume = from + (target - from) * f;
@@ -3594,7 +3598,7 @@
         tick();
       }
       function stopMusic() {
-        music.onplaying = music.onwaiting = music.onerror = music.onended = null;
+        music.onloadedmetadata = music.onplaying = music.onwaiting = music.onerror = music.onended = null;
         if (!music.paused) fadeMusic(0);
       }
       sound.onclick = () => {
@@ -3607,7 +3611,7 @@
       };
       function pause(tail = false) {
         if (!tail) stopMusic();
-        else music.onplaying = music.onwaiting = music.onerror = music.onended = null;
+        else music.onloadedmetadata = music.onplaying = music.onwaiting = music.onerror = music.onended = null;
         clearTimeout(timer);
         $("fast").hidden = true;
         if (playing && location.protocol.startsWith("http"))
@@ -3654,8 +3658,10 @@
           music.volume = 0;
           const url = assetBase + scores[speed.value];
           music.pause();
-          if (music.error || music.getAttribute("src") !== url) music.src = url;
-          music.currentTime = offset;
+          const fresh = !!(music.error || music.getAttribute("src") !== url);
+          if (fresh) music.src = url;
+          let seekTarget = fresh || music.readyState < 1 ? offset : null;
+          if (!fresh && music.readyState >= 1) music.currentTime = offset;
           // Keep the map moving while loading or stalled. Seek once on recovery.
           function fallback() {
             if (locked) {
@@ -3665,16 +3671,29 @@
             }
           }
           music.onwaiting = music.onended = fallback;
-          let recovering = false;
+          music.onloadedmetadata = () => {
+            if (seekTarget == null) return;
+            const want = Math.min(clock.at(D.end), elapsed());
+            seekTarget = want;
+            music.currentTime = want;
+          };
           music.onplaying = () => {
-            if (Math.abs(music.currentTime - elapsed()) > 0.18) {
-              // A host without byte-range support can ignore the seek.
-              if (recovering) return failed();
-              recovering = true;
-              music.currentTime = Math.min(clock.at(D.end), elapsed());
-              return;
+            const want = Math.min(clock.at(D.end), elapsed());
+            if (Math.abs(music.currentTime - want) > 0.25) {
+              if (seekTarget != null) {
+                // A host without byte-range support ignores seeks (staying near 0).
+                // If the seek landed near seekTarget and only network latency
+                // shifted elapsed(), accept and lock to the landed audio clock.
+                if (Math.abs(music.currentTime - seekTarget) > 0.75) return failed();
+                offset = music.currentTime;
+                since = performance.now();
+              } else {
+                seekTarget = want;
+                music.currentTime = want;
+                return;
+              }
             }
-            recovering = false;
+            seekTarget = null;
             locked = true;
             fadeMusic(1);
           };
