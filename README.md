@@ -1849,6 +1849,15 @@ Serve the resulting HTML and binary together. Use a modern browser with
 DecompressionStream. The [India example](https://github.com/srajma/xatra-maps/tree/master/maps/india)
 includes the Xatra territory compiler, data schema in build.py and browser checks.
 
+Pass a second WebP as `dark_relief=` to enable dark mode. With
+`print_relief=`, Map layers also offers **Print** alongside the default
+**Relief**. Supply the Print image extent in `data["basemap"]["bounds"]`
+and optional coast and stream paths in `coast` and `streams`. A feathered
+`detail=` WebP uses `data["basemap"]["detail"]` at high zoom. Both extents
+are [west, south, east, north]. The two styles share the same chronology,
+navigation and layer settings. The browser remembers style and dark mode
+independently when local storage is available.
+
 The data dictionary has title, start, end, year, center, width and height (in
 degrees), bounds [west, south, east, north] of a plate carrée WebP relief,
 seas [latitude, longitude, label], names and colors keyed by polity ID, and

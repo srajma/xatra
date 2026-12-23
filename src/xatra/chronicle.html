@@ -16,23 +16,40 @@
       font-weight: 400 700;
       unicode-range: U+0100-024F, U+1E00-1EFF;
     }
+</style>
+<style id="relief-style">
     * {
       box-sizing: border-box;
       scrollbar-width: thin;
       scrollbar-color: #8c907b transparent;
     }
     :root {
-      --gold: #f8ca80;
-      --cream: #fff6df;
-      --line: #f6e9bb35;
-      --base: #091a26;
-      --rail: clamp(265px, 24vw, 365px);
+      --accent: #a23e22;
+      --ink: #163b40;
+      --line: #294a472f;
+      --base: #faf7ed;
+      --rail: clamp(285px, 25vw, 390px);
+      --surface: #fffdf6;
+      --muted: #536863;
+      --wash: #faf7edee;
+      --float: #fffdf6f5;
+      color-scheme: light;
+    }
+    :root.dark {
+      --base: #10232d;
+      --ink: #f9f0d7;
+      --accent: #ffba78;
+      --line: #c1e3dc38;
+      --surface: #172f39;
+      --muted: #afc7c9;
+      --wash: #10232dee;
+      --float: #152e39f7;
       color-scheme: dark;
     }
     body {
       margin: 0;
       background: var(--base);
-      color: var(--cream);
+      color: var(--ink);
       font:
         14px/1.42 Arial,
         sans-serif;
@@ -43,7 +60,7 @@
     select {
       font: inherit;
       color: inherit;
-      accent-color: var(--gold);
+      accent-color: var(--accent);
     }
     button,
     select {
@@ -55,12 +72,12 @@
     button:hover,
     select:hover,
     a {
-      color: var(--gold);
+      color: var(--accent);
     }
     button:focus-visible,
     input:focus-visible,
     select:focus-visible {
-      outline: 2px solid var(--gold);
+      outline: 2px solid var(--accent);
       outline-offset: 1px;
     }
     svg {
@@ -83,26 +100,55 @@
     }
     #veil {
       pointer-events: none;
-      background:
-        linear-gradient(
-          90deg,
-          #061621 0%,
-          #061621f5 calc(var(--rail) - 60px),
-          transparent calc(var(--rail) + 115px)
-        ),
-        linear-gradient(0deg, #061621 0%, #061621d6 68px, transparent 155px),
-        radial-gradient(ellipse at center, transparent 50%, #05162575);
+      width: var(--rail);
+      background: var(--base);
     }
+    @media (min-width: 761px) {
+      #veil::before {
+        content: "";
+        position: absolute;
+        inset: 0 -1px 0 auto;
+        width: 1px;
+        background: var(--line);
+        box-shadow: 3px 0 16px 3px #18323018;
+      }
+      .brand {
+        position: relative;
+        padding-bottom: 20px;
+        border-bottom: 1px solid var(--line);
+      }
+      .brand::after {
+        content: "";
+        position: absolute;
+        bottom: -1px;
+        width: 28px;
+        height: 2px;
+        background: var(--accent);
+      }
+    }
+    nav, .bar {
+      box-shadow: 0 3px 12px #20373124;
+    }
+    .bar button + button {
+      background-image: linear-gradient(var(--line), var(--line));
+      background-size: 58% 1px;
+      background-position: top center;
+      background-repeat: no-repeat;
+    }
+    h1 { text-wrap: balance }
     aside {
       position: fixed;
-      left: 2.6vw;
+      left: 2vw;
       top: 4vh;
       width: calc(var(--rail) - 2vw);
-      bottom: 118px;
+      bottom: 94px;
       overflow: auto;
-      padding-right: 8px;
       mask-image: linear-gradient(black calc(100% - 12px), transparent);
       padding-bottom: 15px;
+    }
+    @media (min-width: 761px) {
+      aside > * { margin-right: 2vw }
+      #narrative { margin-right: 0; padding-right: 2vw }
     }
     .brand,
     .row,
@@ -120,11 +166,11 @@
         sans-serif;
       text-transform: uppercase;
       letter-spacing: 2px;
-      color: var(--gold);
+      color: var(--accent);
     }
     .brand {
       gap: 11px;
-      color: var(--gold);
+      color: var(--accent);
     }
     .brand svg {
       width: 34px;
@@ -147,19 +193,19 @@
         Consolas,
         monospace;
       letter-spacing: 0;
-      color: var(--cream);
+      color: var(--ink);
     }
     .xs-site a {
       color: inherit;
       text-decoration: none;
     }
     .xs-site a:hover {
-      color: var(--gold);
+      color: var(--accent);
       text-decoration: underline;
       text-underline-offset: 0.18em;
     }
     .xs-site span {
-      color: #9bb0b8;
+      color: var(--muted);
       font: 1rem/1.35 Georgia, serif;
     }
     #xs-maps {
@@ -173,13 +219,13 @@
         sans-serif;
       letter-spacing: 1.6px;
       text-transform: uppercase;
-      color: var(--gold);
+      color: var(--accent);
       text-align: left;
       white-space: nowrap;
     }
     #xs-maps:hover,
     #xs-maps[aria-expanded="true"] {
-      color: var(--cream);
+      color: var(--ink);
     }
     #xs-maps span {
       font-size: 11px;
@@ -194,22 +240,22 @@
       max-height: calc(100dvh - 80px);
       overflow: auto;
       padding: 5px;
-      background: #091d29f5;
+      background: var(--float);
       backdrop-filter: blur(12px);
       border: 1px solid var(--line);
       border-radius: 10px;
-      box-shadow: 0 12px 32px #020c14cc;
+      box-shadow: 0 12px 32px #203d4238;
     }
     #xs-menu a {
       display: block;
       padding: 9px 13px;
       border-radius: 7px;
       text-decoration: none;
-      color: var(--cream);
+      color: var(--ink);
     }
     #xs-menu a:hover {
-      background: #f6e9bb14;
-      color: var(--gold);
+      background: #214d490d;
+      color: var(--accent);
     }
     #xs-menu .xs-t {
       display: block;
@@ -219,14 +265,14 @@
       display: block;
       margin-top: 2px;
       font: 11.5px/1.3 Arial, sans-serif;
-      color: #a9bcc2;
+      color: var(--muted);
     }
     #xs-menu a[aria-current="page"] {
-      background: #f8ca8018;
-      box-shadow: inset 3px 0 var(--gold);
+      background: #ba502212;
+      box-shadow: inset 3px 0 var(--accent);
     }
     #xs-menu a[aria-current="page"] .xs-t {
-      color: var(--gold);
+      color: var(--accent);
     }
     #xs-menu .xs-old {
       margin-top: 4px;
@@ -237,23 +283,24 @@
         "SFMono-Regular",
         Consolas,
         monospace;
-      color: #9bb0b8;
+      color: var(--muted);
     }
     #date {
       font:
-        500 clamp(52px, 5.7vw, 96px)/1.12 Lora,
+        500 clamp(54px, 4.65vw, 76px)/1.12 Lora,
         serif;
       letter-spacing: -3px;
       display: block;
-      margin: 3.2vh 0 1vh;
+      margin: 2.4vh 0 1.2vh;
       font-variant-numeric: lining-nums;
     }
+    #date .circa { margin: 0 6px 0 0; font-style: italic }
     #date span {
       font:
         500 0.32em Lora,
         serif;
       letter-spacing: 1px;
-      color: var(--gold);
+      color: var(--accent);
       margin-left: 10px;
     }
     h1,
@@ -271,13 +318,13 @@
         serif;
     }
     h1 {
-      font-size: clamp(21px, 1.85vw, 34px);
+      font-size: clamp(21px, 1.72vw, 29px);
     }
     h3 {
       font-size: 18px;
     }
     p {
-      color: #c1cdd1;
+      color: #465b59;
       margin: 7px 0;
     }
     h4 {
@@ -314,9 +361,9 @@
       border-bottom: 1px solid var(--line);
     }
     .quarter[aria-pressed="true"] {
-      color: var(--gold);
+      color: var(--accent);
       background: #ffda9021;
-      box-shadow: inset 2px 0 var(--gold);
+      box-shadow: inset 2px 0 var(--accent);
     }
     .quarter b {
       padding-left: 4px;
@@ -348,13 +395,13 @@
     }
     .row b {
       font-size: 11px;
-      color: var(--gold);
-      font-weight: normal;
+      color: var(--accent);
+      font-weight: 500;
       min-width: 49px;
     }
     .row small,
     small {
-      color: #aac0c8;
+      color: var(--muted);
       font-size: 12px;
     }
     .row small {
@@ -365,12 +412,12 @@
     }
     .row em {
       font-style: normal;
-      color: #c5d4d9;
+      color: var(--muted);
       opacity: 0.65;
     }
     #more,
     .link {
-      color: var(--gold);
+      color: var(--accent);
       font-size: 12px;
       margin-top: 9px;
     }
@@ -380,10 +427,9 @@
       right: 2.3vw;
       top: 4vh;
       gap: 2px;
-      background: #071b27e8;
+      background: var(--float);
       border: 1px solid var(--line);
       border-radius: 9px;
-      box-shadow: 0 4px 16px #00142135;
     }
     nav button,
     .bar button,
@@ -398,7 +444,7 @@
     nav button:hover,
     .bar button:hover,
     .round:hover {
-      background: #ffffff15;
+      background: #9c3e1f0d;
     }
     .bar {
       top: calc(4vh + 60px);
@@ -410,8 +456,9 @@
       bottom: 106px;
       text-align: right;
       font-size: 11px;
-      color: #ebeee4;
-      text-shadow: 0 1px 3px black;
+      color: var(--ink);
+      border: 1px solid var(--line);
+      box-shadow: 0 3px 12px #2037311a;
     }
     #key span {
       display: inline-block;
@@ -419,34 +466,37 @@
       height: 9px;
       margin-left: 8px;
       background: #e0b471bd;
-      border: 1px solid #f6d289;
+      border: 1px solid var(--sample, #95582a);
     }
     #key span.dash {
       background: repeating-linear-gradient(
         120deg,
         transparent 0 3px,
-        #d5b88e 3px 4px
+        var(--sample, #95582a) 3px 4px
       );
       border-style: dashed;
-    }
-    #key span.low {
-      opacity: 0.55;
     }
     footer {
       position: fixed;
       bottom: 0;
       left: 0;
       right: 0;
-      padding: 15px 2.6vw 24px;
+      padding: 16px 2vw;
+      --accent: #ffba78;
+      --line: #ffffff50;
+      color: #fffaf0;
+      background: #12383e;
+      color-scheme: dark;
       gap: 18px;
     }
     #play {
-      background: var(--gold);
-      color: #0b1a23;
+      background: var(--accent);
+      color: #12383e;
       border-radius: 50%;
       width: 47px;
       height: 47px;
     }
+    #play:hover { background: #ffcf95 }
     #play svg {
       fill: currentColor;
     }
@@ -474,7 +524,7 @@
       height: 3px;
       background: linear-gradient(
         to right,
-        var(--gold) var(--pct),
+        var(--accent) var(--pct),
         #dae6e35e var(--pct)
       );
     }
@@ -482,7 +532,7 @@
       appearance: none;
       width: 13px;
       height: 13px;
-      border: 2px solid var(--gold);
+      border: 2px solid var(--accent);
       background: #142836;
       border-radius: 50%;
       margin-top: -5px;
@@ -501,6 +551,7 @@
       transform: translateX(-50%);
       white-space: nowrap;
     }
+    #crest { display: none }
     #marks {
       position: absolute;
       left: 6px;
@@ -516,7 +567,7 @@
       background: #accbd06b;
     }
     #speed {
-      background: #132935;
+      background: #20464b;
       border: 1px solid var(--line);
       border-radius: 7px;
       padding: 6px;
@@ -530,24 +581,25 @@
       right: 0;
       bottom: calc(100% + 3px);
       white-space: nowrap;
-      color: var(--gold);
+      color: var(--accent);
       font-size: 11px;
       font-variant-numeric: tabular-nums;
     }
     #begin {
       display: flex;
       margin: 9px 0;
-      padding: 7px 11px;
+      padding: 9px 13px;
+      font-weight: 600;
       border: 1px solid var(--line);
       border-radius: 7px;
-      background: #0a1d2988;
-      color: var(--gold);
+      background: var(--surface);
+      color: var(--accent);
       font-size: 13px;
     }
     #tip,
     dialog {
-      background: #0a1d29f7;
-      color: var(--cream);
+      background: var(--surface);
+      color: var(--ink);
       border: 1px solid #c7bb955e;
       border-radius: 12px;
       box-shadow: 0 16px 70px #0005;
@@ -581,7 +633,7 @@
     dialog header {
       position: sticky;
       top: 0;
-      background: #0b202d;
+      background: var(--base);
       border-bottom: 1px solid var(--line);
       justify-content: space-between;
       padding: 5px 14px;
@@ -591,8 +643,19 @@
       padding: 18px 24px 24px;
     }
     #body .row {
-      border-bottom: 1px solid #ffffff12;
+      border-bottom: 1px solid var(--line);
       padding: 11px 0;
+    }
+    #body [data-layer] b {
+      text-align: center;
+      padding: 3px 8px;
+      border-radius: 12px;
+      color: #536663;
+      background: #eaeae2;
+    }
+    #body [data-layer][aria-pressed=true] b {
+      color: #15574e;
+      background: #d7eee3;
     }
     #body input {
       background: var(--base);
@@ -604,17 +667,17 @@
       font-size: 16px;
     }
     .reader #body input {
-      color: var(--cream);
-      caret-color: var(--cream);
+      color: var(--ink);
+      caret-color: var(--ink);
     }
-    .reader #body input::placeholder { color: #b4c8cf }
+    .reader #body input::placeholder { color: #60726e }
     dialog.reader {
       width: min(820px, 96vw);
       background: #f8f1dd;
       color: #192d32;
     }
     .reader header {
-      color: var(--cream);
+      color: var(--ink);
     }
     article {
       font:
@@ -730,13 +793,13 @@
       border-radius: 14px;
       border: 1px solid var(--line);
       font-size: 12px;
-      color: #c5d4d9;
-      background: #0d2534;
+      color: var(--muted);
+      background: #f6f2e7;
     }
     .comp-tabs button.on, .comp-pills button.on {
-      background: var(--gold);
-      color: #0b1a23;
-      border-color: var(--gold);
+      background: var(--accent);
+      color: #fffdf6;
+      border-color: var(--accent);
       font-weight: 600;
     }
     .round[hidden] { display: none }
@@ -801,7 +864,7 @@
       max-width: 48vw;
       font-size: 13px;
       border: 1px solid #ffd28a77;
-      background: #0d212ce8;
+      background: #12383ef5;
       color: #ffd28a;
       border-radius: 18px;
     }
@@ -818,11 +881,11 @@
         --rail: 0px;
       }
       #veil {
+        width: 100%;
         background: linear-gradient(
-          #051723ed,
-          transparent 23%,
-          transparent 65%,
-          #071923 87%
+          var(--base) 52px,
+          var(--wash) 115px,
+          transparent 175px
         );
       }
       aside {
@@ -863,10 +926,13 @@
       }
       #narrative {
         position: fixed;
-        bottom: 83px;
-        left: 16px;
-        right: 16px;
-        max-height: 16vh;
+        bottom: 79px;
+        left: 0;
+        right: 0;
+        padding: 6px 16px 10px;
+        background: var(--base);
+        border-top: 1px solid var(--line);
+        max-height: min(23vh, 185px);
         overflow: auto;
         pointer-events: auto;
       }
@@ -919,6 +985,11 @@
         margin-top: 4px;
       }
     }
+    @media (max-width: 360px) {
+      #full { width: 24px }
+      #prev, #next { width: 25px }
+      #speed { width: 48px }
+    }
     @media (max-height: 530px) {
       .brand,
       #key {
@@ -939,8 +1010,9 @@
       }
       #narrative {
         max-height: 28vh;
-        bottom: 71px;
+        bottom: 67px;
         right: 55%;
+        padding: 4px 10px;
       }
     }
 
@@ -953,7 +1025,7 @@
       width: 25px;
       height: 25px;
       margin: -12.5px;
-      border: 2px solid #ffe496;
+      border: 2px solid #b54c1d;
       border-radius: 50%;
       box-shadow: 0 0 10px #ffab41;
       animation: ripple 1.7s ease-out infinite;
@@ -965,9 +1037,6 @@
       }
     }
     @media (max-width: 760px) {
-      #narrative {
-        max-height: 19vh;
-      }
       #narrative:has(.quarter) {
         max-height: min(22vh, 180px);
       }
@@ -1002,18 +1071,63 @@
       }
     }
     #key span.low {
-      opacity: 1;
-      background: radial-gradient(#f9e5bb 1px, transparent 1.2px) 0 0/4px 4px
+      background: radial-gradient(var(--sample, #95582a) 1px, transparent 1.2px) 0 0/4px 4px
         #e0b47155;
     }
     #key {
-      background: #071b27b8;
-      padding: 8px 10px;
+      background: var(--float);
+      padding: 10px 14px;
       border-radius: 6px;
-      line-height: 1.6;
+      line-height: 1.8;
     }
+    .dark p { color: #c8d8d9 }
+    .dark article p { color: inherit }
+    .dark dialog.reader, .dark .toc, .dark .comp-tabs button, .dark .comp-pills button {
+      background: var(--surface);
+      color: var(--ink);
+    }
+    .dark .comp-tabs button.on, .dark .comp-pills button.on {
+      background: var(--accent);
+      color: var(--base);
+    }
+    .dark .crumb, .dark .toc summary, .dark article a, .dark .crumb button {
+      color: #9ce0d6;
+    }
+    .dark .toc-list a, .dark article .yrjump:not(.assessment *) {
+      background: #20434e;
+      color: #ffda98;
+    }
+    .dark #body [data-layer] b { background: #30464f; color: var(--muted) }
+    .dark #body [data-layer][aria-pressed=true] b { background: #25504c; color: #b7f5de }
+    .dark .reader #body input::placeholder { color: var(--muted) }
+    .dark #key { --sample: #ffd289; --site: #8dece1 }
+    .dark nav button:hover, .dark .bar button:hover, .dark .round:hover,
+    .dark #xs-menu a:hover { background-color: #ffffff10 }
   </style>
-  <canvas id="map" aria-label="Political map"></canvas>
+<style id="print-style" media="not all">
+@@PRINT_CSS@@
+</style>
+<style>
+.map-style {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 0 12px;
+  border-bottom: 1px solid var(--line);
+  font-weight: 600;
+}
+.map-style select {
+  font: inherit;
+  color: var(--accent);
+  background: var(--card, var(--surface));
+  border: 1px solid var(--line);
+  padding: 5px 10px;
+  min-height: 34px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+</style>
+<canvas id="map" aria-label="Political map"></canvas>
   <svg id="paths" aria-hidden="true"></svg>
   <canvas id="fade" hidden></canvas>
   <div id="veil"></div>
@@ -1034,7 +1148,7 @@
     <div id="narrative"></div>
   </aside>
   <div id="xs-menu" role="navigation" aria-label="Maps" hidden><!--xatra-site:maps--><a href="/india" aria-current="page"><span class="xs-t">India Atlas</span><span class="xs-p">c. 3300 BCE – 1947 CE</span></a><a href="/india_world"><span class="xs-t">Sea routes of ancient India</span><span class="xs-p">Before 300 CE</span></a><a class="xs-old" href="https://old.xatra.indike.org/">old editor</a><!--/xatra-site:maps--></div>
-  <nav>
+  <nav id="tools">
     <button
       id="search"
       title="Find a kingdom, ruler, event or year (/)"
@@ -1042,28 +1156,43 @@
     <button id="companion" title="Notes and sources (E)"></button>
     <button id="options" title="Map layers"></button>
   </nav>
-  <div class="bar">
+  <div class="bar" id="zoom">
     <button id="plus" title="Zoom in"></button
     ><button id="minus" title="Zoom out"></button
     ><button id="home" title="Fit map"></button>
   </div>
   <button id="key" title="Map key">
-    <div id="politicalKey">Control <span></span><br />Vassal <span style="border-style: dashed"></span
-    ><br />Low confidence <span class="low"></span><br />Claim or dispute
+    <div id="politicalKey">Control <span></span><div id="courtsKey">Vassal <span style="border-style: dashed"></span></div>Low confidence <span class="low"></span><br />Claim or dispute
     <span class="dash"></span></div>
     <div id="earlyKey" hidden>
       <div id="courtKey">Control <span></span></div>
       <div id="groupKey" hidden></div>
       <div id="vassalKey" hidden>Cadet house <span style="border-style:dashed"></span></div>
       <div id="settingKey">Regional setting <span style="border-style:dotted;background:#e0b47166"></span></div>
-      <div id="seatKey">Proposed centre　<big style="color:#ffe397">○</big></div>
-      <div id="cultureKey">Material culture <span style="background:#82d6ca38;border:1px dashed #82d6ca"></span></div>
-      <div id="findKey">Excavation　<big style="color:#90f5ed">◆</big></div>
+      <div id="seatKey">Proposed centre　<big style="color:var(--sample, #94591c)">○</big></div>
+      <div id="cultureKey">Material culture <span style="background:#82d6ca38;border:1px dashed var(--site, #327c74)"></span></div>
+      <div id="findKey">Excavation　<big style="color:var(--site, #146061)">◆</big></div>
     </div>
-    <div id="reachKey" hidden>Wider ascendancy <span style="border:1px dashed #fce1b0"></span></div>
-    <div id="revenueKey" hidden>Revenue rights <span style="background:repeating-linear-gradient(transparent 0 2px,#ffc679 2px 3px)"></span></div>
-    <div id="sitesKey" hidden>Excavation　<big style="color:#90f5ed">◆</big><br>Literary port　<big style="color:#ffd084">■</big></div>
+    <div id="reachKey" hidden>Wider ascendancy <span style="border:1px dashed var(--sample, #b27933)"></span></div>
+    <div id="revenueKey" hidden>Revenue rights <span style="background:repeating-linear-gradient(transparent 0 2px,var(--sample, #995a17) 2px 3px)"></span></div>
+    <div id="sitesKey" hidden>Excavation　<big style="color:var(--site, #146061)">◆</big><br>Literary port　<big style="color:var(--sample, #be5824)">■</big></div>
   </button>
+  <template id="print-key">
+    <div id="politicalKey"><p><i></i>Control</p><p id="courtsKey"><i class="vassal"></i>Vassal</p
+      ><p><i class="low"></i>Low confidence</p><p><i class="claim"></i>Claim or dispute</p></div>
+    <div id="earlyKey" hidden>
+      <p id="courtKey"><i></i>Control</p>
+      <div id="groupKey" hidden></div>
+      <p id="vassalKey" hidden><i class="vassal"></i>Cadet house</p>
+      <p id="settingKey"><i class="setting"></i>Regional setting</p>
+      <p id="seatKey"><i class="seat"></i>Proposed centre</p>
+      <p id="cultureKey"><i class="culture"></i>Material culture</p>
+      <p id="findKey"><i class="find"></i>Excavation</p>
+    </div>
+    <p id="reachKey" hidden><i class="reach"></i>Wider ascendancy</p>
+    <p id="revenueKey" hidden><i class="revenue"></i>Revenue rights</p>
+    <div id="sitesKey" hidden><p><i class="find"></i>Excavation</p><p><i class="port"></i>Literary port</p></div>
+  </template>
   <footer>
     <div class="inline" id="controls">
       <button id="prev" title="Previous event"></button
@@ -1072,6 +1201,7 @@
     </div>
     <div id="timeline">
       <div id="marks"></div>
+      <svg id="crest" viewBox="0 0 160 20" preserveAspectRatio="none" aria-hidden="true"></svg>
       <input id="scrub" type="range" aria-label="Year" />
       <div id="ticks"></div>
     </div>
@@ -1145,11 +1275,10 @@
         r.body.pipeThrough(new DecompressionStream("gzip")),
       ).json();
     }
-    const relief = new Image();
-    relief.src = "data:image/webp;base64,@@RELIEF@@";
+    @@THEME@@
     Promise.all([
       unpack("data:application/octet-stream;base64,@@DATA@@"),
-      relief.decode(),
+      atlasTheme.ready,
       document.fonts.load("500 16px Lora", "Aśoka"),
     ])
       .then(([data]) => start(data))
@@ -1173,7 +1302,7 @@
         width,
         height,
         ratio,
-        scale,
+        scale, across,
         left,
         top,
         zoom = 1,
@@ -1201,7 +1330,9 @@
         x.status === "region" ||
         x.status === "sphere" ||
         x.status === "interpolated";
-      const routeInk = (e) => e.ink ||
+      const routeInk = (e) => atlasTheme.print
+        ? tone(e.ink || ({ Trade: "#1c8f8a", Migration: "#c08a2a", Transmission: "#8a5bb0" })[e.kind] || color(e.id)).line
+        : e.ink ||
         ({ Trade: "#79f5e3", Migration: "#ffd998", Transmission: "#e2b7ff" })[
           e.kind
         ] || color(e.id);
@@ -1220,6 +1351,7 @@
         Capitals: true,
         Events: true,
         "Group vassals by overlord": true,
+        "Internal borders": false,
         "Claims and disputes": true,
         ...(D.regions.some(x => x.status === "ascendancy") ? { "Wider ascendancy": true } : {}),
         ...(D.regions.some(x => x.status === "alliance") ? { Alliances: true } : {}),
@@ -1245,10 +1377,40 @@
         (layers["Outer centres"] || !x.context) &&
         (layers["Claims and disputes"] || !contested(x)) &&
         (layers["Low confidence"] || grade(x) !== "low");
-      const path = (i) => (D.shapes[i].path ??= new Path2D(D.shapes[i][2]));
+      // Schematic envelopes and settlement sketches have few vertices. Round
+      // their corners. Surveyed outlines are drawn exactly.
+      const sketched = new Set(
+        D.regions.filter((x) => x.context || x.setting).map((x) => x.shape),
+      );
+      function supple(d) {
+        return d.split("Z").filter(Boolean).map((ring) => {
+          const p = ring.slice(1).split(" ").map((v) => v.split(",").map(Number));
+          return "M" + p.map((b, i) => {
+            const a = p.at(i - 1), c = p[(i + 1) % p.length];
+            const u = Math.hypot(a[0] - b[0], a[1] - b[1]),
+              v = Math.hypot(c[0] - b[0], c[1] - b[1]),
+              r = Math.min(u, v) / 2;
+            if (r < 110) return b.join();
+            const near = ([x, y], len) =>
+              Math.round(b[0] + ((x - b[0]) * r) / len) + "," + Math.round(b[1] + ((y - b[1]) * r) / len);
+            return near(a, u) + "Q" + b + " " + near(c, v);
+          }).join("L") + "Z";
+        }).join("");
+      }
+      function path(i) {
+        const shape = D.shapes[i];
+        if (atlasTheme.print && sketched.has(i))
+          return shape.rounded ??= new Path2D(supple(shape[2]));
+        return shape.path ??= new Path2D(shape[2]);
+      }
       const area = (x) => (x.shape == null ? 0 : D.shapes[x.shape][0]);
       const pos = (x) => x.pos || D.shapes[x.shape][1];
-      const point = ([lat, lon]) => [left + lon * scale, top - lat * scale];
+      const point = ([lat, lon]) => [left + lon * across, top - lat * scale];
+      // Draw in thousandths of a degree.
+      const enter = (c) => {
+        c.translate(left, top);
+        c.scale(across / 1000, scale / 1000);
+      };
       const palette = [
         "#d77554",
         "#4baba5",
@@ -1270,6 +1432,92 @@
         let hash = 0;
         for (const c of id || "") hash = (hash * 31 + c.charCodeAt(0)) >>> 0;
         return D.colors[id] || palette[hash % palette.length];
+      }
+      // Every colour is printed as a family of related tones, keeping its hue:
+      // a watercolour wash, the darker edge of that wash, a line and an ink.
+      const tones = new Map();
+      // Everything on the canvas that is not derived from a polity's colour.
+      const inks = {
+        light: {
+          sea: "#9bbccb", ground: null, base: [255, 255, 255], grain: "#fff",
+          coast: "#7f979f", stream: "#5f97b3", band: "#ffffffb0",
+          halo: "#fbf7ec", ring: "#fffcf5", ink: "#2b231d", minor: "#5a4e44",
+          region: "#7b6a55", town: "#4a3f36", seat: "#fffcf5", seatLine: "#2b231d",
+          site: "#2f8f86", siteInk: "#1f625c", port: "#c98a2d", fort: "#6b4a2b",
+          accent: "#9f3d22", seaInk: "#4d7f98", river: "#3f8bb0", riverOld: "#7ba5b8",
+          riverHot: "#0f5c86", riverInk: "#22658a", ridge: "#a98a5e", crest: "#7d5c34",
+          peak: "#8b6737", peakHot: "#5b3d18", rangeInk: "#6f5128",
+          rival: "#cf5a22", rivalInk: "#a8431a",
+        },
+        dark: {
+          sea: "#9bbccb", ground: "#444548", base: [58, 56, 53], grain: "#17181a99",
+          coast: "#8fa9b3", stream: "#5d9ab8", band: "#17181a99",
+          halo: "#17181a", ring: "#17181a", ink: "#efe7d9", minor: "#cdc2b0",
+          region: "#b9ab95", town: "#dccfb9", seat: "#f5ecdc", seatLine: "#17181a",
+          site: "#55bdb0", siteInk: "#8ad6ca", port: "#dda44c", fort: "#c79a69",
+          accent: "#eb8f69", seaInk: "#86b2c8", river: "#6cb1d2", riverOld: "#5b8196",
+          riverHot: "#a6daf2", riverInk: "#9fd0e8", ridge: "#a98a5e", crest: "#d0aa78",
+          peak: "#d3ad7c", peakHot: "#f3d5a8", rangeInk: "#dcbc90",
+          rival: "#f08a50", rivalInk: "#f5a77b",
+        },
+      };
+      let theme = themed("light", "dark"),
+        P = inks[theme];
+      function tone(hex) {
+        let t = tones.get(hex);
+        if (t) return t;
+        const [r, g, b] = [1, 3, 5].map((i) => {
+          const v = parseInt(hex.slice(i, i + 2), 16) / 255;
+          return v > 0.04045 ? ((v + 0.055) / 1.055) ** 2.4 : v / 12.92;
+        });
+        const l = Math.cbrt(0.4122 * r + 0.5363 * g + 0.0515 * b),
+          m = Math.cbrt(0.2119 * r + 0.6807 * g + 0.1074 * b),
+          n = Math.cbrt(0.0883 * r + 0.2817 * g + 0.63 * b);
+        const L = 0.2105 * l + 0.7936 * m - 0.0041 * n,
+          A = 1.978 * l - 2.4286 * m + 0.4506 * n,
+          B = 0.0259 * l + 0.7828 * m - 0.8087 * n;
+        const C = Math.hypot(A, B),
+          a = A / (C || 1),
+          h = B / (C || 1);
+        // Out of gamut tones lose chroma, never hue.
+        const mix = (light, chroma) => {
+          for (let c = chroma; ; c -= 0.004) {
+            const l = (light + 0.3963 * c * a + 0.2158 * c * h) ** 3,
+              m = (light - 0.1056 * c * a - 0.0639 * c * h) ** 3,
+              n = (light - 0.0895 * c * a - 1.2915 * c * h) ** 3;
+            const out = [
+              4.0767 * l - 3.3077 * m + 0.231 * n,
+              -1.2685 * l + 2.6098 * m - 0.3413 * n,
+              -0.0042 * l - 0.7034 * m + 1.7076 * n,
+            ];
+            if (c > 0 && out.some((v) => v < -0.0005 || v > 1.0005)) continue;
+            return out.map((v) =>
+              Math.round(255 * clamp(v > 0.0031308 ? 1.055 * v ** (1 / 2.4) - 0.055 : 12.92 * v, 0, 1)));
+          }
+        };
+        const rgb = (v) => "rgb(" + v + ")";
+        const night = theme === "dark",
+          tint = (L - 0.6) * 0.4;
+        const wash = night
+          ? mix(clamp(0.52 + tint, 0.45, 0.6), clamp(C * 0.78, 0.045, 0.115))
+          : mix(clamp(0.812 + tint, 0.735, 0.892), clamp(C * 0.74, 0.042, 0.108));
+        const thin = (k) => rgb(wash.map((v, i) => Math.round(v + (P.base[i] - v) * k)));
+        const edge = night
+          ? mix(clamp(0.7 + tint, 0.63, 0.78), clamp(C * 0.86, 0.045, 0.12))
+          : mix(clamp(0.565 + tint, 0.47, 0.66), clamp(C * 0.86, 0.045, 0.12));
+        t = {
+          wash: rgb(wash),
+          pale: thin(0.26),
+          faint: thin(0.52),
+          ghost: thin(0.72),
+          edge: rgb(edge),
+          rgb: edge,
+          line: rgb(mix(clamp((night ? 0.74 : 0.55) + tint * 0.75, night ? 0.68 : 0.46, night ? 0.8 : 0.62), clamp(C * 1.05, 0.06, 0.17))),
+          ink: rgb(mix(night ? 0.93 : 0.33, clamp(C * (night ? 0.28 : 0.5), 0.015, night ? 0.04 : 0.07))),
+          halo: rgb(mix(night ? 0.25 : 0.955, clamp(C * 0.3, 0.012, 0.04))),
+        };
+        tones.set(hex, t);
+        return t;
       }
       let traceId = null;
       const heads = new Map(), courtColors = new Map();
@@ -1307,19 +1555,12 @@
         const parent = head(x);
         if (parent === x.id || !layers["Group vassals by overlord"]) return own;
         const base = color(courtColors.get(parent) || parent);
-        // Keep the imperial hue, with slight local variation behind dashed boundaries.
-        return (
-          "rgb(" +
-          [1, 3, 5]
-            .map((i) =>
-              Math.round(
-                0.87 * parseInt(base.slice(i, i + 2), 16) +
-                  0.13 * parseInt(own.slice(i, i + 2), 16),
-              ),
-            )
-            .join(",") +
-          ")"
-        );
+        if (!layers["Internal borders"]) return base;
+        const mix = atlasTheme.print ? 0.1 : 0.13;
+        return "#" + [1, 3, 5].map((i) => Math.round(
+          (1 - mix) * parseInt(base.slice(i, i + 2), 16) +
+          mix * parseInt(own.slice(i, i + 2), 16),
+        ).toString(16).padStart(2, "0")).join("");
       }
       function status(x) {
         if (x.model) return x.realm + " · low confidence";
@@ -1388,10 +1629,11 @@
         scale =
           zoom *
           Math.min(
-            (width - margin) / (mobile && view === views[0] ? 35 : view[3]),
+            (width - margin) / ((mobile && view === views[0] ? 35 : view[3]) * atlasTheme.aspect),
             Math.max(150, h) / view[4],
           );
-        left = (width + margin) / 2 - view[2] * scale + panX;
+        across = scale * atlasTheme.aspect;
+        left = (width + margin) / 2 - view[2] * across + panX;
         top =
           (mobile ? height / 2 - 23 : h / 2) +
           view[1] * scale +
@@ -1399,14 +1641,29 @@
       }
       // Physical layers: named rivers and mountain ranges. They do not change
       // with the year. Paths share the territory units (thousandths of a degree).
-      let geoFocus = null;
+      let geoFocus = null, geoInk;
+      function geographyPalette() {
+        if (atlasTheme.print) return {
+          ...P, labelHalo: P.halo + "d0", rivalHalo: P.halo + "d0",
+          riverHalo: P.halo + "c0", formerHalo: P.halo + "80",
+        };
+        return {
+          ridge: "#1c1008", crest: "#ecd09a", peakHot: "#fff4d2", peak: "#f2d6a2",
+          ring: "#24160c", rival: "#ff8f4a", rivalHalo: "#1a0d04d0",
+          rivalInk: themed("#983708", "#ffb881"), rangeInk: themed("#653c21", "#ffe0a6"),
+          labelHalo: themed("#fffbeddb", "#0e1926db"), riverInk: themed("#065577", "#b6e8fa"),
+          riverHalo: themed("#fffbee9c", "#03223dbb"), formerHalo: themed("#f6f7ee77", "#03223d66"),
+          riverHot: themed("#00375f", "#e6fbff"), riverOld: themed("#6386a1", "#86b6ca"),
+          river: themed("#237ba8", "#6ebee4"),
+        };
+      }
       const geoPath = (x) => (x.p2d ??= new Path2D(x.path));
       const rivers = () => (layers.Rivers ? D.rivers || [] : []);
       const ranges = () => (layers.Mountains ? D.ranges || [] : []);
       const riverRank = () => (scale >= 44 ? 3 : scale >= 19 ? 2 : 1);
       const rangeRank = () => (scale >= 40 ? 3 : scale >= 17 ? 2 : 1);
       const onScreen = ([w, s, e, n]) =>
-        left + e * scale > 0 && left + w * scale < width &&
+        left + e * across > 0 && left + w * across < width &&
         top - s * scale > 0 && top - n * scale < height;
       // The layer is drawn once into its own canvas and reused while the view,
       // the hovered line and the layers stay the same (year changes, polity hovers).
@@ -1415,7 +1672,7 @@
         panning = false;
       function geoLayer(c) {
         if (!rivers().length && !ranges().length) return;
-        const key = [scale, width, height, ratio, layers.Rivers, layers.Mountains];
+        const key = [scale, width, height, ratio, atlasTheme.dark, atlasTheme.print, layers.Rivers, layers.Mountains];
         const hot = hover?.geo ? hover : null;
         const same =
           geoCache &&
@@ -1435,8 +1692,7 @@
         cv.height = Math.round(height * ratio);
         const g = cv.getContext("2d");
         g.setTransform(ratio, 0, 0, ratio, 0, 0);
-        g.translate(left, top);
-        g.scale(scale / 1000, scale / 1000);
+        enter(g);
         drawGeography(g, scale / 1000);
         geoCache = { canvas: cv, key, hot, focus: geoFocus, left, top, time: performance.now() };
         c.drawImage(geoCache.canvas, 0, 0, width, height);
@@ -1452,13 +1708,13 @@
             band = clamp(scale * 0.22, 5, 15) * (x.rank === 1 ? 1 : 0.8);
           c.lineCap = "round";
           c.globalAlpha = hot ? 0.42 : 0.26;
-          c.strokeStyle = "#1c1008";
+          c.strokeStyle = geoInk.ridge;
           c.lineWidth = band / s;
           c.stroke(p);
           // Short butt-ended dashes across a wide stroke read as ridge hachures.
           c.lineCap = "butt";
           c.globalAlpha = hot ? 0.95 : 0.62;
-          c.strokeStyle = "#ecd09a";
+          c.strokeStyle = geoInk.crest;
           c.lineWidth = (band * 0.85) / s;
           c.setLineDash([1.2 / s, 3.2 / s]);
           c.stroke(p);
@@ -1483,10 +1739,10 @@
             );
             if (!pass) {
               c.lineWidth = (w + clamp(scale / 14, 0.8, 1.6)) / s;
-              c.strokeStyle = x.former ? "#0620295e" : "#061d29a0";
+              c.strokeStyle = x.former ? geoInk.formerHalo : geoInk.riverHalo;
             } else {
               c.lineWidth = w / s;
-              c.strokeStyle = hot ? "#e4f8ff" : x.former ? "#a9d7e6" : "#86cfee";
+              c.strokeStyle = hot ? geoInk.riverHot : x.former ? geoInk.riverOld : geoInk.river;
             }
             c.stroke(geoPath(x));
           }
@@ -1499,10 +1755,10 @@
               if (!a.path) continue;
               c.setLineDash([6 / s, 5 / s]);
               c.lineWidth = 4 / s;
-              c.strokeStyle = "#1a0d04d0";
+              c.strokeStyle = geoInk.rivalHalo;
               c.stroke(geoPath(a));
               c.lineWidth = 2.2 / s;
-              c.strokeStyle = "#ff8f4a";
+              c.strokeStyle = geoInk.rival;
               c.stroke(geoPath(a));
             }
         c.setLineDash([]);
@@ -1515,7 +1771,7 @@
           if (x < labelLeft || x > width || y < 0 || y > height - 40) continue;
           c.font = font + size + "px Lora,serif";
           const w = c.measureText(text).width;
-          let a = (deg * Math.PI) / 180,
+          let a = Math.atan(Math.tan((deg * Math.PI) / 180) / atlasTheme.aspect),
             cx,
             cy;
           if (Math.abs(a) > 1.05) {
@@ -1534,7 +1790,7 @@
           c.rotate(a);
           c.lineJoin = "round";
           c.lineWidth = 3;
-          c.strokeStyle = "#0b1a24c0";
+          c.strokeStyle = geoInk.labelHalo;
           c.strokeText(text, 0, 0);
           c.fillStyle = ink;
           c.fillText(text, 0, 0);
@@ -1566,9 +1822,9 @@
               c.lineTo(px + 5, py + 4);
               c.lineTo(px - 5, py + 4);
               c.closePath();
-              c.fillStyle = "#ff8f4a";
+              c.fillStyle = geoInk.rival;
               c.fill();
-              c.strokeStyle = "#24160c";
+              c.strokeStyle = geoInk.ring;
               c.lineWidth = 1.2;
               c.stroke();
             }
@@ -1585,9 +1841,9 @@
               (px + d + w > width ? spots[1] : spots[0]);
             c.lineJoin = "round";
             c.lineWidth = 3;
-            c.strokeStyle = "#0b1a24d0";
+            c.strokeStyle = geoInk.labelHalo;
             c.strokeText(a.name, tx, ty);
-            c.fillStyle = "#ffc49a";
+            c.fillStyle = geoInk.rivalInk;
             c.fillText(a.name, tx, ty);
             hits.push([px, py, 7, x]);
           }
@@ -1602,9 +1858,9 @@
             c.lineTo(px + 5, py + 4);
             c.lineTo(px - 5, py + 4);
             c.closePath();
-            c.fillStyle = hover === x || geoFocus === x ? "#fff4d2" : "#f2d6a2";
+            c.fillStyle = hover === x || geoFocus === x ? geoInk.peakHot : geoInk.peak;
             c.fill();
-            c.strokeStyle = "#24160c";
+            c.strokeStyle = geoInk.ring;
             c.lineWidth = 1.2;
             c.stroke();
             hits.push([px, py, 7, x]);
@@ -1613,7 +1869,7 @@
             geoLabel(
               c, x,
               x.name.toUpperCase() + (x.cert === "disputed" ? " ?" : ""),
-              x.rank === 1 ? 12 : 11, fits, labelLeft, "#f6deb0", "italic 600 ",
+              x.rank === 1 ? 12 : 11, fits, labelLeft, geoInk.rangeInk, "italic 600 ",
             );
         }
         c.letterSpacing = "0.3px";
@@ -1624,15 +1880,15 @@
             x.name + (x.former ? " (old course)" : x.cert === "disputed" ? " ?" : "");
           const full = scale >= 52 && x.modern ? name + " · " + x.modern : name;
           const size = x.rank === 1 ? 13 : x.rank === 2 ? 12 : 11;
-          geoLabel(c, x, full, size, fits, labelLeft, "#bfe9fb", "italic 500 ") ||
-            (full !== name && geoLabel(c, x, name, size, fits, labelLeft, "#bfe9fb", "italic 500 "));
+          geoLabel(c, x, full, size, fits, labelLeft, geoInk.riverInk, "italic 500 ") ||
+            (full !== name && geoLabel(c, x, name, size, fits, labelLeft, geoInk.riverInk, "italic 500 "));
         }
         c.letterSpacing = "0px";
       }
       function pickGeography(x, y) {
-        const lon = (x - left) / scale,
+        const lon = (x - left) / across,
           lat = (top - y) / scale,
-          slack = 10 / scale;
+          slack = 10 / across;
         ctx.save();
         ctx.resetTransform();
         let found = null;
@@ -1647,7 +1903,7 @@
               near(f) &&
               ctx.isPointInStroke(
                 geoPath(f),
-                ((x - left) * 1000) / scale,
+                ((x - left) * 1000) / across,
                 ((y - top) * 1000) / scale,
               ),
           );
@@ -1742,6 +1998,90 @@
       pen.arc(2, 2, 0.85, 0, Math.PI * 2);
       pen.fill();
       const grain = ctx.createPattern(stipple, "repeat");
+      // Only political holdings share an outline. Claims, cultural distributions,
+      // fiscal rights and other overlays keep their independent line styles.
+      function borderGroups(paint) {
+        const groups = new Map(), membership = new Map();
+        if (layers["Internal borders"]) return membership;
+        for (const x of paint) {
+          if (!area(x) || x.members || x.reach || x.culture ||
+              !(x.status === "control" || x.status === "occupation" ||
+                x.status === "interpolated" || x.status.startsWith("vassal-of:"))) continue;
+          const ruler = head(x);
+          if (traceId && ruler !== traceId) continue;
+          const id = layers["Group vassals by overlord"] ? ruler : x.id;
+          if (!groups.has(id)) groups.set(id, []);
+          groups.get(id).push(x);
+        }
+        for (const parts of groups.values())
+          if (parts.length > 1)
+            for (const part of parts) membership.set(part, parts);
+        return membership;
+      }
+
+      // Keep at most one frame of cropped outlines. Hover and nearby years
+      // usually reuse them, and a change of scale or membership invalidates them.
+      let borderCache = new Map();
+      function shapeBounds(i) {
+        const shape = D.shapes[i];
+        if (!shape.bounds) {
+          let a = Infinity, b = Infinity, u = -Infinity, v = -Infinity;
+          for (const [, x, y] of shape[2].matchAll(/(-?\d+),(-?\d+)/g)) {
+            a = Math.min(a, x); b = Math.min(b, y);
+            u = Math.max(u, x); v = Math.max(v, y);
+          }
+          // A custom SVG path may use other coordinate syntax. Fall back
+          // to the full viewport when it isn't an atlas polygon.
+          shape.bounds = Number.isFinite(a) ? [a, b, u, v] :
+            [-Infinity, -Infinity, Infinity, Infinity];
+        }
+        return shape.bounds;
+      }
+
+      // Stroke the pieces on a transparent surface, then erase their interiors.
+      // Only outward-facing edges remain. Fill each shape separately so overlaps
+      // don't cancel and genuine holes (e.g. independent enclaves) survive.
+      function outerBorder(c, parts, s, cache) {
+        const boxes = parts.map(x => shapeBounds(x.shape));
+        const edge = (i, start, pick, pad) => Math.round(
+          ratio * (start + pick(...boxes.map(box => box[i])) * s + pad)
+        );
+        const x0 = Math.max(0, edge(0, left, Math.min, -3));
+        const y0 = Math.max(0, edge(1, top, Math.min, -3));
+        const w = Math.min(map.width, edge(2, left, Math.max, 3)) - x0;
+        const h = Math.min(map.height, edge(3, top, Math.max, 3)) - y0;
+        if (w <= 0 || h <= 0) return;
+        const dx = ratio * left - x0, dy = ratio * top - y0;
+        const key = [ratio, s, dx, dy, w, h, ...parts.map(x => x.shape)].join(",");
+        let canvas = borderCache.get(key);
+        if (!canvas) {
+          canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const b = canvas.getContext("2d");
+          b.setTransform(ratio * s, 0, 0, ratio * s, dx, dy);
+          b.lineJoin = "round";
+          const edges = new Path2D();
+          for (const x of parts) edges.addPath(path(x.shape));
+          b.strokeStyle = "#4a3628bc";
+          b.lineWidth = 3.2 / s;
+          b.stroke(edges);
+          b.globalCompositeOperation = "destination-out";
+          for (const x of parts) b.fill(path(x.shape), "evenodd");
+          // Clear the antialiased seam between separately simplified neighbours.
+          b.lineWidth = 1.45 / s;
+          b.strokeStyle = "#000";
+          b.stroke(edges);
+        }
+        cache.set(key, canvas);
+        c.save();
+        c.resetTransform();
+        c.drawImage(canvas, x0, y0);
+        c.restore();
+      }
+
+      let moving = 0, printMap;
+      @@PRINT_JS@@
       function draw() {
         layout();
         const materialMap = year < D.politicalStart || layers["Vedic polities"] === false;
@@ -1755,11 +2095,15 @@
         const c = ctx,
           s = scale / 1000;
         c.setTransform(ratio, 0, 0, ratio, 0, 0);
-        c.fillStyle = "#0a1f2f";
+        if (atlasTheme.print) {
+          printMap ??= createPrintRenderer();
+          return printMap(c, s, materialMap);
+        }
+        c.fillStyle = themed("#a1ced2", "#0a2233");
         c.fillRect(0, 0, width, height);
         const [west, south, east, north] = D.bounds;
         c.drawImage(
-          relief,
+          atlasTheme.image,
           left + west * scale,
           top - north * scale,
           (east - west) * scale,
@@ -1778,7 +2122,7 @@
           c.lineTo(east * 1000, -y * 1000);
         }
         c.lineWidth = 0.55 / s;
-        c.strokeStyle = "#fef9d31b";
+        c.strokeStyle = themed("#415c5822", "#fff2cf19");
         c.stroke();
         c.lineJoin = "round";
         // Dim the background first so a claim or enclave cannot darken
@@ -1786,10 +2130,11 @@
         const paint = traceId
           ? [...areas].sort((a, b) => Number(head(a) === traceId) - Number(head(b) === traceId))
           : areas;
+        const borders = borderGroups(paint), nextCache = new Map();
         for (const x of paint) {
           if (!area(x)) continue;
           if (traceId && head(x) !== traceId) {
-            c.fillStyle = "#03152288";
+            c.fillStyle = themed("#f6f3e5a8", "#051726ab");
             c.fill(path(x.shape), "evenodd");
             continue;
           }
@@ -1803,28 +2148,34 @@
           const faint = grade(x) === "low";
           c.globalAlpha =
             x.status === "region"
-              ? 0.55
+              ? 0.39
               : x.status === "ascendancy"
                 ? (faint ? 0.53 : 0.68)
               : disputed
                 ? (x.status === "revenue" ? 0.48 : faint ? 0.06 : 0.2)
                 : grade(x) === "low"
-                  ? 0.52
+                  ? 0.61
                   : grade(x) === "medium"
-                    ? 0.75
-                    : 0.9;
+                    ? 0.70
+                    : 0.82;
           if (x.culture) {
             c.save();
-            c.globalAlpha = materialMap ? 0.58 : 0.16;
+            c.globalAlpha = materialMap ? 0.54 : 0.17;
             c.fill(p, "evenodd");
-            c.globalAlpha = 0.8;
+            c.globalAlpha = 0.9;
             c.setLineDash([5 / s, 4 / s]);
-            c.strokeStyle = ink;
-            c.lineWidth = 1.3 / s;
+            c.strokeStyle = themed("#316a66", "#93e4d7");
+            c.lineWidth = 1.2 / s;
             c.stroke(p);
             c.restore();
             c.globalAlpha = 1;
             continue;
+          }
+          if (borders.has(x)) {
+            c.setLineDash([]);
+            c.strokeStyle = ink;
+            c.lineWidth = 0.45 / s;
+            c.stroke(p);
           }
           c.fill(p, "evenodd");
           if (x.status === "ascendancy" || (faint && !disputed && x.status !== "region" && !x.context)) {
@@ -1870,6 +2221,11 @@
             c.restore();
           }
           c.globalAlpha = 1;
+          const parts = borders.get(x);
+          if (parts) {
+            if (parts.at(-1) === x) outerBorder(c, parts, s, nextCache);
+            continue;
+          }
           c.setLineDash(
             x.status === "ascendancy"
               ? [7 / s, 4 / s]
@@ -1887,12 +2243,13 @@
             c.stroke(p);
           }
           c.lineWidth = (vassal ? 0.95 : 1.45) / s;
-          c.strokeStyle = disputed ? "#ffd9ab" : "#30221fc2";
+          c.strokeStyle = disputed ? themed("#765638", "#e9ce93") : "#4a3628bc";
           c.stroke(p);
           c.lineWidth = 0.52 / s;
-          c.strokeStyle = "#fff1c491";
+          c.strokeStyle = "#fff1c475";
           c.stroke(p);
         }
+        borderCache = nextCache;
         for (const x of areas) {
           if (!x.members || (traceId && traceId !== x.id)) continue;
           // Keep the local colours and boundaries visible through the wash.
@@ -1918,7 +2275,7 @@
               c.fill(path(x.shape));
             }
             c.lineWidth = (marked ? 3 : 2) / s;
-            c.strokeStyle = marked ? "#ffe099" : "#ffefbb";
+            c.strokeStyle = marked ? themed("#af3818", "#ffdb86") : themed("#17393b", "#fff1c1");
             c.stroke(path(x.shape));
           }
         c.restore();
@@ -1927,7 +2284,14 @@
         hits = [];
         const labelLeft = width <= 760
           ? 0 : $("narrative").getBoundingClientRect().right;
+        const labelTop = width <= 760 ? $("chapter").getBoundingClientRect().bottom : 0;
+        const labelBottom = (width <= 760 ? $("narrative") : document.querySelector("footer"))
+          .getBoundingClientRect().top;
         const occupied = [];
+        for (const control of document.querySelectorAll("nav, .bar, #key, #trace")) {
+          const r = control.getBoundingClientRect();
+          if (r.width) occupied.push([r.x + r.width / 2, r.y + r.height / 2, r.width, r.height]);
+        }
         const marching = new Set();
         for (const [, e] of tracks) {
           if (!e.proposed) continue;
@@ -1936,7 +2300,8 @@
           occupied.push([...point(e.points.at(-1)), tip, tip]);
         }
         function fits(x, y, w, h) {
-          if (x - w / 2 < labelLeft || x + w / 2 > width || y < 0 || y > height - 40)
+          if (x - w / 2 < labelLeft + 5 || x + w / 2 > width - 5 ||
+              y - h / 2 < labelTop + 4 || y + h / 2 > labelBottom - 4)
             return false;
           if (
             occupied.some(
@@ -1954,9 +2319,9 @@
         for (const [lat, lon, name] of D.seas) {
           const [x, y] = point([lat, lon]);
           c.font = "italic " + clamp(scale * 0.72, 11, 20) + "px Georgia";
-          c.fillStyle = "#b9d9e192";
+          c.fillStyle = themed("#185969bb", "#afdce3c9");
           c.letterSpacing = "2px";
-          c.fillText(name, x, y);
+          if (fits(x, y, c.measureText(name).width, 15)) c.fillText(name, x, y);
         }
         c.letterSpacing = "0px";
         function dot(e, size, fill, stroke) {
@@ -1990,7 +2355,7 @@
         for (const e of cities) {
           if (materialMap && e.material) occupied.push([...point(pos(e)), 9, 9]);
           dot(e, e.symbol === "Fort" ? (scale > 55 ? 6 : 3) : e.symbol && e.symbol !== "Urban continuity" ? 4.2 : scale > 36 ? 2.6 : 1.9,
-            e.symbol === "Fort" ? "#fff1c8" : e.symbol === "Literary port" ? "#ffd084" : "#90f5ed", "#163c47");
+            e.symbol === "Fort" ? "#fff1c8" : e.symbol === "Literary port" ? "#ffd084" : themed("#166463", "#91eee3"), themed("#fffbef", "#102a37"));
         }
         if (layers.Capitals)
           for (const e of seats) {
@@ -1998,14 +2363,14 @@
               dot(e, scale < 34 ? 3.5 : 5.5, "transparent", "#ffe397");
               const [x, y] = point(pos(e));
               occupied.push([x, y, 10, scale < 34 ? 5 : 10]);
-            } else dot(e, zoom > 2 ? 3 : 2, "#fff6ca", "#342119");
+            } else dot(e, zoom > 2 ? 3 : 2, themed("#602c1b", "#ffe69c"), themed("#fff9ec", "#2f2418"));
           }
         for (const e of areas)
           if (!area(e)) dot(e, 4, realmColor(e), "#fff5d6");
         if (layers.Events)
           for (const e of events)
             if (e.year === year && e.pos) {
-              dot(e, 10, "#faad4733", "#ffcf71");
+              dot(e, 10, "#f3902733", themed("#b54c1d", "#ffb658"));
               dot(e, 4, "#fff4bc", "#983214");
               const [x, y] = point(e.pos);
               occupied.push([x, y, 18, 18]);
@@ -2014,7 +2379,7 @@
         function label(e, text, fontSize, capital = false, anchor = e) {
           let [x, y] = point(pos(anchor));
           if (capital || !area(e)) y += 12;
-          c.letterSpacing = fontSize >= 18 ? "2px" : "0.25px";
+          c.letterSpacing = fontSize >= 18 ? "1.6px" : "0.25px";
           c.font =
             (e.status === "region"
               ? "italic 500 "
@@ -2033,7 +2398,30 @@
             w = Math.max(w, c.measureText(e.subtitle).width);
             c.restore();
           }
-          if (!fits(x, y, w, h)) {
+          // On narrow homelands try to keep both ends of the name on
+          // its own colour, even when a proposed seat occupies the middle.
+          let placed = false;
+          if (!capital && vedicPolity(e) && area(e) && scale >= 34) {
+            c.save();
+            c.resetTransform();
+            const inside = (a, b) => c.isPointInPath(
+              path(e.shape), (a - left) / s, (b - top) / s, "evenodd",
+            );
+            for (const dy of [0, -h, h, -1.5 * h, 1.5 * h]) {
+              for (const dx of [0, -w / 3, w / 3, -w * 0.65, w * 0.65]) {
+                if ([-0.45, 0, 0.45].every(t => inside(x + dx + t * w, y + dy)) &&
+                    fits(x + dx, y + dy, w, h)) {
+                  x += dx;
+                  y += dy;
+                  placed = true;
+                  break;
+                }
+              }
+              if (placed) break;
+            }
+            c.restore();
+          }
+          if (!placed && !fits(x, y, w, h)) {
             if ((e.material || (e.culture && materialMap)) && e.status) {
               // A small settlement area can have both a seat and an excavation.
               // Offer short offsets, favouring the centre line of the area.
@@ -2072,7 +2460,7 @@
                 c.beginPath();
                 c.moveTo(x, y);
                 c.lineTo(x + 20 * side, y + rise);
-                c.strokeStyle = "#f5e6b990";
+                c.strokeStyle = themed("#31474699", "#fff0c9bb");
                 c.lineWidth = 1;
                 c.stroke();
                 x += step;
@@ -2114,21 +2502,18 @@
           }
           if (stacked) y -= 7;
           c.lineJoin = "round";
-          c.lineWidth = capital ? 2.4 : 3.2;
-          c.strokeStyle = "#191b22ad";
+          c.lineWidth = capital ? 2.6 : 3;
+          c.strokeStyle = themed("#fff8e4ba", "#0e1926c9");
           c.fillStyle =
             e.kind === "Cities"
-              ? "#bcfff5"
-              : e.culture ? (materialMap ? "#fff8df" : "#a9eee1")
+              ? themed("#184c4d", "#b5fff1")
+              : e.culture ? (materialMap ? themed("#202e30", "#fff7de") : themed("#235f5c", "#9fe9df"))
               : e.status === "region"
-                ? "#f1e3bc"
+                ? themed("#564e3e", "#e4d6b1")
                 : capital
-                  ? "#ffebba"
-                  : "#fff8df";
-          c.shadowColor = "#141621";
-          c.shadowBlur = 4;
+                  ? themed("#593524", "#ffdf9f")
+                  : themed("#202e30", "#fff7de");
           c.strokeText(text, x, y);
-          c.shadowBlur = 0;
           c.fillText(text, x, y);
           if (e.subtitle) {
             c.font = "500 " + Math.max(10, fontSize * 0.7) + "px Lora,serif";
@@ -2210,9 +2595,9 @@
             const size =
               e.culture && materialMap ? clamp(Math.round(10 + span * 0.032), 12, 18) :
               e.setting && e.subtitle ? 13 :
-              e.material && scale < 34 ? 10 :
+              e.material && scale < 34 ? 11 :
               e.status === "region" ? (e.material && scale >= 38 ? 13 : 11)
-                : clamp(Math.round(9 + span * 0.065), 11, 30);
+                : clamp(Math.round(10 + span * 0.067), 11, 30);
             const name = e.setting && (e.subtitle || e.fullName) ? e.name :
               e.setting && scale < 72 && !(selected === e.id || (scale >= 34 && focus.has(e.id))) ? e.name.split(" (")[0] : e.context && e.status === "occupation"
               ? (D.names[e.id] || e.name)
@@ -2243,7 +2628,7 @@
             area(e) &&
             ctx.isPointInPath(
               path(e.shape),
-              ((x - left) * 1000) / scale,
+              ((x - left) * 1000) / across,
               ((y - top) * 1000) / scale,
               "evenodd",
             ),
@@ -2297,7 +2682,7 @@
           ">" +
           (x.year
             ? "<b>" + (x.approx ? "c. " : "") + yearLabel(x.year) + "</b>"
-            : '<i style="--c:' + (x.ink || color(x.id)) + '"></i>') +
+            : '<i style="--c:' + (atlasTheme.print ? tone(x.ink || color(x.id)).line : x.ink || color(x.id)) + '"></i>') +
           "<span>" +
           escapeText(x.name) +
           (x.setting && x.subtitle ? "<small>" + escapeText(x.subtitle) + "</small>" : "") +
@@ -2440,7 +2825,7 @@
             b.rank - a.rank,
         );
         $("date").innerHTML =
-          (early ? "<span>c. </span>" : "") + Math.abs(year) + "<span>" + (year < 0 ? "BCE" : "CE") + "</span>";
+          (early ? "<span class=circa>c. </span>" : "") + Math.abs(year) + "<span>" + (year < 0 ? "BCE" : "CE") + "</span>";
         const baseTitle = chapters.map((x) => x.name).join(" · ");
         const far = D.regionalViews?.includes(views.indexOf(view));
         const inFrame = (x) =>
@@ -2463,13 +2848,18 @@
         const outside = areas.filter((x) => x.context && inFrame(x))
           .filter((x, i, list) => list.findIndex((a) => a.id === x.id && a.ref === x.ref) === i);
         $("politicalKey").hidden = early;
+        $("courtsKey").hidden = layers["Group vassals by overlord"] && !layers["Internal borders"];
         $("earlyKey").hidden = !early;
         $("courtKey").hidden = !areas.some(x => x.status === "control");
         const alignments = areas.filter(x => x.members);
         const cadets = early ? areas.filter(x => x.setting && x.status.startsWith("vassal-of:")) : [];
         $("vassalKey").hidden = !cadets.length;
         $("groupKey").hidden = !alignments.length;
-        $("groupKey").innerHTML = alignments.map(x =>
+        $("groupKey").innerHTML = atlasTheme.print ? alignments.map(x =>
+          '<p><i style="border:1.5px dashed ' + tone(color(x.id)).edge +
+          ";background:" + tone(color(x.id)).faint + '"></i>' +
+          (x.status === "ascendancy" ? "Ascendancy" : "Coalition") + "</p>"
+        ).join("") : alignments.map(x =>
           (x.status === "ascendancy" ? "Ascendancy" : "Coalition") +
           '<span style="border:2px dashed ' + color(x.id) +
           ';background:color-mix(in srgb,' + color(x.id) + ' 32%,transparent)"></span>'
@@ -2546,7 +2936,7 @@
             ? (figures.length ? "<h4>Lineages</h4>" : "") + figures.slice(0, nearby.length > 1 ? 2 : 3)
                 .map((x, i) => row(x, x.realm, false, i ? "extra" : "")).join("") +
               '<button id="more">' + (beforePolities ? 'Sites &amp; dates' : 'Lineages &amp; events') + ' →</button>'
-            : (far
+            : (!rulers.length ? "" : far
             ? "<h4>Contemporary rulers in " + escapeText(D.title) + "</h4>"
             : "<h4>Rulers</h4>") +
           rulers
@@ -3290,7 +3680,7 @@
           layout();
           zoom = clamp(Math.min(view[3] / Math.max(3, (e - w) * 1.8), view[4] / Math.max(3, (n - so) * 1.8)), 1, 5);
           layout();
-          panX = (view[2] - (w + e) / 2) * scale;
+          panX = (view[2] - (w + e) / 2) * across;
           panY = ((so + n) / 2 - view[1]) * scale;
           geoFocus = x;
           draw();
@@ -3352,7 +3742,7 @@
                     ? 3.5
                     : 2;
               layout();
-              panX = (view[2] - lon) * scale;
+              panX = (view[2] - lon) * across;
               panY = (lat - view[1]) * scale;
             }
           }
@@ -3364,6 +3754,7 @@
           } else panel.close();
         } else if (layer) {
           layers[layer] = !layers[layer];
+          a.setAttribute("aria-pressed", layers[layer]);
           a.lastElementChild.textContent = layers[layer] ? "On" : "Off";
           showYear(year);
         }
@@ -3375,11 +3766,11 @@
       $("options").onclick = $("key").onclick = () =>
         show(
           "Map layers",
-          Object.entries(layers)
+          atlasTheme.picker() + Object.entries(layers)
             .filter(([k]) => early || k !== "Vedic polities")
             .map(
               ([k, v]) =>
-                '<button class="row" data-layer="' +
+                '<button class="row" aria-pressed="' + v + '" data-layer="' +
                 k +
                 '"><span>' +
                 k +
@@ -3389,7 +3780,7 @@
             )
             .join("") +
             (D.gradeGuide ? '<button class="link" data-ref="' + escapeText(D.gradeGuide) + '">Evidence &amp; confidence →</button>' : "") +
-            "<h4>Sources</h4><p>Anumāna · Pramāṇa. Boundaries from GADM 4.1. Terrain, coasts and rivers from Natural Earth" + (D.rivers ? ". Named rivers from OpenStreetMap and Natural Earth" : "") + ".</p><h4>Shortcuts</h4><p>E for Notes and sources · Space to play · ← → one year · / search</p>",
+            "<h4>Sources</h4><p>Anumāna · Pramāṇa. Boundaries from GADM 4.1. Terrain from Natural Earth and Mapzen Terrain Tiles. Coasts and rivers from Natural Earth" + (D.rivers ? ". Named rivers from OpenStreetMap and Natural Earth" : "") + ".</p><h4>Shortcuts</h4><p>E for Notes and sources · Space to play · ← → one year · / search</p>",
         );
       let drag, frame;
       function redraw() {
@@ -3436,6 +3827,7 @@
             panX = drag.a + dx;
             panY = drag.b + dy;
             panning = true;
+            moving = performance.now();
             redraw();
           }
           return;
@@ -3473,7 +3865,7 @@
         if (drag && !drag.moved) {
           locationPoint = [
             (top - e.clientY) / scale,
-            (e.clientX - left) / scale,
+            (e.clientX - left) / across,
           ];
           const item = pick(e.clientX, e.clientY);
           if (!item?.geo && geoFocus) geoFocus = null;
@@ -3510,11 +3902,12 @@
       };
       function magnify(f, x = width / 2, y = height / 2) {
         const next = clamp(zoom * f, 0.35, 20);
-        const lon = (x - left) / scale,
+        const lon = (x - left) / across,
           lat = (top - y) / scale;
         zoom = next;
+        moving = performance.now();
         layout();
-        panX += x - left - lon * scale;
+        panX += x - left - lon * across;
         panY += y - top + lat * scale;
         tip.hidden = true;
         redraw();
@@ -3564,7 +3957,7 @@
               zoom = width > 760 ? 1.39 : 1.24;
               layout();
               const weight = Math.abs(e.pos[1] - view[2]) > 18 ? 1 : 0.63;
-              panX = (view[2] - e.pos[1]) * scale * weight;
+              panX = (view[2] - e.pos[1]) * across * weight;
               panY = (e.pos[0] - view[1]) * scale * weight;
             }
             showYear(e.year, e);
@@ -3645,12 +4038,21 @@
             'px"></i>',
         )
         .join("");
+      const spread = counts.map((_, i) =>
+        [1, 3, 4, 3, 1].reduce((sum, w, k) => sum + w * (counts[clamp(i + k - 2, 0, 159)] || 0), 0));
+      const peak = Math.max(...spread);
+      const crest = spread.map((n) => (20 - 20 * Math.sqrt(n / peak)).toFixed(2));
+      $("crest").innerHTML = '<path d="M0,20 L0,' + crest[0] +
+        crest.slice(1).map((y, i) =>
+          " Q" + (i + 0.5) + "," + crest[i] + " " + (i + 1) + "," + ((+crest[i] + +y) / 2).toFixed(2)).join("") +
+        " L160," + crest[159] + ' L160,20Z"/>';
       window.onkeydown = (e) => {
         if (
           panel.open ||
           e.ctrlKey ||
           e.metaKey ||
           e.altKey ||
+          (e.target.id === "theme" && e.key === " ") ||
           e.target.tagName === "SELECT"
         )
           return;
@@ -3670,6 +4072,30 @@
           showYear(year + dir || dir);
         }
       };
+      const reliefKey = $("key").innerHTML;
+      function syncStyle() {
+        theme = themed("light", "dark");
+        P = inks[theme];
+        tones.clear();
+        geoInk = geographyPalette();
+        $("key").innerHTML = atlasTheme.print ? $("print-key").innerHTML : reliefKey;
+      }
+      syncStyle();
+      atlasTheme.mount((changed) => {
+        syncStyle();
+        if (changed) {
+          // Pan is stored in pixels. Carry the offset in degrees across
+          // changes in projection and available map width.
+          const dx = panX / across, dy = panY / scale;
+          layout();
+          panX = dx * across;
+          panY = dy * scale;
+        }
+        const focus = selected;
+        showYear(year, focusEvent);
+        selected = focus;
+        if (focus) draw();
+      });
       window.onresize = size;
       if (/^#-?\d+$/.test(location.hash)) year = Number(location.hash.slice(1));
       window.onhashchange = () => {

@@ -47,3 +47,18 @@ def test_chronicle_export(tmp_path):
             (path,) = tmp_path.glob("*.bin")
             assert path.name in text
             assert json.loads(gzip.decompress(path.read_bytes())) == articles
+
+
+def test_embedded_map_styles(tmp_path):
+    relief = tmp_path / "plate.webp"
+    relief.write_bytes(b"image")
+    output = tmp_path / "map.html"
+    chronicle.export(
+        {"title": "Atlas"}, {}, relief, output,
+        dark_relief=relief, print_relief=relief, detail=relief,
+    )
+    text = output.read_text()
+    assert "@@" not in text
+    assert text.count("data:image/webp;base64,aW1hZ2U=") == 4
+    assert "function createPrintRenderer()" in text
+    assert 'id="print-style"' in text
