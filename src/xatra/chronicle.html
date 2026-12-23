@@ -16,6 +16,8 @@
       font-weight: 400 700;
       unicode-range: U+0100-024F, U+1E00-1EFF;
     }
+</style>
+<style id="relief-style">
     * {
       box-sizing: border-box;
       scrollbar-width: thin;
@@ -549,6 +551,7 @@
       transform: translateX(-50%);
       white-space: nowrap;
     }
+    #crest { display: none }
     #marks {
       position: absolute;
       left: 6px;
@@ -1101,7 +1104,30 @@
     .dark nav button:hover, .dark .bar button:hover, .dark .round:hover,
     .dark #xs-menu a:hover { background-color: #ffffff10 }
   </style>
-  <canvas id="map" aria-label="Political map"></canvas>
+<style id="print-style" media="not all">
+@@PRINT_CSS@@
+</style>
+<style>
+.map-style {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 0 12px;
+  border-bottom: 1px solid var(--line);
+  font-weight: 600;
+}
+.map-style select {
+  font: inherit;
+  color: var(--accent);
+  background: var(--card, var(--surface));
+  border: 1px solid var(--line);
+  padding: 5px 10px;
+  min-height: 34px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+</style>
+<canvas id="map" aria-label="Political map"></canvas>
   <svg id="paths" aria-hidden="true"></svg>
   <canvas id="fade" hidden></canvas>
   <div id="veil"></div>
@@ -1122,7 +1148,7 @@
     <div id="narrative"></div>
   </aside>
   <div id="xs-menu" role="navigation" aria-label="Maps" hidden><!--xatra-site:maps--><a href="/india" aria-current="page"><span class="xs-t">India Atlas</span><span class="xs-p">c. 3300 BCE – 1947 CE</span></a><a href="/india_world"><span class="xs-t">Sea routes of ancient India</span><span class="xs-p">Before 300 CE</span></a><a class="xs-old" href="https://old.xatra.indike.org/">old editor</a><!--/xatra-site:maps--></div>
-  <nav>
+  <nav id="tools">
     <button
       id="search"
       title="Find a kingdom, ruler, event or year (/)"
@@ -1130,14 +1156,13 @@
     <button id="companion" title="Notes and sources (E)"></button>
     <button id="options" title="Map layers"></button>
   </nav>
-  <div class="bar">
+  <div class="bar" id="zoom">
     <button id="plus" title="Zoom in"></button
     ><button id="minus" title="Zoom out"></button
     ><button id="home" title="Fit map"></button>
   </div>
   <button id="key" title="Map key">
-    <div id="politicalKey">Control <span></span><br />Vassal <span style="border-style: dashed"></span
-    ><br />Low confidence <span class="low"></span><br />Claim or dispute
+    <div id="politicalKey">Control <span></span><div id="courtsKey">Vassal <span style="border-style: dashed"></span></div>Low confidence <span class="low"></span><br />Claim or dispute
     <span class="dash"></span></div>
     <div id="earlyKey" hidden>
       <div id="courtKey">Control <span></span></div>
@@ -1152,6 +1177,22 @@
     <div id="revenueKey" hidden>Revenue rights <span style="background:repeating-linear-gradient(transparent 0 2px,var(--sample, #995a17) 2px 3px)"></span></div>
     <div id="sitesKey" hidden>Excavation　<big style="color:var(--site, #146061)">◆</big><br>Literary port　<big style="color:var(--sample, #be5824)">■</big></div>
   </button>
+  <template id="print-key">
+    <div id="politicalKey"><p><i></i>Control</p><p id="courtsKey"><i class="vassal"></i>Vassal</p
+      ><p><i class="low"></i>Low confidence</p><p><i class="claim"></i>Claim or dispute</p></div>
+    <div id="earlyKey" hidden>
+      <p id="courtKey"><i></i>Control</p>
+      <div id="groupKey" hidden></div>
+      <p id="vassalKey" hidden><i class="vassal"></i>Cadet house</p>
+      <p id="settingKey"><i class="setting"></i>Regional setting</p>
+      <p id="seatKey"><i class="seat"></i>Proposed centre</p>
+      <p id="cultureKey"><i class="culture"></i>Material culture</p>
+      <p id="findKey"><i class="find"></i>Excavation</p>
+    </div>
+    <p id="reachKey" hidden><i class="reach"></i>Wider ascendancy</p>
+    <p id="revenueKey" hidden><i class="revenue"></i>Revenue rights</p>
+    <div id="sitesKey" hidden><p><i class="find"></i>Excavation</p><p><i class="port"></i>Literary port</p></div>
+  </template>
   <footer>
     <div class="inline" id="controls">
       <button id="prev" title="Previous event"></button
@@ -1160,6 +1201,7 @@
     </div>
     <div id="timeline">
       <div id="marks"></div>
+      <svg id="crest" viewBox="0 0 160 20" preserveAspectRatio="none" aria-hidden="true"></svg>
       <input id="scrub" type="range" aria-label="Year" />
       <div id="ticks"></div>
     </div>
@@ -1260,7 +1302,7 @@
         width,
         height,
         ratio,
-        scale,
+        scale, across,
         left,
         top,
         zoom = 1,
@@ -1288,7 +1330,9 @@
         x.status === "region" ||
         x.status === "sphere" ||
         x.status === "interpolated";
-      const routeInk = (e) => e.ink ||
+      const routeInk = (e) => atlasTheme.print
+        ? tone(e.ink || ({ Trade: "#1c8f8a", Migration: "#c08a2a", Transmission: "#8a5bb0" })[e.kind] || color(e.id)).line
+        : e.ink ||
         ({ Trade: "#79f5e3", Migration: "#ffd998", Transmission: "#e2b7ff" })[
           e.kind
         ] || color(e.id);
@@ -1333,10 +1377,40 @@
         (layers["Outer centres"] || !x.context) &&
         (layers["Claims and disputes"] || !contested(x)) &&
         (layers["Low confidence"] || grade(x) !== "low");
-      const path = (i) => (D.shapes[i].path ??= new Path2D(D.shapes[i][2]));
+      // Schematic envelopes and settlement sketches have few vertices. Round
+      // their corners. Surveyed outlines are drawn exactly.
+      const sketched = new Set(
+        D.regions.filter((x) => x.context || x.setting).map((x) => x.shape),
+      );
+      function supple(d) {
+        return d.split("Z").filter(Boolean).map((ring) => {
+          const p = ring.slice(1).split(" ").map((v) => v.split(",").map(Number));
+          return "M" + p.map((b, i) => {
+            const a = p.at(i - 1), c = p[(i + 1) % p.length];
+            const u = Math.hypot(a[0] - b[0], a[1] - b[1]),
+              v = Math.hypot(c[0] - b[0], c[1] - b[1]),
+              r = Math.min(u, v) / 2;
+            if (r < 110) return b.join();
+            const near = ([x, y], len) =>
+              Math.round(b[0] + ((x - b[0]) * r) / len) + "," + Math.round(b[1] + ((y - b[1]) * r) / len);
+            return near(a, u) + "Q" + b + " " + near(c, v);
+          }).join("L") + "Z";
+        }).join("");
+      }
+      function path(i) {
+        const shape = D.shapes[i];
+        if (atlasTheme.print && sketched.has(i))
+          return shape.rounded ??= new Path2D(supple(shape[2]));
+        return shape.path ??= new Path2D(shape[2]);
+      }
       const area = (x) => (x.shape == null ? 0 : D.shapes[x.shape][0]);
       const pos = (x) => x.pos || D.shapes[x.shape][1];
-      const point = ([lat, lon]) => [left + lon * scale, top - lat * scale];
+      const point = ([lat, lon]) => [left + lon * across, top - lat * scale];
+      // Draw in thousandths of a degree.
+      const enter = (c) => {
+        c.translate(left, top);
+        c.scale(across / 1000, scale / 1000);
+      };
       const palette = [
         "#d77554",
         "#4baba5",
@@ -1358,6 +1432,92 @@
         let hash = 0;
         for (const c of id || "") hash = (hash * 31 + c.charCodeAt(0)) >>> 0;
         return D.colors[id] || palette[hash % palette.length];
+      }
+      // Every colour is printed as a family of related tones, keeping its hue:
+      // a watercolour wash, the darker edge of that wash, a line and an ink.
+      const tones = new Map();
+      // Everything on the canvas that is not derived from a polity's colour.
+      const inks = {
+        light: {
+          sea: "#9bbccb", ground: null, base: [255, 255, 255], grain: "#fff",
+          coast: "#7f979f", stream: "#5f97b3", band: "#ffffffb0",
+          halo: "#fbf7ec", ring: "#fffcf5", ink: "#2b231d", minor: "#5a4e44",
+          region: "#7b6a55", town: "#4a3f36", seat: "#fffcf5", seatLine: "#2b231d",
+          site: "#2f8f86", siteInk: "#1f625c", port: "#c98a2d", fort: "#6b4a2b",
+          accent: "#9f3d22", seaInk: "#4d7f98", river: "#3f8bb0", riverOld: "#7ba5b8",
+          riverHot: "#0f5c86", riverInk: "#22658a", ridge: "#a98a5e", crest: "#7d5c34",
+          peak: "#8b6737", peakHot: "#5b3d18", rangeInk: "#6f5128",
+          rival: "#cf5a22", rivalInk: "#a8431a",
+        },
+        dark: {
+          sea: "#9bbccb", ground: "#444548", base: [58, 56, 53], grain: "#17181a99",
+          coast: "#8fa9b3", stream: "#5d9ab8", band: "#17181a99",
+          halo: "#17181a", ring: "#17181a", ink: "#efe7d9", minor: "#cdc2b0",
+          region: "#b9ab95", town: "#dccfb9", seat: "#f5ecdc", seatLine: "#17181a",
+          site: "#55bdb0", siteInk: "#8ad6ca", port: "#dda44c", fort: "#c79a69",
+          accent: "#eb8f69", seaInk: "#86b2c8", river: "#6cb1d2", riverOld: "#5b8196",
+          riverHot: "#a6daf2", riverInk: "#9fd0e8", ridge: "#a98a5e", crest: "#d0aa78",
+          peak: "#d3ad7c", peakHot: "#f3d5a8", rangeInk: "#dcbc90",
+          rival: "#f08a50", rivalInk: "#f5a77b",
+        },
+      };
+      let theme = themed("light", "dark"),
+        P = inks[theme];
+      function tone(hex) {
+        let t = tones.get(hex);
+        if (t) return t;
+        const [r, g, b] = [1, 3, 5].map((i) => {
+          const v = parseInt(hex.slice(i, i + 2), 16) / 255;
+          return v > 0.04045 ? ((v + 0.055) / 1.055) ** 2.4 : v / 12.92;
+        });
+        const l = Math.cbrt(0.4122 * r + 0.5363 * g + 0.0515 * b),
+          m = Math.cbrt(0.2119 * r + 0.6807 * g + 0.1074 * b),
+          n = Math.cbrt(0.0883 * r + 0.2817 * g + 0.63 * b);
+        const L = 0.2105 * l + 0.7936 * m - 0.0041 * n,
+          A = 1.978 * l - 2.4286 * m + 0.4506 * n,
+          B = 0.0259 * l + 0.7828 * m - 0.8087 * n;
+        const C = Math.hypot(A, B),
+          a = A / (C || 1),
+          h = B / (C || 1);
+        // Out of gamut tones lose chroma, never hue.
+        const mix = (light, chroma) => {
+          for (let c = chroma; ; c -= 0.004) {
+            const l = (light + 0.3963 * c * a + 0.2158 * c * h) ** 3,
+              m = (light - 0.1056 * c * a - 0.0639 * c * h) ** 3,
+              n = (light - 0.0895 * c * a - 1.2915 * c * h) ** 3;
+            const out = [
+              4.0767 * l - 3.3077 * m + 0.231 * n,
+              -1.2685 * l + 2.6098 * m - 0.3413 * n,
+              -0.0042 * l - 0.7034 * m + 1.7076 * n,
+            ];
+            if (c > 0 && out.some((v) => v < -0.0005 || v > 1.0005)) continue;
+            return out.map((v) =>
+              Math.round(255 * clamp(v > 0.0031308 ? 1.055 * v ** (1 / 2.4) - 0.055 : 12.92 * v, 0, 1)));
+          }
+        };
+        const rgb = (v) => "rgb(" + v + ")";
+        const night = theme === "dark",
+          tint = (L - 0.6) * 0.4;
+        const wash = night
+          ? mix(clamp(0.52 + tint, 0.45, 0.6), clamp(C * 0.78, 0.045, 0.115))
+          : mix(clamp(0.812 + tint, 0.735, 0.892), clamp(C * 0.74, 0.042, 0.108));
+        const thin = (k) => rgb(wash.map((v, i) => Math.round(v + (P.base[i] - v) * k)));
+        const edge = night
+          ? mix(clamp(0.7 + tint, 0.63, 0.78), clamp(C * 0.86, 0.045, 0.12))
+          : mix(clamp(0.565 + tint, 0.47, 0.66), clamp(C * 0.86, 0.045, 0.12));
+        t = {
+          wash: rgb(wash),
+          pale: thin(0.26),
+          faint: thin(0.52),
+          ghost: thin(0.72),
+          edge: rgb(edge),
+          rgb: edge,
+          line: rgb(mix(clamp((night ? 0.74 : 0.55) + tint * 0.75, night ? 0.68 : 0.46, night ? 0.8 : 0.62), clamp(C * 1.05, 0.06, 0.17))),
+          ink: rgb(mix(night ? 0.93 : 0.33, clamp(C * (night ? 0.28 : 0.5), 0.015, night ? 0.04 : 0.07))),
+          halo: rgb(mix(night ? 0.25 : 0.955, clamp(C * 0.3, 0.012, 0.04))),
+        };
+        tones.set(hex, t);
+        return t;
       }
       let traceId = null;
       const heads = new Map(), courtColors = new Map();
@@ -1396,19 +1556,11 @@
         if (parent === x.id || !layers["Group vassals by overlord"]) return own;
         const base = color(courtColors.get(parent) || parent);
         if (!layers["Internal borders"]) return base;
-        // Keep the imperial hue, with slight local variation behind dashed boundaries.
-        return (
-          "rgb(" +
-          [1, 3, 5]
-            .map((i) =>
-              Math.round(
-                0.87 * parseInt(base.slice(i, i + 2), 16) +
-                  0.13 * parseInt(own.slice(i, i + 2), 16),
-              ),
-            )
-            .join(",") +
-          ")"
-        );
+        const mix = atlasTheme.print ? 0.1 : 0.13;
+        return "#" + [1, 3, 5].map((i) => Math.round(
+          (1 - mix) * parseInt(base.slice(i, i + 2), 16) +
+          mix * parseInt(own.slice(i, i + 2), 16),
+        ).toString(16).padStart(2, "0")).join("");
       }
       function status(x) {
         if (x.model) return x.realm + " · low confidence";
@@ -1477,10 +1629,11 @@
         scale =
           zoom *
           Math.min(
-            (width - margin) / (mobile && view === views[0] ? 35 : view[3]),
+            (width - margin) / ((mobile && view === views[0] ? 35 : view[3]) * atlasTheme.aspect),
             Math.max(150, h) / view[4],
           );
-        left = (width + margin) / 2 - view[2] * scale + panX;
+        across = scale * atlasTheme.aspect;
+        left = (width + margin) / 2 - view[2] * across + panX;
         top =
           (mobile ? height / 2 - 23 : h / 2) +
           view[1] * scale +
@@ -1488,14 +1641,29 @@
       }
       // Physical layers: named rivers and mountain ranges. They do not change
       // with the year. Paths share the territory units (thousandths of a degree).
-      let geoFocus = null;
+      let geoFocus = null, geoInk;
+      function geographyPalette() {
+        if (atlasTheme.print) return {
+          ...P, labelHalo: P.halo + "d0", rivalHalo: P.halo + "d0",
+          riverHalo: P.halo + "c0", formerHalo: P.halo + "80",
+        };
+        return {
+          ridge: "#1c1008", crest: "#ecd09a", peakHot: "#fff4d2", peak: "#f2d6a2",
+          ring: "#24160c", rival: "#ff8f4a", rivalHalo: "#1a0d04d0",
+          rivalInk: themed("#983708", "#ffb881"), rangeInk: themed("#653c21", "#ffe0a6"),
+          labelHalo: themed("#fffbeddb", "#0e1926db"), riverInk: themed("#065577", "#b6e8fa"),
+          riverHalo: themed("#fffbee9c", "#03223dbb"), formerHalo: themed("#f6f7ee77", "#03223d66"),
+          riverHot: themed("#00375f", "#e6fbff"), riverOld: themed("#6386a1", "#86b6ca"),
+          river: themed("#237ba8", "#6ebee4"),
+        };
+      }
       const geoPath = (x) => (x.p2d ??= new Path2D(x.path));
       const rivers = () => (layers.Rivers ? D.rivers || [] : []);
       const ranges = () => (layers.Mountains ? D.ranges || [] : []);
       const riverRank = () => (scale >= 44 ? 3 : scale >= 19 ? 2 : 1);
       const rangeRank = () => (scale >= 40 ? 3 : scale >= 17 ? 2 : 1);
       const onScreen = ([w, s, e, n]) =>
-        left + e * scale > 0 && left + w * scale < width &&
+        left + e * across > 0 && left + w * across < width &&
         top - s * scale > 0 && top - n * scale < height;
       // The layer is drawn once into its own canvas and reused while the view,
       // the hovered line and the layers stay the same (year changes, polity hovers).
@@ -1504,7 +1672,7 @@
         panning = false;
       function geoLayer(c) {
         if (!rivers().length && !ranges().length) return;
-        const key = [scale, width, height, ratio, atlasTheme.dark, layers.Rivers, layers.Mountains];
+        const key = [scale, width, height, ratio, atlasTheme.dark, atlasTheme.print, layers.Rivers, layers.Mountains];
         const hot = hover?.geo ? hover : null;
         const same =
           geoCache &&
@@ -1524,8 +1692,7 @@
         cv.height = Math.round(height * ratio);
         const g = cv.getContext("2d");
         g.setTransform(ratio, 0, 0, ratio, 0, 0);
-        g.translate(left, top);
-        g.scale(scale / 1000, scale / 1000);
+        enter(g);
         drawGeography(g, scale / 1000);
         geoCache = { canvas: cv, key, hot, focus: geoFocus, left, top, time: performance.now() };
         c.drawImage(geoCache.canvas, 0, 0, width, height);
@@ -1541,13 +1708,13 @@
             band = clamp(scale * 0.22, 5, 15) * (x.rank === 1 ? 1 : 0.8);
           c.lineCap = "round";
           c.globalAlpha = hot ? 0.42 : 0.26;
-          c.strokeStyle = "#1c1008";
+          c.strokeStyle = geoInk.ridge;
           c.lineWidth = band / s;
           c.stroke(p);
           // Short butt-ended dashes across a wide stroke read as ridge hachures.
           c.lineCap = "butt";
           c.globalAlpha = hot ? 0.95 : 0.62;
-          c.strokeStyle = "#ecd09a";
+          c.strokeStyle = geoInk.crest;
           c.lineWidth = (band * 0.85) / s;
           c.setLineDash([1.2 / s, 3.2 / s]);
           c.stroke(p);
@@ -1572,10 +1739,10 @@
             );
             if (!pass) {
               c.lineWidth = (w + clamp(scale / 14, 0.8, 1.6)) / s;
-              c.strokeStyle = x.former ? themed("#f6f7ee77", "#03223d66") : themed("#fffbee9c", "#03223dbb");
+              c.strokeStyle = x.former ? geoInk.formerHalo : geoInk.riverHalo;
             } else {
               c.lineWidth = w / s;
-              c.strokeStyle = hot ? themed("#00375f", "#e6fbff") : x.former ? themed("#6386a1", "#86b6ca") : themed("#237ba8", "#6ebee4");
+              c.strokeStyle = hot ? geoInk.riverHot : x.former ? geoInk.riverOld : geoInk.river;
             }
             c.stroke(geoPath(x));
           }
@@ -1588,10 +1755,10 @@
               if (!a.path) continue;
               c.setLineDash([6 / s, 5 / s]);
               c.lineWidth = 4 / s;
-              c.strokeStyle = "#1a0d04d0";
+              c.strokeStyle = geoInk.rivalHalo;
               c.stroke(geoPath(a));
               c.lineWidth = 2.2 / s;
-              c.strokeStyle = "#ff8f4a";
+              c.strokeStyle = geoInk.rival;
               c.stroke(geoPath(a));
             }
         c.setLineDash([]);
@@ -1604,7 +1771,7 @@
           if (x < labelLeft || x > width || y < 0 || y > height - 40) continue;
           c.font = font + size + "px Lora,serif";
           const w = c.measureText(text).width;
-          let a = (deg * Math.PI) / 180,
+          let a = Math.atan(Math.tan((deg * Math.PI) / 180) / atlasTheme.aspect),
             cx,
             cy;
           if (Math.abs(a) > 1.05) {
@@ -1623,7 +1790,7 @@
           c.rotate(a);
           c.lineJoin = "round";
           c.lineWidth = 3;
-          c.strokeStyle = themed("#fffbeddb", "#0e1926db");
+          c.strokeStyle = geoInk.labelHalo;
           c.strokeText(text, 0, 0);
           c.fillStyle = ink;
           c.fillText(text, 0, 0);
@@ -1655,9 +1822,9 @@
               c.lineTo(px + 5, py + 4);
               c.lineTo(px - 5, py + 4);
               c.closePath();
-              c.fillStyle = "#ff8f4a";
+              c.fillStyle = geoInk.rival;
               c.fill();
-              c.strokeStyle = "#24160c";
+              c.strokeStyle = geoInk.ring;
               c.lineWidth = 1.2;
               c.stroke();
             }
@@ -1674,9 +1841,9 @@
               (px + d + w > width ? spots[1] : spots[0]);
             c.lineJoin = "round";
             c.lineWidth = 3;
-            c.strokeStyle = themed("#fffbeddb", "#0e1926db");
+            c.strokeStyle = geoInk.labelHalo;
             c.strokeText(a.name, tx, ty);
-            c.fillStyle = themed("#983708", "#ffb881");
+            c.fillStyle = geoInk.rivalInk;
             c.fillText(a.name, tx, ty);
             hits.push([px, py, 7, x]);
           }
@@ -1691,9 +1858,9 @@
             c.lineTo(px + 5, py + 4);
             c.lineTo(px - 5, py + 4);
             c.closePath();
-            c.fillStyle = hover === x || geoFocus === x ? "#fff4d2" : "#f2d6a2";
+            c.fillStyle = hover === x || geoFocus === x ? geoInk.peakHot : geoInk.peak;
             c.fill();
-            c.strokeStyle = "#24160c";
+            c.strokeStyle = geoInk.ring;
             c.lineWidth = 1.2;
             c.stroke();
             hits.push([px, py, 7, x]);
@@ -1702,7 +1869,7 @@
             geoLabel(
               c, x,
               x.name.toUpperCase() + (x.cert === "disputed" ? " ?" : ""),
-              x.rank === 1 ? 12 : 11, fits, labelLeft, themed("#653c21", "#ffe0a6"), "italic 600 ",
+              x.rank === 1 ? 12 : 11, fits, labelLeft, geoInk.rangeInk, "italic 600 ",
             );
         }
         c.letterSpacing = "0.3px";
@@ -1713,15 +1880,15 @@
             x.name + (x.former ? " (old course)" : x.cert === "disputed" ? " ?" : "");
           const full = scale >= 52 && x.modern ? name + " · " + x.modern : name;
           const size = x.rank === 1 ? 13 : x.rank === 2 ? 12 : 11;
-          geoLabel(c, x, full, size, fits, labelLeft, themed("#065577", "#b6e8fa"), "italic 500 ") ||
-            (full !== name && geoLabel(c, x, name, size, fits, labelLeft, themed("#065577", "#b6e8fa"), "italic 500 "));
+          geoLabel(c, x, full, size, fits, labelLeft, geoInk.riverInk, "italic 500 ") ||
+            (full !== name && geoLabel(c, x, name, size, fits, labelLeft, geoInk.riverInk, "italic 500 "));
         }
         c.letterSpacing = "0px";
       }
       function pickGeography(x, y) {
-        const lon = (x - left) / scale,
+        const lon = (x - left) / across,
           lat = (top - y) / scale,
-          slack = 10 / scale;
+          slack = 10 / across;
         ctx.save();
         ctx.resetTransform();
         let found = null;
@@ -1736,7 +1903,7 @@
               near(f) &&
               ctx.isPointInStroke(
                 geoPath(f),
-                ((x - left) * 1000) / scale,
+                ((x - left) * 1000) / across,
                 ((y - top) * 1000) / scale,
               ),
           );
@@ -1913,6 +2080,8 @@
         c.restore();
       }
 
+      let moving = 0, printMap;
+      @@PRINT_JS@@
       function draw() {
         layout();
         const materialMap = year < D.politicalStart || layers["Vedic polities"] === false;
@@ -1926,6 +2095,10 @@
         const c = ctx,
           s = scale / 1000;
         c.setTransform(ratio, 0, 0, ratio, 0, 0);
+        if (atlasTheme.print) {
+          printMap ??= createPrintRenderer();
+          return printMap(c, s, materialMap);
+        }
         c.fillStyle = themed("#a1ced2", "#0a2233");
         c.fillRect(0, 0, width, height);
         const [west, south, east, north] = D.bounds;
@@ -2455,7 +2628,7 @@
             area(e) &&
             ctx.isPointInPath(
               path(e.shape),
-              ((x - left) * 1000) / scale,
+              ((x - left) * 1000) / across,
               ((y - top) * 1000) / scale,
               "evenodd",
             ),
@@ -2509,7 +2682,7 @@
           ">" +
           (x.year
             ? "<b>" + (x.approx ? "c. " : "") + yearLabel(x.year) + "</b>"
-            : '<i style="--c:' + (x.ink || color(x.id)) + '"></i>') +
+            : '<i style="--c:' + (atlasTheme.print ? tone(x.ink || color(x.id)).line : x.ink || color(x.id)) + '"></i>') +
           "<span>" +
           escapeText(x.name) +
           (x.setting && x.subtitle ? "<small>" + escapeText(x.subtitle) + "</small>" : "") +
@@ -2675,13 +2848,18 @@
         const outside = areas.filter((x) => x.context && inFrame(x))
           .filter((x, i, list) => list.findIndex((a) => a.id === x.id && a.ref === x.ref) === i);
         $("politicalKey").hidden = early;
+        $("courtsKey").hidden = layers["Group vassals by overlord"] && !layers["Internal borders"];
         $("earlyKey").hidden = !early;
         $("courtKey").hidden = !areas.some(x => x.status === "control");
         const alignments = areas.filter(x => x.members);
         const cadets = early ? areas.filter(x => x.setting && x.status.startsWith("vassal-of:")) : [];
         $("vassalKey").hidden = !cadets.length;
         $("groupKey").hidden = !alignments.length;
-        $("groupKey").innerHTML = alignments.map(x =>
+        $("groupKey").innerHTML = atlasTheme.print ? alignments.map(x =>
+          '<p><i style="border:1.5px dashed ' + tone(color(x.id)).edge +
+          ";background:" + tone(color(x.id)).faint + '"></i>' +
+          (x.status === "ascendancy" ? "Ascendancy" : "Coalition") + "</p>"
+        ).join("") : alignments.map(x =>
           (x.status === "ascendancy" ? "Ascendancy" : "Coalition") +
           '<span style="border:2px dashed ' + color(x.id) +
           ';background:color-mix(in srgb,' + color(x.id) + ' 32%,transparent)"></span>'
@@ -3502,7 +3680,7 @@
           layout();
           zoom = clamp(Math.min(view[3] / Math.max(3, (e - w) * 1.8), view[4] / Math.max(3, (n - so) * 1.8)), 1, 5);
           layout();
-          panX = (view[2] - (w + e) / 2) * scale;
+          panX = (view[2] - (w + e) / 2) * across;
           panY = ((so + n) / 2 - view[1]) * scale;
           geoFocus = x;
           draw();
@@ -3564,7 +3742,7 @@
                     ? 3.5
                     : 2;
               layout();
-              panX = (view[2] - lon) * scale;
+              panX = (view[2] - lon) * across;
               panY = (lat - view[1]) * scale;
             }
           }
@@ -3588,7 +3766,7 @@
       $("options").onclick = $("key").onclick = () =>
         show(
           "Map layers",
-          Object.entries(layers)
+          atlasTheme.picker() + Object.entries(layers)
             .filter(([k]) => early || k !== "Vedic polities")
             .map(
               ([k, v]) =>
@@ -3602,7 +3780,7 @@
             )
             .join("") +
             (D.gradeGuide ? '<button class="link" data-ref="' + escapeText(D.gradeGuide) + '">Evidence &amp; confidence →</button>' : "") +
-            "<h4>Sources</h4><p>Anumāna · Pramāṇa. Boundaries from GADM 4.1. Terrain, coasts and rivers from Natural Earth" + (D.rivers ? ". Named rivers from OpenStreetMap and Natural Earth" : "") + ".</p><h4>Shortcuts</h4><p>E for Notes and sources · Space to play · ← → one year · / search</p>",
+            "<h4>Sources</h4><p>Anumāna · Pramāṇa. Boundaries from GADM 4.1. Terrain from Natural Earth and Mapzen Terrain Tiles. Coasts and rivers from Natural Earth" + (D.rivers ? ". Named rivers from OpenStreetMap and Natural Earth" : "") + ".</p><h4>Shortcuts</h4><p>E for Notes and sources · Space to play · ← → one year · / search</p>",
         );
       let drag, frame;
       function redraw() {
@@ -3649,6 +3827,7 @@
             panX = drag.a + dx;
             panY = drag.b + dy;
             panning = true;
+            moving = performance.now();
             redraw();
           }
           return;
@@ -3686,7 +3865,7 @@
         if (drag && !drag.moved) {
           locationPoint = [
             (top - e.clientY) / scale,
-            (e.clientX - left) / scale,
+            (e.clientX - left) / across,
           ];
           const item = pick(e.clientX, e.clientY);
           if (!item?.geo && geoFocus) geoFocus = null;
@@ -3723,11 +3902,12 @@
       };
       function magnify(f, x = width / 2, y = height / 2) {
         const next = clamp(zoom * f, 0.35, 20);
-        const lon = (x - left) / scale,
+        const lon = (x - left) / across,
           lat = (top - y) / scale;
         zoom = next;
+        moving = performance.now();
         layout();
-        panX += x - left - lon * scale;
+        panX += x - left - lon * across;
         panY += y - top + lat * scale;
         tip.hidden = true;
         redraw();
@@ -3777,7 +3957,7 @@
               zoom = width > 760 ? 1.39 : 1.24;
               layout();
               const weight = Math.abs(e.pos[1] - view[2]) > 18 ? 1 : 0.63;
-              panX = (view[2] - e.pos[1]) * scale * weight;
+              panX = (view[2] - e.pos[1]) * across * weight;
               panY = (e.pos[0] - view[1]) * scale * weight;
             }
             showYear(e.year, e);
@@ -3858,6 +4038,14 @@
             'px"></i>',
         )
         .join("");
+      const spread = counts.map((_, i) =>
+        [1, 3, 4, 3, 1].reduce((sum, w, k) => sum + w * (counts[clamp(i + k - 2, 0, 159)] || 0), 0));
+      const peak = Math.max(...spread);
+      const crest = spread.map((n) => (20 - 20 * Math.sqrt(n / peak)).toFixed(2));
+      $("crest").innerHTML = '<path d="M0,20 L0,' + crest[0] +
+        crest.slice(1).map((y, i) =>
+          " Q" + (i + 0.5) + "," + crest[i] + " " + (i + 1) + "," + ((+crest[i] + +y) / 2).toFixed(2)).join("") +
+        " L160," + crest[159] + ' L160,20Z"/>';
       window.onkeydown = (e) => {
         if (
           panel.open ||
@@ -3884,10 +4072,29 @@
           showYear(year + dir || dir);
         }
       };
-      atlasTheme.mount(() => {
-        transition?.cancel();
-        fade.hidden = true;
-        draw();
+      const reliefKey = $("key").innerHTML;
+      function syncStyle() {
+        theme = themed("light", "dark");
+        P = inks[theme];
+        tones.clear();
+        geoInk = geographyPalette();
+        $("key").innerHTML = atlasTheme.print ? $("print-key").innerHTML : reliefKey;
+      }
+      syncStyle();
+      atlasTheme.mount((changed) => {
+        syncStyle();
+        if (changed) {
+          // Pan is stored in pixels. Carry the offset in degrees across
+          // changes in projection and available map width.
+          const dx = panX / across, dy = panY / scale;
+          layout();
+          panX = dx * across;
+          panY = dy * scale;
+        }
+        const focus = selected;
+        showYear(year, focusEvent);
+        selected = focus;
+        if (focus) draw();
       });
       window.onresize = size;
       if (/^#-?\d+$/.test(location.hash)) year = Number(location.hash.slice(1));

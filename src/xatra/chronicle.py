@@ -19,12 +19,15 @@ def pack(obj):
     return gzip.compress(raw.encode(), compresslevel=7, mtime=0)
 
 
-def export(data, articles, relief, output, *, split=False, terms=None, template=None, dark_relief=None):
+def export(data, articles, relief, output, *, split=False, terms=None,
+           template=None, dark_relief=None, print_relief=None, detail=None):
     """Write one offline HTML, or defer article download with split=True.
 
     A custom template string may use the same @@ placeholders for static atlases.
     Templates with @@THEME@@ include the atlas theme script. Pass a matching
     dark_relief WebP to enable the light/dark switch.
+    print_relief enables the Print renderer using data["basemap"] (bounds,
+    coast and streams). The optional finer tile covers basemap["detail"].
     Article values are trusted editorial HTML. Shape paths are in thousandths
     of a degree, x east and y south. Positions are [latitude, longitude].
     Periods use Xatra's inclusive start and exclusive end.
@@ -49,9 +52,15 @@ def export(data, articles, relief, output, *, split=False, terms=None, template=
             terms_url = "data:application/octet-stream;base64," + encode(blob)
     if template is None:
         template = (ROOT / "chronicle.html").read_text()
+        template = template.replace("@@PRINT_CSS@@", (ROOT / "chronicle-print.css").read_text())
+        template = template.replace("@@PRINT_JS@@", (ROOT / "chronicle-print.js").read_text())
     if "@@THEME@@" in template:
         theme = (ROOT / "chronicle-theme.js").read_text()
-        night = "data:image/webp;base64," + encode(Path(dark_relief).read_bytes()) if dark_relief else ""
+        def webp(path):
+            return "data:image/webp;base64," + encode(Path(path).read_bytes()) if path else ""
+
+        night = webp(dark_relief)
+        theme = theme.replace("@@PRINT@@", webp(print_relief)).replace("@@DETAIL@@", webp(detail))
         template = template.replace("@@THEME@@", theme.replace("@@NIGHT@@", night))
     result = (
         template.replace("@@TITLE@@", html.escape(data["title"]))

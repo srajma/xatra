@@ -30,7 +30,7 @@ packages = ["xatra"]
 package-dir = {"" = "src"}
 
 [tool.setuptools.package-data]
-xatra = ["icons/**/*", "*.html", "chronicle-theme.js", "*.woff2", "Lora-OFL.txt"]
+xatra = ["icons/**/*", "*.html", "chronicle-*.js", "chronicle-*.css", "*.woff2", "Lora-OFL.txt"]
 
 [dependency-groups]
 dev = [
