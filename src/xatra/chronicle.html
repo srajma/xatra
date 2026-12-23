@@ -3540,7 +3540,7 @@
       const fastPeriod = y => D.fastForward?.find(([a, b]) => a <= y && y < b);
       const soundtracks = @@SOUNDTRACKS@@;
       const music = $("music"), score = $("score");
-      let timer, muted = false, clockStart, loadedSpeed;
+      let timer, muted = false, clockStart, loadedSpeed, waitingSince;
 
       function musicIcon() {
         music.hidden = !soundtracks[$("speed").value];
@@ -3560,10 +3560,13 @@
       // and reset every seek to the beginning. Buffer just that MP3 locally.
       let download;
       async function bufferScore() {
-        score.pause();
+        // Release the streaming request before fetching the same URL.
+        const url = score.src;
+        score.removeAttribute("src");
+        score.load();
         const request = download = new AbortController();
         try {
-          const response = await fetch(score.src, { signal: request.signal });
+          const response = await fetch(url, { signal: request.signal });
           if (!response.ok) throw Error("Download failed");
           const blob = await response.blob();
           if (request.signal.aborted) return;
@@ -3576,6 +3579,13 @@
           if (request === download) download = null;
         }
       }
+      function needsBuffer() {
+        return score.readyState >= 1 && score.src.startsWith("http") &&
+          (!score.seekable.length || !score.seekable.end(0));
+      }
+      score.onloadedmetadata = () => {
+        if (!score.paused && needsBuffer()) bufferScore();
+      };
       function startScore() {
         const speed = $("speed").value;
         if (muted || !soundtracks[speed]) return;
@@ -3591,7 +3601,9 @@
           const track = soundtracks[speed];
           score.src = track.startsWith("data:") ? track : new URL(track, base).href;
         }
+        waitingSince = performance.now();
         if (download) return;
+        if (needsBuffer()) return bufferScore();
         score.currentTime = (performance.now() - clockStart) / 1000;
         score.play().catch(error => {
           if (loadedSpeed === speed) unavailable(error);
@@ -3646,8 +3658,7 @@
           scene();
           return;
         }
-        // A single elapsed-time clock for the map and its recording. Compute
-        // the offset even on a deep link into a fast interval.
+        // Compute the recording position even on a deep link into a fast interval.
         const interval = 1000 / Number($("speed").value);
         const nextYear = y => y === -1 ? 1 : y + 1;
         function duration(y) {
@@ -3658,8 +3669,29 @@
         for (let y = D.start; y < year; y = nextYear(y)) offset += duration(y);
         clockStart = performance.now() - offset;
         startScore();
+        let lastPosition;
         function step() {
-          const elapsed = performance.now() - clockStart;
+          const now = performance.now();
+          let elapsed = now - clockStart;
+          if (!muted && soundtracks[$("speed").value]) {
+            // Follow the audio device. Seeking the recording to fix a late
+            // paint or output latency repeatedly flushes its playback buffer.
+            if (score.ended && !download) {
+              showYear(D.end);
+              return pause();
+            }
+            elapsed = offset;
+            if (!download && !score.paused && !score.seeking && score.readyState >= 2) {
+              const position = score.currentTime * 1000;
+              if (position !== lastPosition) waitingSince = now;
+              lastPosition = position;
+              elapsed = Math.max(offset, position);
+            }
+            // If loading or playback stalls, keep the map usable in silence.
+            if (now - waitingSince > 5000) unavailable(Error("Audio stalled"));
+            // Keep the silent clock aligned for mute, retry and fallback.
+            clockStart = now - elapsed;
+          }
           let y = year;
           // Catch up in one redraw after an expensive frame.
           while (y < D.end && offset + duration(y) <= elapsed) {
@@ -3672,18 +3704,8 @@
           $("fast").hidden = !segment;
           if (segment)
             $("fast").textContent = "» " + Math.round(1000 / duration(year)) + " y/s";
-          // Recover after network stalls without waiting for audio to render a year.
-          const position = (performance.now() - clockStart) / 1000;
-          if (!score.paused && !score.seeking && score.readyState >= 3 &&
-              Math.abs(score.currentTime - position) > .15) {
-            const ranges = score.seekable;
-            if (ranges.length && ranges.end(ranges.length - 1) >= position)
-              score.currentTime = position;
-            else if (score.src.startsWith("http"))
-              bufferScore();
-          }
           const due = clockStart + offset + duration(year);
-          timer = setTimeout(step, segment ? 40 : Math.ceil(due - performance.now()));
+          timer = setTimeout(step, segment ? 40 : Math.max(10, Math.ceil(due - performance.now())));
         }
         step();
       }
