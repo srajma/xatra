@@ -307,6 +307,13 @@
       align-self: stretch;
       flex: none;
     }
+    .row.grouping i {
+      width: 25px;
+      height: 2px;
+      border-radius: 0;
+      background: repeating-linear-gradient(to right, var(--c) 0 6px, transparent 6px 9px);
+      align-self: center;
+    }
     .row b {
       font-size: 11px;
       color: var(--gold);
@@ -1122,6 +1129,7 @@
         cities = [],
         tracks = [];
       const guide = (x) =>
+        !!x.members ||
         x.status === "region" ||
         x.status === "sphere" ||
         x.status === "interpolated";
@@ -1146,6 +1154,7 @@
         "Group vassals by overlord": true,
         "Claims and disputes": true,
         ...(D.regions.some(x => x.status === "ascendancy") ? { "Wider ascendancy": true } : {}),
+        ...(D.regions.some(x => x.status === "alliance") ? { Alliances: true } : {}),
         "Revenue rights": true,
         "Interpolated territory": true,
         "Low confidence": true,
@@ -1157,7 +1166,8 @@
         x.status === "influence";
       const grade = (x) => x.confidence;
       const visible = (x) =>
-        (x.status !== "ascendancy" || layers["Wider ascendancy"]) &&
+        ((x.status !== "ascendancy" && !x.reach) || layers["Wider ascendancy"]) &&
+        (x.status !== "alliance" || layers.Alliances) &&
         (layers["Revenue rights"] || x.status !== "revenue") &&
         (layers["Interpolated territory"] || (!x.inferred && x.status !== "interpolated")) &&
         (x.culture ? layers.Archaeology : layers["Historical regions"] || x.status !== "region") &&
@@ -1713,6 +1723,14 @@
             vassal = x.status.startsWith("vassal");
           const ink = realmColor(x);
           c.fillStyle = ink;
+          // A political grouping shares the map with its constituent peoples.
+          // Lay the wash below their colours and draw the rim above them.
+          if (x.members) {
+            c.globalAlpha = 0.14;
+            c.fill(p, "evenodd");
+            c.globalAlpha = 1;
+            continue;
+          }
           const faint = grade(x) === "low";
           c.globalAlpha =
             x.status === "region"
@@ -1805,6 +1823,16 @@
           c.lineWidth = 0.52 / s;
           c.strokeStyle = "#fff1c491";
           c.stroke(p);
+        }
+        for (const x of areas) {
+          if (!x.members || (traceId && traceId !== x.id)) continue;
+          c.setLineDash([8 / s, 4 / s]);
+          c.lineWidth = 3.6 / s;
+          c.strokeStyle = "#241910a6";
+          c.stroke(path(x.shape));
+          c.lineWidth = 2 / s;
+          c.strokeStyle = color(x.id);
+          c.stroke(path(x.shape));
         }
         c.setLineDash([]);
         for (const x of areas)
@@ -1906,16 +1934,25 @@
                 : "600 ") +
             fontSize +
             "px Lora,serif";
-          const w = c.measureText(text).width;
-          if (!fits(x, y, w, fontSize)) {
+          // Reserve the two lines together for a proposed identification.
+          const stacked = e.setting && e.subtitle;
+          let w = c.measureText(text).width;
+          const h = stacked ? fontSize + 14 : fontSize;
+          if (stacked) {
+            c.save();
+            c.font = "500 10px Lora,serif";
+            w = Math.max(w, c.measureText(e.subtitle).width);
+            c.restore();
+          }
+          if (!fits(x, y, w, h)) {
             if (e.material && e.status) {
               // A small settlement area can have both a seat and an excavation.
               // Offer short offsets, favouring the centre line of the area.
-              const dy = fontSize + 4, dx = Math.min(22, w / 3);
+              const dy = h + 4, dx = Math.min(22, w / 3);
               const shifts = [[0, -dy], [0, dy], [dx, -dy], [-dx, -dy],
                 [dx, dy], [-dx, dy], [0, -dy * 1.5], [0, dy * 1.5],
                 [dx + 10, 0], [-dx - 10, 0]];
-              const offset = shifts.find(([u, v]) => fits(x + u, y + v, w, fontSize));
+              const offset = shifts.find(([u, v]) => fits(x + u, y + v, w, h));
               if (offset) {
                 x += offset[0];
                 y += offset[1];
@@ -1924,7 +1961,7 @@
                 // Use outside space at phone scale, with a leader back to the area.
                 const side = x > width / 2 ? 1 : -1;
                 const step = (w / 2 + 24) * side;
-                const rise = [0, -dy, dy, -2 * dy, 2 * dy].find(v => fits(x + step, y + v, w, fontSize));
+                const rise = [0, -dy, dy, -2 * dy, 2 * dy].find(v => fits(x + step, y + v, w, h));
                 if (rise === undefined) return false;
                 c.beginPath();
                 c.moveTo(x, y);
@@ -1961,6 +1998,7 @@
             y += dy;
             }
           }
+          if (stacked) y -= 7;
           c.lineJoin = "round";
           c.lineWidth = capital ? 2.4 : 3.2;
           c.strokeStyle = "#191b22ad";
@@ -1983,7 +2021,7 @@
             c.letterSpacing = "0px";
             const sy = y + fontSize / 2 + 8;
             const sw = c.measureText(e.subtitle).width;
-            if (fits(x, sy, sw, 10)) {
+            if (stacked || fits(x, sy, sw, 10)) {
               c.strokeText(e.subtitle, x, sy);
               c.fillText(e.subtitle, x, sy);
               hits.push([x, sy, 7, e, sw / 2]);
@@ -2028,9 +2066,10 @@
         // Prefer the selected people and current generation on crowded early maps.
         const focus = new Set(figures.filter(f => f.year === year).map(f => f.id));
         const labelPriority = e => e.culture ? 4 : !guide(e) ? 0 :
-          e.material && e.id === selected ? 1 : focus.has(e.id) ? 2 : 3;
+          e.material && e.id === selected ? 1 : focus.has(e.id) || (e.setting && e.subtitle) ? 2 : 3;
         if (layers.Names)
           for (const e of [...areas].sort((a, b) => labelPriority(a) - labelPriority(b))) {
+            if (e.members) continue;
             if (traceId && head(e) !== traceId) continue;
             if (e.context && e.status !== "occupation" &&
                 areas.some((a) => a.status === "occupation" && a.context) &&
@@ -2052,15 +2091,17 @@
             if (!e.setting && span < (e.context ? 14 : 17) && scale < 32 && e.id !== selected && e.status !== "occupation")
               continue;
             const size =
+              e.setting && e.subtitle ? 13 :
               e.material && scale < 34 ? 10 :
               e.status === "region" ? (e.material && scale >= 38 ? 13 : 11)
                 : clamp(Math.round(9 + span * 0.065), 11, 30);
-            const name = e.setting && scale < 72 && !(selected === e.id || focus.has(e.id)) ? e.name.split(" (")[0] : e.context && e.status === "occupation"
+            const name = e.setting && (e.subtitle || e.fullName) ? e.name :
+              e.setting && scale < 72 && !(selected === e.id || focus.has(e.id)) ? e.name.split(" (")[0] : e.context && e.status === "occupation"
               ? (D.names[e.id] || e.name)
               : scale >= 34 && !e.subtitle ? e.name : e.name.split(" (")[0];
             const text = size >= 18 ? name.toUpperCase() : name;
             if (label(e, text, size) ||
-                (name.includes(" (") && label(e, name.split(" (")[0], size)))
+                (!(e.setting && e.subtitle) && name.includes(" (") && label(e, name.split(" (")[0], size)))
               seen.add(e.id);
           }
         if (layers.Capitals)
@@ -2141,6 +2182,7 @@
             : '<i style="--c:' + color(x.id) + '"></i>') +
           "<span>" +
           escapeText(x.name) +
+          (x.setting && x.subtitle ? "<small>" + escapeText(x.subtitle) + "</small>" : "") +
           (sub ? "<small>" + escapeText(sub) + "</small>" : "") +
           "</span><em>›</em></button>"
         );
@@ -2217,6 +2259,7 @@
         const chapters = D.chapters.filter(active);
         function priority(x) {
           if (x.culture) return -4;
+          if (x.members) return -3.5;
           return (
             { region: -3, sphere: -2, interpolated: -1, revenue: 1, ascendancy: 2, occupation: 3 }[x.status] ??
             (contested(x) ? 1 : 0)
@@ -2297,7 +2340,8 @@
         $("politicalKey").hidden = early;
         $("earlyKey").hidden = !early;
         $("courtKey").hidden = !areas.some(x => x.status === "control");
-        $("reachKey").hidden = !areas.some((x) => x.status === "ascendancy");
+        const alignments = areas.filter(x => x.members);
+        $("reachKey").hidden = !areas.some((x) => !x.members && x.status === "ascendancy");
         $("revenueKey").hidden = !areas.some((x) => x.status === "revenue");
         $("settingKey").hidden = !areas.some(x => x.setting && !x.culture && x.status === "region");
         $("seatKey").hidden = !layers.Capitals || !seats.some(x => x.model);
@@ -2320,6 +2364,7 @@
             far ? "In " + D.title + " · " + baseTitle : chapters[0]?.summary,
           ) +
           "</p>" +
+          alignments.map(x => row(x, "", false, "grouping")).join("") +
           (feature ? row({ name: feature[2], ref: feature[3], id: feature[4].split(" ")[0] },
                           "Evidence & interpretation") : "") +
           (nearby.length ? "<h4>Nearest events</h4>" : "") +
@@ -2648,6 +2693,7 @@
           yearLabel(year),
           "<h2>" +
             escapeText(x.name) +
+            (x.setting && x.subtitle ? "<br><small>" + escapeText(x.subtitle) + "</small>" : "") +
             "</h2><p>" +
             escapeText(status(x)) +
             " · " +
@@ -2667,7 +2713,10 @@
             (D.gradeGuide ? '<button class="link" data-evidence="' +
               escapeText(x.id) + '">All territorial evidence →</button>' : "") +
             '<button data-local="1" class="link">History at this point →</button>' +
-            (x.status !== "region"
+            (x.members
+              ? "<h4>Grouped on this map</h4>" + D.regions.filter(a => active(a) && x.members.includes(a.id))
+                  .map(a => row(a, a.setting)).join("")
+              : x.status !== "region"
               ? '<button class="link" data-trace="' +
                 escapeText(head(x)) +
                 '">Trace ' +
@@ -2736,9 +2785,14 @@
         const matches = q ? searchIndex.filter(([name]) => name.includes(q)) : searchIndex;
         if (early && q) {
           const cutoff = D.earlyViews.at(-1)[0];
-          const priority = (x) =>
-            x.period && active(x) ? 0 : (x.year ?? x.period[0]) < cutoff ? 1 : 2;
-          matches.sort(([, a], [, b]) => priority(a) - priority(b));
+          // A short name such as Vaśa also occurs inside Turvaśa.
+          const priority = ([name, x]) => {
+            const earlyMatch = (x.year ?? x.period[0]) < cutoff;
+            const word = name.startsWith(q) || name.includes(" " + q);
+            if (!earlyMatch) return 4;
+            return (word ? 0 : 2) + (x.period && active(x) ? 0 : 1);
+          };
+          matches.sort((a, b) => priority(a) - priority(b));
         }
         for (const [name, x] of matches) {
           const key = [x.id, name, x.year || x.period[0]].join("/");
@@ -3100,6 +3154,7 @@
           if (item?.model || item?.material) {
             if (item.confidence === "low") layers["Low confidence"] = true;
             if (item.model) layers.Capitals = true;
+            if (item.members || item.reach) layers[item.status === "alliance" ? "Alliances" : "Wider ascendancy"] = true;
             if (item.status === "region") layers["Historical regions"] = true;
           }
           go(0, Number(y));
