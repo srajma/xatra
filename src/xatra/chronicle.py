@@ -20,7 +20,7 @@ def pack(obj):
 
 
 def export(data, articles, relief, output, *, split=False, terms=None,
-           template=None, dark_relief=None, print_relief=None, detail=None):
+           template=None, dark_relief=None, print_relief=None, detail=None, music=None):
     """Write one offline HTML, or defer article download with split=True.
 
     A custom template string may use the same @@ placeholders for static atlases.
@@ -28,6 +28,8 @@ def export(data, articles, relief, output, *, split=False, terms=None,
     dark_relief WebP to enable the light/dark switch.
     print_relief enables the Print renderer using data["basemap"] (bounds,
     coast and streams). The optional finer tile covers basemap["detail"].
+    music maps years per second to MP3 paths, each edited to the full
+    playback duration at that speed. Other modes repeat the longest edit.
     Article values are trusted editorial HTML. Shape paths are in thousandths
     of a degree, x east and y south. Positions are [latitude, longitude].
     Periods use Xatra's inclusive start and exclusive end.
@@ -50,10 +52,20 @@ def export(data, articles, relief, output, *, split=False, terms=None,
             (output.parent / terms_url).write_bytes(blob)
         else:
             terms_url = "data:application/octet-stream;base64," + encode(blob)
+    tracks = {}
+    for speed, path in (music or {}).items():
+        blob = Path(path).read_bytes()
+        if split:
+            name = f"music-{hashlib.sha256(blob).hexdigest()[:16]}.mp3"
+            (output.parent / name).write_bytes(blob)
+            tracks[speed] = name
+        else:
+            tracks[speed] = "data:audio/mpeg;base64," + encode(blob)
     if template is None:
         template = (ROOT / "chronicle.html").read_text()
         template = template.replace("@@PRINT_CSS@@", (ROOT / "chronicle-print.css").read_text())
         template = template.replace("@@PRINT_JS@@", (ROOT / "chronicle-print.js").read_text())
+        template = template.replace("@@MUSIC_JS@@", (ROOT / "chronicle-music.js").read_text())
     if "@@THEME@@" in template:
         theme = (ROOT / "chronicle-theme.js").read_text()
         def webp(path):
@@ -75,5 +87,6 @@ def export(data, articles, relief, output, *, split=False, terms=None,
         .replace("@@DATA@@", encode(pack(data)))
         .replace("@@ARTICLES@@", archive_url)
         .replace("@@TERMS@@", terms_url)
+        .replace("@@MUSIC@@", json.dumps(tracks))
     )
     output.write_text(result, encoding="utf-8")
