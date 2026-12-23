@@ -3684,15 +3684,26 @@
             timer = setTimeout(advance, 40);
             return;
           }
-          due = Math.max(due + interval, performance.now());
+          due += interval;
           timer = setTimeout(() => {
-            showYear(year === -1 ? 1 : year + 1);
+            // A busy frame can cost several years at 40 y/s. Paint the
+            // latest due year once instead of repeatedly rewinding music.
+            const now = performance.now();
+            let next = year === -1 ? 1 : year + 1;
+            while (due + interval <= now && next < D.end && !fastPeriod(next)) {
+              next = next === -1 ? 1 : next + 1;
+              due += interval;
+            }
+            showYear(next);
             step();
           }, due - performance.now());
         }
         step();
       }
       $("play").onclick = play;
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden && playing && soundtracks[speed.value]) pause();
+      });
       $("speed").onchange = () => {
         musicControl();
         if (playing) {
