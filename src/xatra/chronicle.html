@@ -22,17 +22,17 @@
       scrollbar-color: #8c907b transparent;
     }
     :root {
-      --gold: #f8ca80;
-      --cream: #fff6df;
-      --line: #f6e9bb35;
-      --base: #091a26;
-      --rail: clamp(265px, 24vw, 365px);
-      color-scheme: dark;
+      --accent: #a23e22;
+      --ink: #163b40;
+      --line: #294a472f;
+      --base: #faf7ed;
+      --rail: clamp(285px, 25vw, 390px);
+      color-scheme: light;
     }
     body {
       margin: 0;
       background: var(--base);
-      color: var(--cream);
+      color: var(--ink);
       font:
         14px/1.42 Arial,
         sans-serif;
@@ -43,7 +43,7 @@
     select {
       font: inherit;
       color: inherit;
-      accent-color: var(--gold);
+      accent-color: var(--accent);
     }
     button,
     select {
@@ -55,12 +55,12 @@
     button:hover,
     select:hover,
     a {
-      color: var(--gold);
+      color: var(--accent);
     }
     button:focus-visible,
     input:focus-visible,
     select:focus-visible {
-      outline: 2px solid var(--gold);
+      outline: 2px solid var(--accent);
       outline-offset: 1px;
     }
     svg {
@@ -83,26 +83,55 @@
     }
     #veil {
       pointer-events: none;
-      background:
-        linear-gradient(
-          90deg,
-          #061621 0%,
-          #061621f5 calc(var(--rail) - 60px),
-          transparent calc(var(--rail) + 115px)
-        ),
-        linear-gradient(0deg, #061621 0%, #061621d6 68px, transparent 155px),
-        radial-gradient(ellipse at center, transparent 50%, #05162575);
+      width: var(--rail);
+      background: var(--base);
     }
+    @media (min-width: 761px) {
+      #veil::before {
+        content: "";
+        position: absolute;
+        inset: 0 -1px 0 auto;
+        width: 1px;
+        background: var(--line);
+        box-shadow: 3px 0 16px 3px #18323018;
+      }
+      .brand {
+        position: relative;
+        padding-bottom: 20px;
+        border-bottom: 1px solid var(--line);
+      }
+      .brand::after {
+        content: "";
+        position: absolute;
+        bottom: -1px;
+        width: 28px;
+        height: 2px;
+        background: var(--accent);
+      }
+    }
+    nav, .bar {
+      box-shadow: 0 3px 12px #20373124;
+    }
+    .bar button + button {
+      background-image: linear-gradient(var(--line), var(--line));
+      background-size: 58% 1px;
+      background-position: top center;
+      background-repeat: no-repeat;
+    }
+    h1 { text-wrap: balance }
     aside {
       position: fixed;
-      left: 2.6vw;
+      left: 2vw;
       top: 4vh;
       width: calc(var(--rail) - 2vw);
-      bottom: 118px;
+      bottom: 94px;
       overflow: auto;
-      padding-right: 8px;
       mask-image: linear-gradient(black calc(100% - 12px), transparent);
       padding-bottom: 15px;
+    }
+    @media (min-width: 761px) {
+      aside > * { margin-right: 2vw }
+      #narrative { margin-right: 0; padding-right: 2vw }
     }
     .brand,
     .row,
@@ -120,11 +149,11 @@
         sans-serif;
       text-transform: uppercase;
       letter-spacing: 2px;
-      color: var(--gold);
+      color: var(--accent);
     }
     .brand {
       gap: 11px;
-      color: var(--gold);
+      color: var(--accent);
     }
     .brand svg {
       width: 34px;
@@ -147,19 +176,19 @@
         Consolas,
         monospace;
       letter-spacing: 0;
-      color: var(--cream);
+      color: var(--ink);
     }
     .xs-site a {
       color: inherit;
       text-decoration: none;
     }
     .xs-site a:hover {
-      color: var(--gold);
+      color: var(--accent);
       text-decoration: underline;
       text-underline-offset: 0.18em;
     }
     .xs-site span {
-      color: #9bb0b8;
+      color: #657571;
       font: 1rem/1.35 Georgia, serif;
     }
     #xs-maps {
@@ -173,13 +202,13 @@
         sans-serif;
       letter-spacing: 1.6px;
       text-transform: uppercase;
-      color: var(--gold);
+      color: var(--accent);
       text-align: left;
       white-space: nowrap;
     }
     #xs-maps:hover,
     #xs-maps[aria-expanded="true"] {
-      color: var(--cream);
+      color: var(--ink);
     }
     #xs-maps span {
       font-size: 11px;
@@ -194,22 +223,22 @@
       max-height: calc(100dvh - 80px);
       overflow: auto;
       padding: 5px;
-      background: #091d29f5;
+      background: #fffdf6fa;
       backdrop-filter: blur(12px);
       border: 1px solid var(--line);
       border-radius: 10px;
-      box-shadow: 0 12px 32px #020c14cc;
+      box-shadow: 0 12px 32px #203d4238;
     }
     #xs-menu a {
       display: block;
       padding: 9px 13px;
       border-radius: 7px;
       text-decoration: none;
-      color: var(--cream);
+      color: var(--ink);
     }
     #xs-menu a:hover {
-      background: #f6e9bb14;
-      color: var(--gold);
+      background: #214d490d;
+      color: var(--accent);
     }
     #xs-menu .xs-t {
       display: block;
@@ -219,14 +248,14 @@
       display: block;
       margin-top: 2px;
       font: 11.5px/1.3 Arial, sans-serif;
-      color: #a9bcc2;
+      color: #536763;
     }
     #xs-menu a[aria-current="page"] {
-      background: #f8ca8018;
-      box-shadow: inset 3px 0 var(--gold);
+      background: #ba502212;
+      box-shadow: inset 3px 0 var(--accent);
     }
     #xs-menu a[aria-current="page"] .xs-t {
-      color: var(--gold);
+      color: var(--accent);
     }
     #xs-menu .xs-old {
       margin-top: 4px;
@@ -237,23 +266,24 @@
         "SFMono-Regular",
         Consolas,
         monospace;
-      color: #9bb0b8;
+      color: #657571;
     }
     #date {
       font:
-        500 clamp(52px, 5.7vw, 96px)/1.12 Lora,
+        500 clamp(54px, 4.65vw, 76px)/1.12 Lora,
         serif;
       letter-spacing: -3px;
       display: block;
-      margin: 3.2vh 0 1vh;
+      margin: 2.4vh 0 1.2vh;
       font-variant-numeric: lining-nums;
     }
+    #date .circa { margin: 0 6px 0 0; font-style: italic }
     #date span {
       font:
         500 0.32em Lora,
         serif;
       letter-spacing: 1px;
-      color: var(--gold);
+      color: var(--accent);
       margin-left: 10px;
     }
     h1,
@@ -271,13 +301,13 @@
         serif;
     }
     h1 {
-      font-size: clamp(21px, 1.85vw, 34px);
+      font-size: clamp(21px, 1.72vw, 29px);
     }
     h3 {
       font-size: 18px;
     }
     p {
-      color: #c1cdd1;
+      color: #465b59;
       margin: 7px 0;
     }
     h4 {
@@ -314,9 +344,9 @@
       border-bottom: 1px solid var(--line);
     }
     .quarter[aria-pressed="true"] {
-      color: var(--gold);
+      color: var(--accent);
       background: #ffda9021;
-      box-shadow: inset 2px 0 var(--gold);
+      box-shadow: inset 2px 0 var(--accent);
     }
     .quarter b {
       padding-left: 4px;
@@ -348,13 +378,13 @@
     }
     .row b {
       font-size: 11px;
-      color: var(--gold);
-      font-weight: normal;
+      color: var(--accent);
+      font-weight: 500;
       min-width: 49px;
     }
     .row small,
     small {
-      color: #aac0c8;
+      color: #536863;
       font-size: 12px;
     }
     .row small {
@@ -365,12 +395,12 @@
     }
     .row em {
       font-style: normal;
-      color: #c5d4d9;
+      color: #526562;
       opacity: 0.65;
     }
     #more,
     .link {
-      color: var(--gold);
+      color: var(--accent);
       font-size: 12px;
       margin-top: 9px;
     }
@@ -380,10 +410,9 @@
       right: 2.3vw;
       top: 4vh;
       gap: 2px;
-      background: #071b27e8;
+      background: #fffdf6f5;
       border: 1px solid var(--line);
       border-radius: 9px;
-      box-shadow: 0 4px 16px #00142135;
     }
     nav button,
     .bar button,
@@ -398,7 +427,7 @@
     nav button:hover,
     .bar button:hover,
     .round:hover {
-      background: #ffffff15;
+      background: #9c3e1f0d;
     }
     .bar {
       top: calc(4vh + 60px);
@@ -410,8 +439,9 @@
       bottom: 106px;
       text-align: right;
       font-size: 11px;
-      color: #ebeee4;
-      text-shadow: 0 1px 3px black;
+      color: var(--ink);
+      border: 1px solid var(--line);
+      box-shadow: 0 3px 12px #2037311a;
     }
     #key span {
       display: inline-block;
@@ -419,34 +449,37 @@
       height: 9px;
       margin-left: 8px;
       background: #e0b471bd;
-      border: 1px solid #f6d289;
+      border: 1px solid #95582a;
     }
     #key span.dash {
       background: repeating-linear-gradient(
         120deg,
         transparent 0 3px,
-        #d5b88e 3px 4px
+        #95582a 3px 4px
       );
       border-style: dashed;
-    }
-    #key span.low {
-      opacity: 0.55;
     }
     footer {
       position: fixed;
       bottom: 0;
       left: 0;
       right: 0;
-      padding: 15px 2.6vw 24px;
+      padding: 16px 2vw;
+      --accent: #ffba78;
+      --line: #ffffff50;
+      color: #fffaf0;
+      background: #12383e;
+      color-scheme: dark;
       gap: 18px;
     }
     #play {
-      background: var(--gold);
-      color: #0b1a23;
+      background: var(--accent);
+      color: #12383e;
       border-radius: 50%;
       width: 47px;
       height: 47px;
     }
+    #play:hover { background: #ffcf95 }
     #play svg {
       fill: currentColor;
     }
@@ -474,7 +507,7 @@
       height: 3px;
       background: linear-gradient(
         to right,
-        var(--gold) var(--pct),
+        var(--accent) var(--pct),
         #dae6e35e var(--pct)
       );
     }
@@ -482,7 +515,7 @@
       appearance: none;
       width: 13px;
       height: 13px;
-      border: 2px solid var(--gold);
+      border: 2px solid var(--accent);
       background: #142836;
       border-radius: 50%;
       margin-top: -5px;
@@ -516,7 +549,7 @@
       background: #accbd06b;
     }
     #speed {
-      background: #132935;
+      background: #20464b;
       border: 1px solid var(--line);
       border-radius: 7px;
       padding: 6px;
@@ -530,24 +563,25 @@
       right: 0;
       bottom: calc(100% + 3px);
       white-space: nowrap;
-      color: var(--gold);
+      color: var(--accent);
       font-size: 11px;
       font-variant-numeric: tabular-nums;
     }
     #begin {
       display: flex;
       margin: 9px 0;
-      padding: 7px 11px;
+      padding: 9px 13px;
+      font-weight: 600;
       border: 1px solid var(--line);
       border-radius: 7px;
-      background: #0a1d2988;
-      color: var(--gold);
+      background: #fffdf6;
+      color: var(--accent);
       font-size: 13px;
     }
     #tip,
     dialog {
-      background: #0a1d29f7;
-      color: var(--cream);
+      background: #fffdf6;
+      color: var(--ink);
       border: 1px solid #c7bb955e;
       border-radius: 12px;
       box-shadow: 0 16px 70px #0005;
@@ -581,7 +615,7 @@
     dialog header {
       position: sticky;
       top: 0;
-      background: #0b202d;
+      background: #faf7ed;
       border-bottom: 1px solid var(--line);
       justify-content: space-between;
       padding: 5px 14px;
@@ -591,8 +625,19 @@
       padding: 18px 24px 24px;
     }
     #body .row {
-      border-bottom: 1px solid #ffffff12;
+      border-bottom: 1px solid var(--line);
       padding: 11px 0;
+    }
+    #body [data-layer] b {
+      text-align: center;
+      padding: 3px 8px;
+      border-radius: 12px;
+      color: #536663;
+      background: #eaeae2;
+    }
+    #body [data-layer][aria-pressed=true] b {
+      color: #15574e;
+      background: #d7eee3;
     }
     #body input {
       background: var(--base);
@@ -604,17 +649,17 @@
       font-size: 16px;
     }
     .reader #body input {
-      color: var(--cream);
-      caret-color: var(--cream);
+      color: var(--ink);
+      caret-color: var(--ink);
     }
-    .reader #body input::placeholder { color: #b4c8cf }
+    .reader #body input::placeholder { color: #60726e }
     dialog.reader {
       width: min(820px, 96vw);
       background: #f8f1dd;
       color: #192d32;
     }
     .reader header {
-      color: var(--cream);
+      color: var(--ink);
     }
     article {
       font:
@@ -730,13 +775,13 @@
       border-radius: 14px;
       border: 1px solid var(--line);
       font-size: 12px;
-      color: #c5d4d9;
-      background: #0d2534;
+      color: #526562;
+      background: #f6f2e7;
     }
     .comp-tabs button.on, .comp-pills button.on {
-      background: var(--gold);
-      color: #0b1a23;
-      border-color: var(--gold);
+      background: var(--accent);
+      color: #fffdf6;
+      border-color: var(--accent);
       font-weight: 600;
     }
     .round[hidden] { display: none }
@@ -801,7 +846,7 @@
       max-width: 48vw;
       font-size: 13px;
       border: 1px solid #ffd28a77;
-      background: #0d212ce8;
+      background: #12383ef5;
       color: #ffd28a;
       border-radius: 18px;
     }
@@ -818,11 +863,11 @@
         --rail: 0px;
       }
       #veil {
+        width: 100%;
         background: linear-gradient(
-          #051723ed,
-          transparent 23%,
-          transparent 65%,
-          #071923 87%
+          var(--base) 52px,
+          #faf7edee 115px,
+          transparent 175px
         );
       }
       aside {
@@ -863,10 +908,13 @@
       }
       #narrative {
         position: fixed;
-        bottom: 83px;
-        left: 16px;
-        right: 16px;
-        max-height: 16vh;
+        bottom: 79px;
+        left: 0;
+        right: 0;
+        padding: 6px 16px 10px;
+        background: var(--base);
+        border-top: 1px solid var(--line);
+        max-height: min(23vh, 185px);
         overflow: auto;
         pointer-events: auto;
       }
@@ -919,6 +967,11 @@
         margin-top: 4px;
       }
     }
+    @media (max-width: 360px) {
+      #full { width: 24px }
+      #prev, #next { width: 25px }
+      #speed { width: 48px }
+    }
     @media (max-height: 530px) {
       .brand,
       #key {
@@ -939,8 +992,9 @@
       }
       #narrative {
         max-height: 28vh;
-        bottom: 71px;
+        bottom: 67px;
         right: 55%;
+        padding: 4px 10px;
       }
     }
 
@@ -953,7 +1007,7 @@
       width: 25px;
       height: 25px;
       margin: -12.5px;
-      border: 2px solid #ffe496;
+      border: 2px solid #b54c1d;
       border-radius: 50%;
       box-shadow: 0 0 10px #ffab41;
       animation: ripple 1.7s ease-out infinite;
@@ -965,9 +1019,6 @@
       }
     }
     @media (max-width: 760px) {
-      #narrative {
-        max-height: 19vh;
-      }
       #narrative:has(.quarter) {
         max-height: min(22vh, 180px);
       }
@@ -1002,15 +1053,14 @@
       }
     }
     #key span.low {
-      opacity: 1;
-      background: radial-gradient(#f9e5bb 1px, transparent 1.2px) 0 0/4px 4px
+      background: radial-gradient(#95582a 1px, transparent 1.2px) 0 0/4px 4px
         #e0b47155;
     }
     #key {
-      background: #071b27b8;
-      padding: 8px 10px;
+      background: #fffdf6f2;
+      padding: 10px 14px;
       border-radius: 6px;
-      line-height: 1.6;
+      line-height: 1.8;
     }
   </style>
   <canvas id="map" aria-label="Political map"></canvas>
@@ -1056,13 +1106,13 @@
       <div id="groupKey" hidden></div>
       <div id="vassalKey" hidden>Cadet house <span style="border-style:dashed"></span></div>
       <div id="settingKey">Regional setting <span style="border-style:dotted;background:#e0b47166"></span></div>
-      <div id="seatKey">Proposed centre　<big style="color:#ffe397">○</big></div>
-      <div id="cultureKey">Material culture <span style="background:#82d6ca38;border:1px dashed #82d6ca"></span></div>
-      <div id="findKey">Excavation　<big style="color:#90f5ed">◆</big></div>
+      <div id="seatKey">Proposed centre　<big style="color:#94591c">○</big></div>
+      <div id="cultureKey">Material culture <span style="background:#82d6ca38;border:1px dashed #327c74"></span></div>
+      <div id="findKey">Excavation　<big style="color:#146061">◆</big></div>
     </div>
-    <div id="reachKey" hidden>Wider ascendancy <span style="border:1px dashed #fce1b0"></span></div>
-    <div id="revenueKey" hidden>Revenue rights <span style="background:repeating-linear-gradient(transparent 0 2px,#ffc679 2px 3px)"></span></div>
-    <div id="sitesKey" hidden>Excavation　<big style="color:#90f5ed">◆</big><br>Literary port　<big style="color:#ffd084">■</big></div>
+    <div id="reachKey" hidden>Wider ascendancy <span style="border:1px dashed #b27933"></span></div>
+    <div id="revenueKey" hidden>Revenue rights <span style="background:repeating-linear-gradient(transparent 0 2px,#995a17 2px 3px)"></span></div>
+    <div id="sitesKey" hidden>Excavation　<big style="color:#146061">◆</big><br>Literary port　<big style="color:#be5824">■</big></div>
   </button>
   <footer>
     <div class="inline" id="controls">
@@ -1483,10 +1533,10 @@
             );
             if (!pass) {
               c.lineWidth = (w + clamp(scale / 14, 0.8, 1.6)) / s;
-              c.strokeStyle = x.former ? "#0620295e" : "#061d29a0";
+              c.strokeStyle = x.former ? "#f6f7ee77" : "#fffbee9c";
             } else {
               c.lineWidth = w / s;
-              c.strokeStyle = hot ? "#e4f8ff" : x.former ? "#a9d7e6" : "#86cfee";
+              c.strokeStyle = hot ? "#00375f" : x.former ? "#6386a1" : "#237ba8";
             }
             c.stroke(geoPath(x));
           }
@@ -1534,7 +1584,7 @@
           c.rotate(a);
           c.lineJoin = "round";
           c.lineWidth = 3;
-          c.strokeStyle = "#0b1a24c0";
+          c.strokeStyle = "#fffbeddb";
           c.strokeText(text, 0, 0);
           c.fillStyle = ink;
           c.fillText(text, 0, 0);
@@ -1585,9 +1635,9 @@
               (px + d + w > width ? spots[1] : spots[0]);
             c.lineJoin = "round";
             c.lineWidth = 3;
-            c.strokeStyle = "#0b1a24d0";
+            c.strokeStyle = "#fffbeddb";
             c.strokeText(a.name, tx, ty);
-            c.fillStyle = "#ffc49a";
+            c.fillStyle = "#983708";
             c.fillText(a.name, tx, ty);
             hits.push([px, py, 7, x]);
           }
@@ -1613,7 +1663,7 @@
             geoLabel(
               c, x,
               x.name.toUpperCase() + (x.cert === "disputed" ? " ?" : ""),
-              x.rank === 1 ? 12 : 11, fits, labelLeft, "#f6deb0", "italic 600 ",
+              x.rank === 1 ? 12 : 11, fits, labelLeft, "#653c21", "italic 600 ",
             );
         }
         c.letterSpacing = "0.3px";
@@ -1624,8 +1674,8 @@
             x.name + (x.former ? " (old course)" : x.cert === "disputed" ? " ?" : "");
           const full = scale >= 52 && x.modern ? name + " · " + x.modern : name;
           const size = x.rank === 1 ? 13 : x.rank === 2 ? 12 : 11;
-          geoLabel(c, x, full, size, fits, labelLeft, "#bfe9fb", "italic 500 ") ||
-            (full !== name && geoLabel(c, x, name, size, fits, labelLeft, "#bfe9fb", "italic 500 "));
+          geoLabel(c, x, full, size, fits, labelLeft, "#065577", "italic 500 ") ||
+            (full !== name && geoLabel(c, x, name, size, fits, labelLeft, "#065577", "italic 500 "));
         }
         c.letterSpacing = "0px";
       }
@@ -1755,7 +1805,7 @@
         const c = ctx,
           s = scale / 1000;
         c.setTransform(ratio, 0, 0, ratio, 0, 0);
-        c.fillStyle = "#0a1f2f";
+        c.fillStyle = "#a1ced2";
         c.fillRect(0, 0, width, height);
         const [west, south, east, north] = D.bounds;
         c.drawImage(
@@ -1778,7 +1828,7 @@
           c.lineTo(east * 1000, -y * 1000);
         }
         c.lineWidth = 0.55 / s;
-        c.strokeStyle = "#fef9d31b";
+        c.strokeStyle = "#415c5822";
         c.stroke();
         c.lineJoin = "round";
         // Dim the background first so a claim or enclave cannot darken
@@ -1789,7 +1839,7 @@
         for (const x of paint) {
           if (!area(x)) continue;
           if (traceId && head(x) !== traceId) {
-            c.fillStyle = "#03152288";
+            c.fillStyle = "#f6f3e5a8";
             c.fill(path(x.shape), "evenodd");
             continue;
           }
@@ -1803,24 +1853,24 @@
           const faint = grade(x) === "low";
           c.globalAlpha =
             x.status === "region"
-              ? 0.55
+              ? 0.39
               : x.status === "ascendancy"
                 ? (faint ? 0.53 : 0.68)
               : disputed
                 ? (x.status === "revenue" ? 0.48 : faint ? 0.06 : 0.2)
                 : grade(x) === "low"
-                  ? 0.52
+                  ? 0.61
                   : grade(x) === "medium"
-                    ? 0.75
-                    : 0.9;
+                    ? 0.70
+                    : 0.82;
           if (x.culture) {
             c.save();
-            c.globalAlpha = materialMap ? 0.58 : 0.16;
+            c.globalAlpha = materialMap ? 0.54 : 0.17;
             c.fill(p, "evenodd");
-            c.globalAlpha = 0.8;
+            c.globalAlpha = 0.9;
             c.setLineDash([5 / s, 4 / s]);
-            c.strokeStyle = ink;
-            c.lineWidth = 1.3 / s;
+            c.strokeStyle = "#316a66";
+            c.lineWidth = 1.2 / s;
             c.stroke(p);
             c.restore();
             c.globalAlpha = 1;
@@ -1887,10 +1937,10 @@
             c.stroke(p);
           }
           c.lineWidth = (vassal ? 0.95 : 1.45) / s;
-          c.strokeStyle = disputed ? "#ffd9ab" : "#30221fc2";
+          c.strokeStyle = disputed ? "#765638" : "#4a3628bc";
           c.stroke(p);
           c.lineWidth = 0.52 / s;
-          c.strokeStyle = "#fff1c491";
+          c.strokeStyle = "#fff1c475";
           c.stroke(p);
         }
         for (const x of areas) {
@@ -1918,7 +1968,7 @@
               c.fill(path(x.shape));
             }
             c.lineWidth = (marked ? 3 : 2) / s;
-            c.strokeStyle = marked ? "#ffe099" : "#ffefbb";
+            c.strokeStyle = marked ? "#af3818" : "#17393b";
             c.stroke(path(x.shape));
           }
         c.restore();
@@ -1927,7 +1977,14 @@
         hits = [];
         const labelLeft = width <= 760
           ? 0 : $("narrative").getBoundingClientRect().right;
+        const labelTop = width <= 760 ? $("chapter").getBoundingClientRect().bottom : 0;
+        const labelBottom = (width <= 760 ? $("narrative") : document.querySelector("footer"))
+          .getBoundingClientRect().top;
         const occupied = [];
+        for (const control of document.querySelectorAll("nav, .bar, #key, #trace")) {
+          const r = control.getBoundingClientRect();
+          if (r.width) occupied.push([r.x + r.width / 2, r.y + r.height / 2, r.width, r.height]);
+        }
         const marching = new Set();
         for (const [, e] of tracks) {
           if (!e.proposed) continue;
@@ -1936,7 +1993,8 @@
           occupied.push([...point(e.points.at(-1)), tip, tip]);
         }
         function fits(x, y, w, h) {
-          if (x - w / 2 < labelLeft || x + w / 2 > width || y < 0 || y > height - 40)
+          if (x - w / 2 < labelLeft + 5 || x + w / 2 > width - 5 ||
+              y - h / 2 < labelTop + 4 || y + h / 2 > labelBottom - 4)
             return false;
           if (
             occupied.some(
@@ -1954,9 +2012,9 @@
         for (const [lat, lon, name] of D.seas) {
           const [x, y] = point([lat, lon]);
           c.font = "italic " + clamp(scale * 0.72, 11, 20) + "px Georgia";
-          c.fillStyle = "#b9d9e192";
+          c.fillStyle = "#185969bb";
           c.letterSpacing = "2px";
-          c.fillText(name, x, y);
+          if (fits(x, y, c.measureText(name).width, 15)) c.fillText(name, x, y);
         }
         c.letterSpacing = "0px";
         function dot(e, size, fill, stroke) {
@@ -1990,7 +2048,7 @@
         for (const e of cities) {
           if (materialMap && e.material) occupied.push([...point(pos(e)), 9, 9]);
           dot(e, e.symbol === "Fort" ? (scale > 55 ? 6 : 3) : e.symbol && e.symbol !== "Urban continuity" ? 4.2 : scale > 36 ? 2.6 : 1.9,
-            e.symbol === "Fort" ? "#fff1c8" : e.symbol === "Literary port" ? "#ffd084" : "#90f5ed", "#163c47");
+            e.symbol === "Fort" ? "#fff1c8" : e.symbol === "Literary port" ? "#ffd084" : "#166463", "#fffbef");
         }
         if (layers.Capitals)
           for (const e of seats) {
@@ -1998,14 +2056,14 @@
               dot(e, scale < 34 ? 3.5 : 5.5, "transparent", "#ffe397");
               const [x, y] = point(pos(e));
               occupied.push([x, y, 10, scale < 34 ? 5 : 10]);
-            } else dot(e, zoom > 2 ? 3 : 2, "#fff6ca", "#342119");
+            } else dot(e, zoom > 2 ? 3 : 2, "#602c1b", "#fff9ec");
           }
         for (const e of areas)
           if (!area(e)) dot(e, 4, realmColor(e), "#fff5d6");
         if (layers.Events)
           for (const e of events)
             if (e.year === year && e.pos) {
-              dot(e, 10, "#faad4733", "#ffcf71");
+              dot(e, 10, "#f3902733", "#b54c1d");
               dot(e, 4, "#fff4bc", "#983214");
               const [x, y] = point(e.pos);
               occupied.push([x, y, 18, 18]);
@@ -2014,7 +2072,7 @@
         function label(e, text, fontSize, capital = false, anchor = e) {
           let [x, y] = point(pos(anchor));
           if (capital || !area(e)) y += 12;
-          c.letterSpacing = fontSize >= 18 ? "2px" : "0.25px";
+          c.letterSpacing = fontSize >= 18 ? "1.6px" : "0.25px";
           c.font =
             (e.status === "region"
               ? "italic 500 "
@@ -2033,7 +2091,30 @@
             w = Math.max(w, c.measureText(e.subtitle).width);
             c.restore();
           }
-          if (!fits(x, y, w, h)) {
+          // On narrow homelands try to keep both ends of the name on
+          // its own colour, even when a proposed seat occupies the middle.
+          let placed = false;
+          if (!capital && vedicPolity(e) && area(e) && scale >= 34) {
+            c.save();
+            c.resetTransform();
+            const inside = (a, b) => c.isPointInPath(
+              path(e.shape), (a - left) / s, (b - top) / s, "evenodd",
+            );
+            for (const dy of [0, -h, h, -1.5 * h, 1.5 * h]) {
+              for (const dx of [0, -w / 3, w / 3, -w * 0.65, w * 0.65]) {
+                if ([-0.45, 0, 0.45].every(t => inside(x + dx + t * w, y + dy)) &&
+                    fits(x + dx, y + dy, w, h)) {
+                  x += dx;
+                  y += dy;
+                  placed = true;
+                  break;
+                }
+              }
+              if (placed) break;
+            }
+            c.restore();
+          }
+          if (!placed && !fits(x, y, w, h)) {
             if ((e.material || (e.culture && materialMap)) && e.status) {
               // A small settlement area can have both a seat and an excavation.
               // Offer short offsets, favouring the centre line of the area.
@@ -2072,7 +2153,7 @@
                 c.beginPath();
                 c.moveTo(x, y);
                 c.lineTo(x + 20 * side, y + rise);
-                c.strokeStyle = "#f5e6b990";
+                c.strokeStyle = "#31474699";
                 c.lineWidth = 1;
                 c.stroke();
                 x += step;
@@ -2114,21 +2195,18 @@
           }
           if (stacked) y -= 7;
           c.lineJoin = "round";
-          c.lineWidth = capital ? 2.4 : 3.2;
-          c.strokeStyle = "#191b22ad";
+          c.lineWidth = capital ? 2.6 : 3;
+          c.strokeStyle = "#fff8e4ba";
           c.fillStyle =
             e.kind === "Cities"
-              ? "#bcfff5"
-              : e.culture ? (materialMap ? "#fff8df" : "#a9eee1")
+              ? "#184c4d"
+              : e.culture ? (materialMap ? "#202e30" : "#235f5c")
               : e.status === "region"
-                ? "#f1e3bc"
+                ? "#564e3e"
                 : capital
-                  ? "#ffebba"
-                  : "#fff8df";
-          c.shadowColor = "#141621";
-          c.shadowBlur = 4;
+                  ? "#593524"
+                  : "#202e30";
           c.strokeText(text, x, y);
-          c.shadowBlur = 0;
           c.fillText(text, x, y);
           if (e.subtitle) {
             c.font = "500 " + Math.max(10, fontSize * 0.7) + "px Lora,serif";
@@ -2210,9 +2288,9 @@
             const size =
               e.culture && materialMap ? clamp(Math.round(10 + span * 0.032), 12, 18) :
               e.setting && e.subtitle ? 13 :
-              e.material && scale < 34 ? 10 :
+              e.material && scale < 34 ? 11 :
               e.status === "region" ? (e.material && scale >= 38 ? 13 : 11)
-                : clamp(Math.round(9 + span * 0.065), 11, 30);
+                : clamp(Math.round(10 + span * 0.067), 11, 30);
             const name = e.setting && (e.subtitle || e.fullName) ? e.name :
               e.setting && scale < 72 && !(selected === e.id || (scale >= 34 && focus.has(e.id))) ? e.name.split(" (")[0] : e.context && e.status === "occupation"
               ? (D.names[e.id] || e.name)
@@ -2440,7 +2518,7 @@
             b.rank - a.rank,
         );
         $("date").innerHTML =
-          (early ? "<span>c. </span>" : "") + Math.abs(year) + "<span>" + (year < 0 ? "BCE" : "CE") + "</span>";
+          (early ? "<span class=circa>c. </span>" : "") + Math.abs(year) + "<span>" + (year < 0 ? "BCE" : "CE") + "</span>";
         const baseTitle = chapters.map((x) => x.name).join(" · ");
         const far = D.regionalViews?.includes(views.indexOf(view));
         const inFrame = (x) =>
@@ -2546,7 +2624,7 @@
             ? (figures.length ? "<h4>Lineages</h4>" : "") + figures.slice(0, nearby.length > 1 ? 2 : 3)
                 .map((x, i) => row(x, x.realm, false, i ? "extra" : "")).join("") +
               '<button id="more">' + (beforePolities ? 'Sites &amp; dates' : 'Lineages &amp; events') + ' →</button>'
-            : (far
+            : (!rulers.length ? "" : far
             ? "<h4>Contemporary rulers in " + escapeText(D.title) + "</h4>"
             : "<h4>Rulers</h4>") +
           rulers
@@ -3364,6 +3442,7 @@
           } else panel.close();
         } else if (layer) {
           layers[layer] = !layers[layer];
+          a.setAttribute("aria-pressed", layers[layer]);
           a.lastElementChild.textContent = layers[layer] ? "On" : "Off";
           showYear(year);
         }
@@ -3379,7 +3458,7 @@
             .filter(([k]) => early || k !== "Vedic polities")
             .map(
               ([k, v]) =>
-                '<button class="row" data-layer="' +
+                '<button class="row" aria-pressed="' + v + '" data-layer="' +
                 k +
                 '"><span>' +
                 k +
