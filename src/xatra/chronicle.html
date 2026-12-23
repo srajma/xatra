@@ -525,6 +525,9 @@
     #pace {
       position: relative;
     }
+    footer button[hidden] {
+      display: none;
+    }
     #mute.muted {
       opacity: 0.62;
     }
@@ -3572,7 +3575,8 @@
         return t;
       }
       function timeToYear(sec, speed) {
-        let rem = Math.max(0, sec), cur = D.start;
+        // Absorb floating point error at exact boundaries (e.g. 9.6 s).
+        let rem = Math.max(0, sec) + 1e-9, cur = D.start;
         for (const [a, b, ms] of fastSegments) {
           if (a > cur) {
             const normalSec = yearStepCount(cur, a) / speed;
@@ -3592,7 +3596,7 @@
       const audioPool = new Map();
       let muted = false,
         activeAudio = null,
-        audioReadyForSync = false,
+        audioSession = null,
         audioFadeTimer = null,
         playBaseTime = 0,
         playBaseWall = 0,
@@ -3619,17 +3623,18 @@
       function stopAudio(fadeTail = false) {
         clearInterval(audioFadeTimer);
         audioFadeTimer = null;
-        audioReadyForSync = false;
+        audioSession?.abort();
+        audioSession = null;
         const a = activeAudio;
         if (!a) return;
         if (fadeTail && !muted && !a.paused) {
           const remaining = Number.isFinite(a.duration) ? Math.max(0, a.duration - a.currentTime) : 2.5;
-          const fadeMs = clamp(remaining * 1000, 600, 3000);
+          const fadeMs = clamp(remaining * 1000, 600, 4000);
           const startVol = a.volume || 1;
           const t0 = performance.now();
           audioFadeTimer = setInterval(() => {
             const p = Math.min(1, (performance.now() - t0) / fadeMs);
-            a.volume = Math.max(0, startVol * (1 - p));
+            a.volume = Math.max(0, startVol * (1 - p ** 3));
             if (p >= 1 || a.ended) {
               clearInterval(audioFadeTimer);
               audioFadeTimer = null;
@@ -3645,45 +3650,57 @@
         activeAudio = null;
       }
       function startAudio(speedKey) {
-        stopAudio(false);
+        stopAudio();
         const url = soundtrackUrls[speedKey];
-        if (!url || muted) return null;
+        if (!url || muted) return;
         let audio = audioPool.get(speedKey);
-        if (!audio) {
-          audio = new Audio();
-          audio.preload = "auto";
-          audio.src = url;
+        if (!audio || audio.error) {
+          if (audio?.src.startsWith("blob:")) URL.revokeObjectURL(audio.src);
+          audio = new Audio(url);
           audioPool.set(speedKey, audio);
         }
         activeAudio = audio;
-        audioReadyForSync = false;
-        audio.muted = false;
-        const seekToLive = () => {
-          if (activeAudio !== audio || !playing || muted) return;
-          const target = wallTrackTime();
-          const dur = Number.isFinite(audio.duration) ? audio.duration : target + 1;
-          const clamped = clamp(target, 0, Math.max(0, dur - 0.05));
-          if (Math.abs(audio.currentTime - clamped) > 0.15) {
-            try {
-              audio.currentTime = clamped;
-            } catch {}
-          }
-          audio.volume = 1;
-          audioReadyForSync = true;
-        };
-        if (audio.readyState >= 1) {
-          seekToLive();
-        } else {
-          audio.volume = wallTrackTime() > 0.25 ? 0 : 1;
-          const onMeta = () => {
-            audio.removeEventListener("loadedmetadata", onMeta);
-            seekToLive();
-          };
-          audio.addEventListener("loadedmetadata", onMeta);
+        audioSession = new AbortController();
+        const { signal } = audioSession;
+        const target = playBaseTime;
+        function unavailable(error) {
+          if (signal.aborted || error.name === "AbortError") return;
+          stopAudio();
+          muted = true;
+          syncMuteButton();
+          $("mute").title = "Soundtrack unavailable · Retry (M)";
         }
-        const p = audio.play();
-        if (p && p.catch) p.catch(() => {});
-        return audio;
+        // Some static servers ignore Range and silently reset every seek to 0.
+        // On those servers only, load the selected file as a seekable blob.
+        const needsBuffer = () => audio.src.startsWith("http") &&
+          (!audio.seekable.length || !audio.seekable.end(0));
+        async function bufferTrack() {
+          audio.pause();
+          audioPool.delete(speedKey);
+          audio.removeAttribute("src");
+          audio.load();
+          try {
+            const response = await fetch(url, { signal });
+            if (!response.ok) throw Error("Soundtrack download failed");
+            const blob = await response.blob();
+            if (signal.aborted) return;
+            audio.src = URL.createObjectURL(blob);
+            audioPool.set(speedKey, audio);
+            audio.currentTime = target;
+            await audio.play();
+          } catch (error) {
+            unavailable(error);
+          }
+        }
+        // Set the default playback position before play(), including when
+        // metadata is still loading. Never chase the wall clock with seeks.
+        audio.currentTime = target;
+        if (audio.readyState && needsBuffer()) return bufferTrack();
+        if (!audio.readyState)
+          audio.addEventListener("loadedmetadata", () => {
+            if (needsBuffer()) bufferTrack();
+          }, { once: true, signal });
+        audio.play().catch(unavailable);
       }
       function toggleMute() {
         if (!hasSoundtracks) return;
@@ -3692,6 +3709,8 @@
         if (muted) {
           stopAudio(false);
         } else if (playing && $("speed").value !== "tour") {
+          playBaseTime = wallTrackTime();
+          playBaseWall = performance.now();
           startAudio($("speed").value);
         }
       }
@@ -3704,9 +3723,10 @@
         current: () => activeAudio,
         muted: () => muted,
       };
-      let timer;
+      let timer, playbackFrame;
       function pause(naturalEnd = false) {
         clearTimeout(timer);
+        cancelAnimationFrame(playbackFrame);
         $("fast").hidden = true;
         stopAudio(naturalEnd);
         if (playing && location.protocol.startsWith("http"))
@@ -3751,7 +3771,7 @@
         playBaseTime = yearToTime(year, playSpeed);
         playBaseWall = performance.now();
         startAudio(speedKey);
-        let lastAudioTime = -1, lastAudioMoved = performance.now();
+        let lastAudioTime = -1, waitingSince = performance.now();
         function syncFastBadge(y) {
           const seg = fastPeriod(y);
           if (seg) {
@@ -3767,31 +3787,32 @@
           if (!playing) return;
           const now = performance.now();
           let t = wallTrackTime();
-          if (activeAudio && !muted && !activeAudio.paused && activeAudio.readyState >= 2 && audioReadyForSync) {
-            const at = activeAudio.currentTime;
-            if (at !== lastAudioTime) {
-              lastAudioTime = at;
-              lastAudioMoved = now;
+          if (activeAudio) {
+            const a = activeAudio;
+            if (a.readyState >= 2 && !a.paused && !a.seeking && a.currentTime !== lastAudioTime) {
+              t = lastAudioTime = a.currentTime;
+              waitingSince = now;
+            } else if (a.ended || a.error || now - waitingSince > 3000) {
+              // Keep silent playback available if sound stalls or is blocked.
+              stopAudio();
+              muted = true;
+              syncMuteButton();
+            } else {
+              t = playBaseTime;
             }
-            const audioAdvancing = now - lastAudioMoved < 450;
-            const drift = Math.abs(at - t);
-            if (audioAdvancing && drift < 0.75) {
-              t = at;
-              playBaseTime = at;
-              playBaseWall = now;
-            } else if (audioAdvancing && drift >= 0.75 && Number.isFinite(activeAudio.duration)) {
-              try {
-                activeAudio.currentTime = clamp(t, 0, Math.max(0, activeAudio.duration - 0.05));
-              } catch {}
-            }
+            playBaseTime = t;
+            playBaseWall = now;
+          } else {
+            lastAudioTime = -1;
+            waitingSince = now;
           }
           const next = timeToYear(t, playSpeed);
           if (next !== year) showYear(next);
           syncFastBadge(year);
           if (year >= D.end) return pause(true);
-          timer = setTimeout(tick, 20);
+          playbackFrame = requestAnimationFrame(tick);
         }
-        timer = setTimeout(tick, 20);
+        playbackFrame = requestAnimationFrame(tick);
       }
       $("play").onclick = play;
       $("speed").onchange = () => {
@@ -3799,7 +3820,7 @@
         if (playing) {
           pause();
           play();
-        }
+        } else stopAudio();
         $("speed").blur();
       };
       $("prev").onclick = () => {
@@ -3842,8 +3863,8 @@
         )
           return;
         if (e.key === "e" && D.companion) companionBrowser("overview");
-        if ((e.key === "m" || e.key === "M") && hasSoundtracks) toggleMute();
-        if (e.key === " ") {
+        if (!e.repeat && (e.key === "m" || e.key === "M") && hasSoundtracks) toggleMute();
+        if (e.key === " " && e.target !== $("mute")) {
           e.preventDefault();
           play();
         }
