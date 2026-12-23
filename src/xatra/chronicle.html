@@ -739,7 +739,7 @@
       border-color: var(--gold);
       font-weight: 600;
     }
-    .round[hidden] { display: none }
+    .round[hidden], #music[hidden] { display: none }
     .hdr-nav { display: flex; align-items: center; gap: 2px }
     article p {
       color: inherit;
@@ -903,8 +903,9 @@
         gap: 4px;
       }
       #speed {
-        max-width: 54px;
-        padding: 4px;
+        max-width: 66px;
+        padding: 4px 1px;
+        font-size: 12px;
       }
       #ticks {
         font-size: 9px;
@@ -1085,8 +1086,11 @@
         <option value="40">40 y/s</option>
       </select>
     </div>
+    <button id="music" hidden aria-label="Soundtrack"></button>
     <button id="full" title="Fullscreen"></button>
   </footer>
+  <audio id="score" preload="none"></audio>
+  <template id="soundtracks">@@SOUNDTRACKS@@</template>
   <button id="trace" hidden></button>
   <div id="tip" hidden></div>
   <dialog id="panel">
@@ -1353,7 +1357,7 @@
         map.width = width * ratio;
         map.height = height * ratio;
         draw();
-        const n = width < 760 ? 3 : width < 1050 ? 5 : 9;
+        const n = width < 380 ? 2 : width < 760 ? 3 : width < 1050 ? 5 : 9;
         $("ticks").innerHTML = Array.from({ length: n }, (_, i) => {
           const t = i / (n - 1),
             y =
@@ -3533,9 +3537,89 @@
       $("full").hidden = !document.fullscreenEnabled;
       // Only authored half-open windows accelerate. Scrubbing stays linear.
       const fastPeriod = y => D.fastForward?.find(([a, b]) => a <= y && y < b);
+      const soundtracks = JSON.parse($("soundtracks").content.textContent);
+      const score = $("score"), music = $("music"), speed = $("speed");
+      let muted = false, playRequest = 0;
+      function musicControl() {
+        music.hidden = !soundtracks[speed.value];
+        music.setAttribute("aria-pressed", String(!muted));
+        music.title = muted ? "Enable soundtrack" : "Mute soundtrack";
+        music.innerHTML = icon("M3 9H7L12 5V19L7 15H3Z " +
+          (muted ? "M16 10L21 15M21 10L16 15" : "M16 9Q19 12 16 15M19 6Q25 12 19 18"));
+      }
+      function scoreTime() {
+        // Replace ordinary years inside each fast window with its authored
+        // duration (also for starts partway through it). There is no year 0.
+        const rate = Number(speed.value);
+        let time = (year - D.start - (D.start < 0 && year > 0 ? 1 : 0)) / rate;
+        for (const [a, b, ms] of D.fastForward || []) {
+          time += clamp(year - a, 0, b - a) * (ms / 1000 / (b - a) - 1 / rate);
+        }
+        return Math.max(0, time);
+      }
+      function stopMusic() {
+        playRequest++;
+        score.pause();
+      }
+      function musicFailed(request) {
+        if (request !== playRequest) return;
+        muted = true;
+        musicControl();
+        music.title = "Retry soundtrack";
+      }
+      // Some static servers ignore Range. Chromium then reports only 0 as
+      // seekable. Cache that track as a local blob so year jumps still work.
+      score.onloadedmetadata = async () => {
+        if (score.paused || !score.src.startsWith("http") || !score.seekable.length ||
+            score.seekable.end(0) > 0) return;
+        const key = score.dataset.speed;
+        const url = score.src;
+        score.dataset.speed = "";
+        stopMusic();
+        const request = playRequest;
+        score.removeAttribute("src");
+        score.load();
+        try {
+          const response = await fetch(url);
+          if (!response.ok) throw Error("Score unavailable");
+          const blob = await response.blob();
+          if (request !== playRequest) return;
+          soundtracks[key] = URL.createObjectURL(blob);
+          startMusic();
+        } catch {
+          musicFailed(request);
+        }
+      };
+      function startMusic() {
+        const src = soundtracks[speed.value];
+        if (!playing || !src || muted) return;
+        const request = ++playRequest;
+        if (score.dataset.speed !== speed.value || score.error) {
+          score.dataset.speed = speed.value;
+          // The hosted page can be served without a trailing slash.
+          score.src = src.startsWith("data:") ? src :
+            new URL(src, new URL(articleUrl, document.baseURI)).href;
+        }
+        score.currentTime = scoreTime();
+        score.play().catch(() => musicFailed(request));
+      }
+      // The map remains the clock even if audio buffers or frames are slow.
+      score.onplaying = score.ontimeupdate = () => {
+        if (score.paused || score.seeking || !playing || muted) return;
+        const target = scoreTime();
+        if (Math.abs(score.currentTime - target) > 0.4) score.currentTime = target;
+      };
+      music.onclick = () => {
+        muted = !muted;
+        musicControl();
+        if (muted) stopMusic();
+        else startMusic();
+      };
+      musicControl();
       let timer;
       function pause() {
         clearTimeout(timer);
+        stopMusic();
         $("fast").hidden = true;
         if (playing && location.protocol.startsWith("http"))
           history.replaceState(null, "", "#" + year);
@@ -3573,6 +3657,7 @@
           scene();
           return;
         }
+        startMusic();
         // Schedule from elapsed time so rendering cost doesn't accumulate.
         let due = performance.now();
         const interval = 1000 / Number($("speed").value);
@@ -3609,6 +3694,7 @@
       }
       $("play").onclick = play;
       $("speed").onchange = () => {
+        musicControl();
         if (playing) {
           pause();
           play();
@@ -3651,7 +3737,8 @@
           e.ctrlKey ||
           e.metaKey ||
           e.altKey ||
-          e.target.tagName === "SELECT"
+          e.target.tagName === "SELECT" ||
+          (e.target === music && e.key === " ")
         )
           return;
         if (e.key === "e" && D.companion) companionBrowser("overview");
