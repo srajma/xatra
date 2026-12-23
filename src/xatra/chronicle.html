@@ -1952,6 +1952,8 @@
         ident = sheet({ willReadFrequently: true }),
         bloom = sheet();
       let owner = null, // which realm holds each pixel of the plate
+        depth, // and how far that pixel is from the realm's edge, in thirds
+        owners, // realm to the number that marks it
         moving = 0;
       const basemap = D.basemap || {};
       const coast = basemap.coast && new Path2D(basemap.coast);
@@ -2181,15 +2183,33 @@
         }
         bloom.c.putImageData(out, 0, 0);
         owner = who;
+        depth = away;
+        owners = index;
       }
-      const holder = (x, y) => {
+      const spot = (x, y) => {
         // The plate may lag behind the view for a moment during a gesture.
         const k = plate.scale / scale;
         const u = Math.round(plate.left + (x - left) * k),
           v = Math.round(plate.top + (y - top) * k);
         return u < 0 || v < 0 || u >= Math.round(width) || v >= Math.round(height)
-          ? 0 : owner[v * Math.round(width) + u];
+          ? -1 : v * Math.round(width) + u;
       };
+      const holder = (x, y) => owner[spot(x, y)] || 0;
+      // The roomiest place to letter a realm whose middle is out of view.
+      function clearing(e, w, h, [x0, y0, x1, y1]) {
+        const k = owners.get(realm(e)), step = 8, found = [];
+        if (!k) return;
+        // Keep the grid fixed to the land, so a name stays put while panning.
+        const from = (edge, origin) => edge + (((origin - edge) % step) + step) % step;
+        for (let y = from(y0 + h, top); y < y1 - h; y += step)
+          for (let x = from(x0 + w / 2 + 6, left); x < x1 - w / 2 - 6; x += step) {
+            const i = spot(x, y);
+            if (owner[i] === k && depth[i] > h * 2.4)
+              found.push([Math.min(depth[i], (x - x0 - w / 2) * 2, (x1 - x - w / 2) * 2, (y - y0) * 3), x, y]);
+          }
+        found.sort((a, b) => b[0] - a[0]);
+        return found.slice(0, 40).find(([, x, y]) => at(x, y).includes(e))?.slice(1);
+      }
 
       // Sea, relief and graticule. Kept while the view stays put, and drawn
       // straight to the map, less finely, while it moves.
@@ -2297,7 +2317,7 @@
           .map((id) => $(id).getBoundingClientRect())
           .filter((r) => r.width)
           .map((r) => [(r.left + r.right) / 2, (r.top + r.bottom) / 2, r.width, r.height]);
-        const labelTop = width <= 760 ? 124 : 4;
+        const labelTop = width <= 760 ? $("chapter").getBoundingClientRect().bottom + 4 : 4;
         const marching = new Set();
         for (const [, e] of tracks) {
           if (!e.proposed) continue;
@@ -2425,6 +2445,11 @@
               const extra = (0.62 * (b - a) - bare) / text.length;
               c.letterSpacing = clamp(fontSize * 0.1 + extra, fontSize * 0.1, fontSize * 0.42) + "px";
             }
+          }
+          if (!capital && area(e) && solid(e) && !guide(e) &&
+              (x < labelLeft || x > width || y < labelTop || y > height - 40)) {
+            const place = clearing(e, c.measureText(text).width, fontSize, [labelLeft, labelTop, width, height - 40]);
+            if (place) [x, y] = place;
           }
           // Reserve the two lines together for a proposed identification.
           const stacked = e.setting && e.subtitle;
