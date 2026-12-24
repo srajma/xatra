@@ -2247,7 +2247,7 @@
               : x.status === "ascendancy"
                 ? (faint ? 0.53 : 0.68)
               : disputed
-                ? (x.status === "revenue" ? 0.48 : faint ? 0.06 : 0.2)
+                ? (x.status === "revenue" ? 0.48 : x.over ? (faint ? 0.2 : 0.3) : faint ? 0.06 : 0.2)
                 : grade(x) === "low"
                   ? 0.61
                   : grade(x) === "medium"
@@ -2309,8 +2309,9 @@
             c.save();
             c.clip(p, "evenodd");
             c.strokeStyle = ink;
-            c.globalAlpha = faint ? 0.58 : 0.9;
-            c.lineWidth = (x.status === "influence" ? 3 : 1.7) / s;
+            // Overlays on the seats (the Naxal districts) hatch more boldly.
+            c.globalAlpha = x.over ? 1 : faint ? 0.58 : 0.9;
+            c.lineWidth = (x.status === "influence" ? 3 : x.over ? 2.4 : 1.7) / s;
             c.beginPath();
             if (x.status === "revenue") {
               for (let y = 0; y < height; y += 6) {
@@ -2321,6 +2322,7 @@
               c.moveTo((i - left) / s, (height - top) / s);
               c.lineTo((i + height - left) / s, -top / s);
             }
+            if (x.over) crossHatch(c, s, p);
             c.stroke();
             c.restore();
           }
@@ -2759,8 +2761,12 @@
         }
         for (const [a, b, radius, e, w] of hits)
           if (!w && e.kind === "Cities" && Math.hypot(a - x, b - y) < radius) return e;
+        // With seats shown, the seat under the pointer outranks territory
+        // names, rivers and ranges; markers and city names stay on top.
+        const seat = seatAt(x, y);
         for (let i = hits.length - 1; i >= 0; i--) {
           const [a, b, r, e, w] = hits[i];
+          if (seat && w && e.kind !== "Cities") continue;
           if (Math.abs(a - x) < (w || r) && Math.abs(b - y) < r) return e;
         }
         ctx.save();
@@ -2768,7 +2774,7 @@
         ctx.lineWidth = 12;
         const crossing = tracks.findLast(([p]) => ctx.isPointInStroke(p, x, y));
         ctx.restore();
-        return crossing?.[1] || pickGeography(x, y) || seatAt(x, y) || at(x, y)[0];
+        return crossing?.[1] || seat || pickGeography(x, y) || at(x, y)[0];
       }
       function row(x, sub = "", jump = false, extra = "") {
         return (
@@ -2853,13 +2859,23 @@
         const shape = poll.shapes[i];
         return shape.path ??= new Path2D(shape[2]);
       }
+      // [west, north, east, south] in path units. Outlines are relative
+      // ("M x,y l dx,dy …"), so the data carries each box.
       function seatBox(i) {
         const shape = poll.shapes[i];
+        if (shape[3]) return shape[3];
         if (!shape.box) {
-          const n = shape[2].match(/-?\d+/g).map(Number), b = [Infinity, Infinity, -Infinity, -Infinity];
-          for (let k = 0; k < n.length; k += 2) {
-            b[0] = Math.min(b[0], n[k]); b[2] = Math.max(b[2], n[k]);
-            b[1] = Math.min(b[1], n[k + 1]); b[3] = Math.max(b[3], n[k + 1]);
+          const b = [Infinity, Infinity, -Infinity, -Infinity];
+          let x = 0, y = 0;
+          for (const [, cmd, nums] of shape[2].matchAll(/([MmLlZz])([^MmLlZz]*)/g)) {
+            const n = nums.match(/-?\d+/g)?.map(Number) || [];
+            for (let k = 0; k + 1 < n.length; k += 2) {
+              const absolute = cmd === "M" || cmd === "L";
+              x = absolute ? n[k] : x + n[k];
+              y = absolute ? n[k + 1] : y + n[k + 1];
+              b[0] = Math.min(b[0], x); b[2] = Math.max(b[2], x);
+              b[1] = Math.min(b[1], y); b[3] = Math.max(b[3], y);
+            }
           }
           shape.box = b;
         }
@@ -2886,6 +2902,11 @@
         pollNow = now;
         pollBands = bands;
         tally();
+      }
+      // The party of the Union government this year, for land without a state assembly.
+      function unionParty() {
+        if (pollMode !== "ae" || !pollNow.length) return null;
+        return poll.national?.find(([a, b]) => a <= year && year < b)?.[2] ?? null;
       }
       function allied(e, party) {
         // A state's own alliance (or its absence) overrides the national one.
@@ -2919,9 +2940,24 @@
           top.map(([p, n]) => line(poll.parties[p][1], n, poll.parties[p][2])).join("") +
           (rest ? line("Others", rest, "#c9c3b4") : "");
       }
+      // Overlays on the seats (the Naxal districts) cross-hatch in both
+      // diagonals and keep a solid edge, unlike the one-way alliance stripes.
+      function crossHatch(c, s, p) {
+        for (let i = 0; i < width + height; i += 8) {
+          c.moveTo((i - left) / s, (height - top) / s);
+          c.lineTo((i - height - left) / s, -top / s);
+        }
+        c.stroke();
+        c.beginPath();
+        c.lineWidth *= 1.5;
+        c.globalAlpha = 1;
+        c.stroke(p);
+      }
       function stripe(c, s, inks) {
         // Diagonal bands in screen space, alternating the allies' colours.
-        c.lineWidth = 2.6 / s;
+        // One ink covers a third of the seat (bands 9 px apart are 6.4 px
+        // apart across), so a striped Janata seat reads two-thirds green.
+        c.lineWidth = 2.12 / s;
         for (let k = 0; k < inks.length; k++) {
           c.strokeStyle = inks[k];
           c.beginPath();
@@ -2958,6 +2994,23 @@
         c.setTransform(ratio, 0, 0, ratio, 0, 0);
         enter(c);
         c.lineJoin = "round";
+        const union = unionParty();
+        if (union != null) {
+          // Land with no state assembly takes the Union government's colour, lighter.
+          const land = new Path2D();
+          for (const x of areas)
+            if (pollCover.has(x.id) && area(x) && !contested(x)) land.addPath(path(x.shape));
+          c.globalAlpha = 0.5;
+          c.fillStyle = poll.parties[union][2];
+          c.fill(land, "evenodd");
+          const inks = pollBands.get(union + "|")?.[5];
+          if (inks?.length) {
+            c.save();
+            c.clip(land, "evenodd");
+            stripe(c, s, inks);
+            c.restore();
+          }
+        }
         c.globalAlpha = atlasTheme.print ? 0.92 : 0.86;
         for (const [ink, p] of pollDraw.fills) {
           c.fillStyle = ink;
@@ -2984,14 +3037,15 @@
             if (!x.over || !area(x)) continue;
             c.save();
             c.clip(path(x.shape), "evenodd");
-            c.globalAlpha = grade(x) === "low" ? 0.5 : 0.8;
+            c.globalAlpha = grade(x) === "low" ? 0.8 : 1;
             c.strokeStyle = color(x.color || x.id);
-            c.lineWidth = 1.7 / s;
+            c.lineWidth = 2.4 / s;
             c.beginPath();
             for (let i = -height; i < width; i += 8) {
               c.moveTo((i - left) / s, (height - top) / s);
               c.lineTo((i + height - left) / s, -top / s);
             }
+            crossHatch(c, s, path(x.shape));
             c.stroke();
             c.restore();
           }
@@ -4188,11 +4242,14 @@
         map.style.cursor = item ? "pointer" : "grab";
         tip.hidden = !item;
         if (item) {
+          const union = pollCover.has(item.id) ? unionParty() : null;
           tip.innerHTML = item.geo ? geoTip(item) : item.seat ? seatTip(item) :
             "<strong>" +
             escapeText(item.name) +
             "</strong>" +
-            (item.status || item.kind || item.model
+            (union != null
+              ? "<small>No state assembly · Union government: " + escapeText(poll.parties[union][0]) + "</small>"
+              : item.status || item.kind || item.model
               ? "<small>" +
                 escapeText(status(item)) +
                 "</small><p>" +
@@ -4321,8 +4378,11 @@
         music?.play($("speed").value, () => year);
         // Schedule from elapsed time so rendering cost doesn't accumulate.
         let due = performance.now();
-        const interval = 1000 / Number($("speed").value);
+        const speed = Number($("speed").value);
+        // D.pace lists [start, end, years per second] stretches that play no faster.
+        const pace = y => D.pace?.find(([a, b]) => a <= y && y < b);
         function step() {
+          const interval = 1000 / Math.min(speed, pace(year)?.[2] ?? speed);
           if (year >= D.end) return pause();
           const segment = fastPeriod(year);
           if (segment) {
@@ -4352,7 +4412,8 @@
             const late = Math.max(0, Math.floor((performance.now() - due) / interval));
             due += late * interval;
             const next = year + 1 + late;
-            const stop = D.fastForward?.find(([a]) => a > year)?.[0] ?? D.end;
+            const stop = Math.min(D.end, ...[...(D.fastForward || []), ...(D.pace || [])]
+              .flatMap(([a, b]) => [a, b]).filter((y) => y > year));
             showYear(Math.min(stop, year < 0 && next >= 0 ? next + 1 : next));
             step();
           }, due - performance.now());

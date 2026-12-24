@@ -30,6 +30,8 @@ def export(data, articles, relief, output, *, split=False, terms=None,
     coast and streams). The optional finer tile covers basemap["detail"].
     music maps years per second to MP3 paths, each edited to the full
     playback duration at that speed. Other modes repeat the longest edit.
+    An optional data["pace"] lists [start, end, years per second] stretches
+    that every faster speed slows down to (the edits must include them).
     An optional data["seats"] (constituency results, see chronicle.html) is
     packed apart and fetched with the first year that shows seats.
     Article values are trusted editorial HTML. Shape paths are in thousandths

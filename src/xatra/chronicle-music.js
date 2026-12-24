@@ -4,6 +4,10 @@
       // The soundtrack ends with the last year it was scored for.
       const end = D.musicEnd ?? D.end;
       let seconds = Math.max(0, years(Math.min(year, end), end)) / speed;
+      for (const [a, b, rate] of D.pace || []) {
+        const left = years(Math.max(year, a), Math.min(b, end));
+        if (rate < speed && left > 0) seconds += left * (1 / rate - 1 / speed);
+      }
       for (const [a, b, ms] of D.fastForward || []) {
         if (year >= b) continue;
         const left = years(Math.max(year, a), b);
