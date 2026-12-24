@@ -2073,15 +2073,43 @@
           b.lineJoin = "round";
           const edges = new Path2D();
           for (const x of parts) edges.addPath(path(x.shape));
+          // The outer half of the usual border; the neighbour draws the other half.
           b.strokeStyle = "#4a3628bc";
-          b.lineWidth = 3.2 / s;
+          b.lineWidth = 1.45 / s;
+          b.stroke(edges);
+          b.lineWidth = 0.52 / s;
+          b.strokeStyle = "#fff1c475";
           b.stroke(edges);
           b.globalCompositeOperation = "destination-out";
           for (const x of parts) b.fill(path(x.shape), "evenodd");
-          // Clear the antialiased seam between separately simplified neighbours.
-          b.lineWidth = 1.45 / s;
-          b.strokeStyle = "#000";
-          b.stroke(edges);
+          // Clear the antialiased seam where two pieces of the realm meet, and
+          // only there: erasing along the outer edge too would leave a gap
+          // between this outline and the neighbour's, a double line. Each piece,
+          // widened a little, adds half alpha; only where two overlap is the
+          // mask opaque, and squaring the alpha drops the single cover.
+          const seams = document.createElement("canvas");
+          seams.width = w;
+          seams.height = h;
+          const m = seams.getContext("2d");
+          m.setTransform(ratio * s, 0, 0, ratio * s, dx, dy);
+          m.lineJoin = "round";
+          m.lineWidth = 1.6 / s;
+          m.fillStyle = m.strokeStyle = "#000";
+          m.globalAlpha = 0.5;
+          m.globalCompositeOperation = "lighter";
+          for (const x of parts) {
+            const p = path(x.shape);
+            // Widened by half a border; inside, the piece's own pixels are
+            // already erased from the outline, so counting them twice is harmless.
+            m.fill(p, "evenodd");
+            m.stroke(p);
+          }
+          m.setTransform(1, 0, 0, 1, 0, 0);
+          m.globalAlpha = 1;
+          m.globalCompositeOperation = "destination-in";
+          for (let i = 0; i < 3; i++) m.drawImage(seams, 0, 0);
+          b.setTransform(1, 0, 0, 1, 0, 0);
+          b.drawImage(seams, 0, 0);
         }
         cache.set(key, canvas);
         c.save();
