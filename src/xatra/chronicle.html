@@ -2080,6 +2080,37 @@
         c.restore();
       }
 
+      // The pieces of one realm often overlap: a vassal inside its overlord's
+      // province, or two records of the same court. Paint each place once, or
+      // the translucent washes stack and the overlap reads as darker ground.
+      // fillOnce fills x except where the shapes in `painted` lie.
+      const solid = (x) => !x.members && !x.reach && !x.culture &&
+        (x.status === "control" || x.status === "occupation" ||
+         x.status === "interpolated" || x.status.startsWith("vassal-of:"));
+      function realmKey(x) {
+        if (!solid(x) && !(x.status === "ascendancy" && !x.members && !x.reach)) return null;
+        return layers["Group vassals by overlord"] ? head(x) : x.id;
+      }
+      function fillOnce(c, p, x, painted) {
+        const box = shapeBounds(x.shape);
+        const under = painted.filter((y) => {
+          const b = shapeBounds(y.shape);
+          return b[0] < box[2] && b[2] > box[0] && b[1] < box[3] && b[3] > box[1];
+        });
+        if (!under.length) return c.fill(p, "evenodd");
+        // Clip to the outside of each painted piece in turn (a frame around x
+        // plus the piece, even-odd), then fill once.
+        c.save();
+        for (const y of under) {
+          const outside = new Path2D();
+          outside.rect(box[0] - 1, box[1] - 1, box[2] - box[0] + 2, box[3] - box[1] + 2);
+          outside.addPath(path(y.shape));
+          c.clip(outside, "evenodd");
+        }
+        c.fill(p, "evenodd");
+        c.restore();
+      }
+
       let moving = 0, printMap;
       @@PRINT_JS@@
       function draw() {
@@ -2130,7 +2161,10 @@
         const paint = traceId
           ? [...areas].sort((a, b) => Number(head(a) === traceId) - Number(head(b) === traceId))
           : areas;
-        const borders = borderGroups(paint), nextCache = new Map();
+        const borders = borderGroups(paint), nextCache = new Map(), washed = new Map();
+        // A historical region or an outer sphere is background: where a ruler
+        // is mapped over it, show the ruler alone rather than a mixed tint.
+        const ruled = paint.filter((x) => area(x) && solid(x));
         for (const x of paint) {
           if (!area(x)) continue;
           if (traceId && head(x) !== traceId) {
@@ -2177,7 +2211,14 @@
             c.lineWidth = 0.45 / s;
             c.stroke(p);
           }
-          c.fill(p, "evenodd");
+          const realm = realmKey(x);
+          if ((x.status === "region" || x.status === "sphere") && !x.setting) fillOnce(c, p, x, ruled);
+          else if (realm === null) c.fill(p, "evenodd");
+          else {
+            if (!washed.has(realm)) washed.set(realm, []);
+            fillOnce(c, p, x, washed.get(realm));
+            washed.get(realm).push(x);
+          }
           if (x.status === "ascendancy" || (faint && !disputed && x.status !== "region" && !x.context)) {
             c.save();
             c.clip(p, "evenodd");
