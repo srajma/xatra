@@ -1108,6 +1108,13 @@
 @@PRINT_CSS@@
 </style>
 <style>
+#music[hidden] { display: none }
+#music[aria-pressed="true"] { color: var(--accent) }
+@media (max-width: 380px) {
+  #ticks span:nth-child(2) { display: none }
+  #prev, #next, #full { width: 25px }
+  #timeline { margin: 0 10px }
+}
 .map-style {
   display: flex;
   align-items: center;
@@ -1215,6 +1222,7 @@
         <option value="40">40 y/s</option>
       </select>
     </div>
+    <button id="music" hidden aria-label="Music"></button>
     <button id="full" title="Fullscreen"></button>
   </footer>
   <button id="trace" hidden></button>
@@ -1276,6 +1284,7 @@
       ).json();
     }
     @@THEME@@
+    @@MUSIC_JS@@
     Promise.all([
       unpack("data:application/octet-stream;base64,@@DATA@@"),
       atlasTheme.ready,
@@ -3967,9 +3976,12 @@
       $("full").hidden = !document.fullscreenEnabled;
       // Only authored half-open windows accelerate. Scrubbing stays linear.
       const fastPeriod = y => D.fastForward?.find(([a, b]) => a <= y && y < b);
+      const sceneMs = e => fastPeriod(e.year)?.[2] ?? Math.max(4300, e.name.length * 64);
+      const music = soundtrack(@@MUSIC@@, D, articleUrl, landmarks, sceneMs);
       let timer;
       function pause() {
         clearTimeout(timer);
+        music?.pause();
         $("fast").hidden = true;
         if (playing && location.protocol.startsWith("http"))
           history.replaceState(null, "", "#" + year);
@@ -4002,11 +4014,14 @@
               panY = (e.pos[0] - view[1]) * scale * weight;
             }
             showYear(e.year, e);
-            timer = setTimeout(scene, fastPeriod(e.year)?.[2] ?? Math.max(4300, e.name.length * 64));
+            music?.scene(i - 1);
+            timer = setTimeout(scene, sceneMs(e));
           }
           scene();
+          music?.play("tour", () => year);
           return;
         }
+        music?.play($("speed").value, () => year);
         // Schedule from elapsed time so rendering cost doesn't accumulate.
         let due = performance.now();
         const interval = 1000 / Number($("speed").value);
@@ -4033,14 +4048,23 @@
             timer = setTimeout(advance, 40);
             return;
           }
-          due = Math.max(due + interval, performance.now());
+          due += interval;
           timer = setTimeout(() => {
-            showYear(year === -1 ? 1 : year + 1);
+            // A dense frame can cost several ticks at 40 y/s. Catch up
+            // without jumping over the start of an authored interval.
+            const late = Math.max(0, Math.floor((performance.now() - due) / interval));
+            due += late * interval;
+            const next = year + 1 + late;
+            const stop = D.fastForward?.find(([a]) => a > year)?.[0] ?? D.end;
+            showYear(Math.min(stop, year < 0 && next >= 0 ? next + 1 : next));
             step();
           }, due - performance.now());
         }
         step();
       }
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden && playing) pause();
+      });
       $("play").onclick = play;
       $("speed").onchange = () => {
         if (playing) {
@@ -4093,7 +4117,7 @@
           e.ctrlKey ||
           e.metaKey ||
           e.altKey ||
-          (e.target.id === "theme" && e.key === " ") ||
+          (["theme", "music"].includes(e.target.id) && e.key === " ") ||
           e.target.tagName === "SELECT"
         )
           return;
