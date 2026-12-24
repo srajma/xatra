@@ -1108,12 +1108,88 @@
 @@PRINT_CSS@@
 </style>
 <style>
-#music[hidden] { display: none }
+#download[hidden], #music[hidden] { display: none }
 #music[aria-pressed="true"] { color: var(--accent) }
 @media (max-width: 380px) {
   #ticks span:nth-child(2) { display: none }
   #prev, #next, #full { width: 25px }
   #timeline { margin: 0 10px }
+}
+@media (max-width: 430px) {
+  footer:has(#download:not([hidden])) { gap: 2px }
+  footer:has(#download:not([hidden])) #ticks span:nth-child(2) { display: none }
+}
+@media (max-width: 360px) {
+  footer:has(#download:not([hidden])) :is(#download, #music, #full, #prev, #next) { width: 24px }
+}
+#panel:has(#video) { width: min(390px, 94vw) }
+#panel:has(#video) .hdr-nav { display: none }
+#video fieldset { padding: 0; border: 0; margin: 0 0 18px }
+#video legend { padding: 0; font-weight: 600; margin-bottom: 8px }
+#video label { cursor: pointer; display: flex; align-items: center }
+#video .rates { display: flex; gap: 6px }
+#video .rates label {
+  flex: 1;
+  justify-content: center;
+  font-weight: 600;
+  min-height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+#body #video .rates input { position: absolute; width: 1px; padding: 0; opacity: 0 }
+#video .rates label:has(:checked) {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--accent);
+}
+#video label:has(:focus-visible), #video a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+#video .switch {
+  min-height: 42px;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+#video .switch input {
+  appearance: none;
+  cursor: pointer;
+  width: 36px;
+  height: 21px;
+  border: 0;
+  padding: 3px;
+  margin: 0;
+  border-radius: 14px;
+  background: var(--muted, var(--soft));
+}
+#video .switch input::before {
+  content: "";
+  display: block;
+  background: var(--surface, var(--card));
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+}
+#video .switch input:checked { background: var(--accent) }
+#video .switch input:checked::before { transform: translateX(15px) }
+#video a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  background: var(--accent);
+  color: var(--surface, var(--card));
+  font-weight: 600;
+  padding: 12px;
+  border-radius: 8px;
+  text-decoration: none;
+}
+#video output {
+  display: block;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted, var(--soft));
+  margin-bottom: 12px;
 }
 .map-style {
   display: flex;
@@ -1223,11 +1299,12 @@
       </select>
     </div>
     <button id="music" hidden aria-label="Music"></button>
+    <button id="download" title="Download video" aria-haspopup="dialog" hidden></button>
     <button id="full" title="Fullscreen"></button>
   </footer>
   <button id="trace" hidden></button>
   <div id="tip" hidden></div>
-  <dialog id="panel">
+  <dialog id="panel" aria-labelledby="heading">
     <header class="inline">
       <div class="hdr-nav">
         <button class="round" id="back" title="Back"></button>
@@ -1260,6 +1337,7 @@
       plus: "M4 12H20 M12 4V20",
       minus: "M4 12H20",
       home: "M3 12L12 3 21 12 M6 10V21H18V10",
+      download: "M12 3V15 M7 10L12 15 17 10 M4 15V20H20V15",
       full: "M3 9V3H9 M15 3H21V9 M3 15V21H9 M15 21H21V15",
       close: "M5 5L19 19 M19 5L5 19",
       back: "M20 12H4 M11 5L4 12 11 19",
@@ -1631,7 +1709,15 @@
         tip.hidden = true;
         showYear(y);
       }
+      // A batch renderer supplies its own camera and caption area.
+      let shot;
       function layout() {
+        if (shot) {
+          across = scale = (height - shot.footer) / shot.span;
+          left = width / 2 - shot.lon * scale;
+          top = (height - shot.footer) / 2 + shot.lat * scale;
+          return;
+        }
         const mobile = width <= 760;
         const margin = mobile ? 0 : $("narrative").getBoundingClientRect().right;
         const h = height - (mobile ? 218 : 88);
@@ -2376,13 +2462,13 @@
         geoLayer(c);
         drawRoutes(c);
         hits = [];
-        const labelLeft = width <= 760
+        const labelLeft = shot || width <= 760
           ? 0 : $("narrative").getBoundingClientRect().right;
         const labelTop = width <= 760 ? $("chapter").getBoundingClientRect().bottom : 0;
-        const labelBottom = (width <= 760 ? $("narrative") : document.querySelector("footer"))
+        const labelBottom = shot ? height - shot.footer : (width <= 760 ? $("narrative") : document.querySelector("footer"))
           .getBoundingClientRect().top;
         const occupied = [];
-        for (const control of document.querySelectorAll("nav, .bar, #key, #trace")) {
+        if (!shot) for (const control of document.querySelectorAll("nav, .bar, #key, #trace")) {
           const r = control.getBoundingClientRect();
           if (r.width) occupied.push([r.x + r.width / 2, r.y + r.height / 2, r.width, r.height]);
         }
@@ -2918,6 +3004,10 @@
             Math.abs(a.year - year) - Math.abs(b.year - year) ||
             b.rank - a.rank,
         );
+        if (shot) {
+          if (!reuse || shot.moving) draw();
+          return chapters.map(x => x.name).join(" · ");
+        }
         $("date").innerHTML =
           (early ? "<span class=circa>c. </span>" : "") + Math.abs(year) + "<span>" + (year < 0 ? "BCE" : "CE") + "</span>";
         const baseTitle = chapters.map((x) => x.name).join(" · ");
@@ -3857,6 +3947,41 @@
       $("companion").hidden = !D.companion;
       $("companion").onclick = () => companionBrowser("overview");
       $("compHome").onclick = () => companionBrowser("overview");
+      if (D.video) {
+        $("download").hidden = false;
+        $("download").onclick = () => {
+          // The files always start at the beginning, with the original atlas
+          // defaults. Keep the form independent of the current map and player.
+          const names = ["Rivers", "Mountains", "Cities"];
+          show("Download video", `
+            <form id="video">
+              <fieldset><legend>Speed</legend>
+                <div class="rates">${[5, 15, 40].map(n =>
+                  `<label><input type="radio" name="rate" value="${n}" ${n === 5 ? "checked" : ""}>${n} y/s</label>`
+                ).join("")}</div>
+              </fieldset>
+              <fieldset><legend>Layers</legend>
+                ${names.map(name =>
+                  `<label class="switch">${name}<input type="checkbox" name="${name}" ${name === "Cities" ? "checked" : ""}></label>`
+                ).join("")}
+              </fieldset>
+              <output></output>
+              <a download>${icon(icons.download)}Download MP4</a>
+            </form>`);
+          const form = $("video");
+          form.onchange = () => {
+            const speed = Number(form.elements.rate.value);
+            const suffix = names.filter(k => form.elements[k].checked)
+              .map(k => "-" + k.toLowerCase()).join("");
+            form.querySelector("a").href = D.video.prefix + speed + "y" + suffix + ".mp4";
+            const sec = Math.round(secondsLeft(D, D.start, speed) + D.video.hold);
+            form.querySelector("output").value =
+              Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0") + " · 1080p · Silent";
+          };
+          form.onchange();
+          form.querySelector(":checked").focus();
+        };
+      }
       $("options").onclick = $("key").onclick = () =>
         show(
           "Map layers",
@@ -4161,7 +4286,7 @@
           e.ctrlKey ||
           e.metaKey ||
           e.altKey ||
-          (["theme", "music"].includes(e.target.id) && e.key === " ") ||
+          (["theme", "music", "download"].includes(e.target.id) && e.key === " ") ||
           e.target.tagName === "SELECT"
         )
           return;
@@ -4190,6 +4315,22 @@
         $("key").innerHTML = atlasTheme.print ? $("print-key").innerHTML : reliefKey;
       }
       syncStyle();
+      // Headless builds use the same layer filters, label placement and
+      // borders as playback, independently of the browser's clock.
+      if (window.xatraRender) {
+        playing = true;
+        for (const f of D.figures || []) {
+          changes.add(f.year);
+          changes.add(f.year + 1);
+        }
+        ({ width, height, ratio } = window.xatraRender);
+        map.width = width * ratio;
+        map.height = height * ratio;
+        return window.xatraRender.render(D, map, layers, (y, camera) => {
+          shot = camera;
+          return showYear(y);
+        });
+      }
       atlasTheme.mount((changed) => {
         syncStyle();
         if (changed) {
