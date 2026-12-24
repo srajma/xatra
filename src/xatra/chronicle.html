@@ -2009,13 +2009,14 @@
       const grain = ctx.createPattern(stipple, "repeat");
       // Only political holdings share an outline. Claims, cultural distributions,
       // fiscal rights and other overlays keep their independent line styles.
+      const holding = (x) => x.status === "control" || x.status === "interpolated" ||
+        x.status.startsWith("vassal-of:");
       function borderGroups(paint) {
         const groups = new Map(), membership = new Map();
         if (layers["Internal borders"]) return membership;
         for (const x of paint) {
           if (!area(x) || x.members || x.reach || x.culture ||
-              !(x.status === "control" || x.status === "occupation" ||
-                x.status === "interpolated" || x.status.startsWith("vassal-of:"))) continue;
+              !(holding(x) || x.status === "occupation")) continue;
           const ruler = head(x);
           if (traceId && ruler !== traceId) continue;
           const id = layers["Group vassals by overlord"] ? ruler : x.id;
@@ -2140,8 +2141,18 @@
           ? [...areas].sort((a, b) => Number(head(a) === traceId) - Number(head(b) === traceId))
           : areas;
         const borders = borderGroups(paint), nextCache = new Map();
+        // Each political wash starts on the same relief. A guide, an imperial
+        // extent and several vassals can cover the same land. As in Print's
+        // opaque fills, only the top holding sets its colour and confidence.
+        // Leave claims, occupations and other overlays translucent.
+        let ground;
         for (const x of paint) {
           if (!area(x)) continue;
+          if (!ground && !x.culture) {
+            // Cultures precede the political layers and remain visible below them.
+            ground = c.createPattern(map, "no-repeat");
+            ground.setTransform(c.getTransform().inverse());
+          }
           if (traceId && head(x) !== traceId) {
             c.fillStyle = themed("#f6f3e5a8", "#051726ab");
             c.fill(path(x.shape), "evenodd");
@@ -2150,6 +2161,10 @@
           const p = path(x.shape),
             disputed = contested(x) || x.status === "revenue",
             vassal = x.status.startsWith("vassal");
+          if (holding(x) && !x.members && !x.reach && !x.culture) {
+            c.fillStyle = ground;
+            c.fill(p, "evenodd");
+          }
           const ink = realmColor(x);
           c.fillStyle = ink;
           // A reach-only locator shares its group's continuous fill.
