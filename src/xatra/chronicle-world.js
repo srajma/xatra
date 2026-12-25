@@ -467,7 +467,8 @@ function createWorld() {
     place = best || "world";
     return place;
   }
-  const timeline = [...D.events].sort((a, b) => a.year - b.year || b.rank - a.rank);
+  // An event told by two polities is shown once.
+  const timeline = D.events.filter((e) => !e.twin).sort((a, b) => a.year - b.year || b.rank - a.rank);
   // Events worth naming at this zoom, nearest in time first.
   function events() {
     const rank = place === "world" ? 4 : scale < 14 ? 3 : scale < 30 ? 2 : 1;

@@ -3135,7 +3135,7 @@
         transition = null;
       const reduced = matchMedia("(prefers-reduced-motion: reduce)");
       const landmarks = D.events
-        .filter((e) => e.rank >= (D.world ? 4 : 3) && (!D.world || (e.pos && !e.approx)))
+        .filter((e) => e.rank >= (D.world ? 4 : 3) && (!D.world || (e.pos && !e.approx && !e.twin)))
         .sort((a, b) => a.year - b.year);
       const fade = $("fade");
       function dissolve(ms) {
