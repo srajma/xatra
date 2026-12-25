@@ -2868,7 +2868,7 @@
         function label(e, text, fontSize, capital = false, anchor = e) {
           let [x, y] = point(pos(anchor));
           // A state named after its town needs the name once.
-          if (world && written.some(([t, u, v]) => t === text.toLowerCase() && Math.hypot(x - u, y - v) < 70)) return true;
+          if (world && written.some(([t, u, v]) => t === normalize(text) && Math.hypot(x - u, y - v) < 90)) return true;
           if (capital || !area(e)) y += 12;
           c.letterSpacing = fontSize >= 18 ? "1.6px" : "0.25px";
           c.font =
@@ -3019,7 +3019,7 @@
             }
           }
           hits.push([x, y, fontSize / 2 + 2, e, w / 2]);
-          written.push([text.toLowerCase(), x, y]);
+          written.push([normalize(text), x, y]);
           return true;
         }
         // Composed empires need a label over the centre of their holdings.
@@ -3059,7 +3059,7 @@
         // Prefer the selected people and current generation on crowded early maps.
         const focus = new Set(figures.filter(f => f.year === year).map(f => f.id));
         const featured = new Set(quarters.flatMap(q => q.places));
-        const labelPriority = e => e.culture ? 4 :
+        const labelPriority = e => e.culture || world?.folk(e) ? 4 :
           e.setting && (e.id === selected || quarter?.places.includes(e.id)) ? 0 :
           featured.has(e.id) ? 0.5 :
           e.setting && (marching.has(e.id) || focus.has(e.id) || e.subtitle) ? 1 : guide(e) ? 3 : 2;
@@ -3087,6 +3087,7 @@
             if (!e.setting && span < (e.context ? 14 : 17) && scale < 32 && e.id !== selected && e.status !== "occupation")
               continue;
             const size =
+              world?.folk(e) ? world.folkSize(span) :
               e.culture && materialMap ? clamp(Math.round(10 + span * 0.032), 12, 18) :
               e.setting && e.subtitle ? 13 :
               e.material && scale < 34 ? 11 :
@@ -4666,6 +4667,7 @@
           // Keep the search panel open when replacing it with a reading.
           // Its asynchronous close event would cancel a pending article load.
           if (!id) {
+            if (world && (item?.points || item?.pos)) world.find(item);
             showYear(Number(y));
             if (item?.approx && item.ref) read(item.ref);
             else panel.close();

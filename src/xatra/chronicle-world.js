@@ -241,6 +241,8 @@ function createWorld() {
   // -- one year's picture: fills by colour, border lines by what they part
   const sideA = new Int32Array(lineCount).fill(-1), sideB = new Int32Array(lineCount).fill(-1);
   const folk = (x) => x.status === "people";
+  // Peoples and cultures are named small, so that states stand out.
+  const folkSize = (span) => clamp(Math.round(9 + span * 0.011), 11, 13);
   const realm = (x) => (layers["Group vassals by overlord"] && !folk(x) ? head(x) : x.id);
   let scene = null;
   function compose() {
@@ -634,7 +636,7 @@ function createWorld() {
     for (const { id, x, people, span, all, inner } of order) {
       if (done.has(id) || (great && (people || span < (whole ? 44 : 110)))) continue;
       if ((outlined.get(id) || 0) > all && scale < 24) continue;
-      const size = people ? clamp(Math.round(9 + span * 0.02), 11, 13) : clamp(Math.round(9.5 + span * 0.052), 11, 28);
+      const size = people ? folkSize(span / 0.55) : clamp(Math.round(9.5 + span * 0.052), 11, 28);
       const name = (x.id === id ? x.name : called(id) || x.name).split(" (")[0], text = size >= 18 ? name.toUpperCase() : name;
       // A realm of many parts is named on the one nearest its middle.
       let anchors = [x];
@@ -753,6 +755,7 @@ function createWorld() {
     zoom = clamp(want / scale, ...limits());
     layoutNow();
     aim(lat, (w + e) / 2);
+    layoutNow();
   }
   function find(x) {
     if (x.shape != null && area(x)) {
@@ -780,7 +783,7 @@ function createWorld() {
   }
 
   const world = {
-    fresh: 0, first, arc, path, bounds, onView, ground, graticule, paint, printLines, drawRivers, locate, events, rulers, letter, capitals, towns, paths,
+    fresh: 0, first, arc, path, bounds, onView, ground, graticule, paint, printLines, drawRivers, locate, events, rulers, letter, folk, folkSize, capitals, towns, paths,
     covering, near, rank, find, visit, limits, rest, gloss, layout, middle, folkInk, FAINT,
     // Outlined land, whose names follow the India Atlas's own rules.
     outlined: () => areas.filter((x) => !arc(x) && (!area(x) || (!far() && onView(x)))),
