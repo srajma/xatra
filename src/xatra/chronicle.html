@@ -3372,7 +3372,7 @@
         for (const e of polls) for (const s of e.seats) counts.set(s[1], (counts.get(s[1]) || 0) + 1);
         const order = [...counts].sort((a, b) => b[1] - a[1]);
         const top = order.slice(0, 6), rest = order.slice(6).reduce((n, [, k]) => n + k, 0);
-        const latest = Math.max(...polls.map(e => e.a));
+        const latest = Math.max(...polls.map(e => e.y || e.a));
         const swatch = (ink) => atlasTheme.print
           ? '<i style="background:' + ink + '"></i>'
           : '<span style="background:' + ink + '"></span>';
@@ -3563,7 +3563,7 @@
           (share != null ? " · " + percent(share) + (margin != null ? ", margin " + percent(margin) : "") : "");
       }
       function seatHouse(e) {
-        if (e.book !== poll) return [e.s || e.book.name, e.book.house, e.a].join(" · ");
+        if (e.book !== poll) return [e.s || e.book.name, e.book.house, e.y || e.a].join(" · ");
         return (e.h === "ls" ? "Lok Sabha · " : "Legislative Assembly · ") + e.s + " · " + e.a;
       }
       function seatTip(x) {
@@ -3593,7 +3593,7 @@
             (p[4] ? '<button class="link" data-ref="' + escapeText(p[4]) + '">About the party →</button>' : "") +
             (e.ref ? '<button class="link" data-ref="' + escapeText(e.ref) + '">About this election →</button>' : "") +
             '<button data-local="1" class="link">History at this point →</button>' +
-            "<h4>" + escapeText((e.s || book.name) + ", " + e.a) + "</h4>" +
+            "<h4>" + escapeText((e.s || book.name) + ", " + (e.y || e.a)) + "</h4>" +
             [...counts].sort((a, b) => b[1] - a[1]).map(([q, n]) =>
               "<p>" + swatch(book.parties[q][2]) + escapeText(book.parties[q][0]) + " · " + n + "</p>").join(""),
         );
