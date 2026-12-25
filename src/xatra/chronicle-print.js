@@ -169,7 +169,10 @@ function createPrintRenderer() {
     // By night the bare ground is a dark wash too, printed like the rest.
     if (P.ground) {
       c.fillStyle = P.ground;
-      c.fillRect(-left / across * 1000, -top / s, (width / across) * 1000, height / s);
+      c.save();
+      c.setTransform(ratio, 0, 0, ratio, 0, 0);
+      c.fillRect(0, 0, width, height);
+      c.restore();
     }
     // Without internal borders, outlines go to a sheet of their own. Only
     // the stretches along the limit of a whole realm are kept.
@@ -184,8 +187,14 @@ function createPrintRenderer() {
     const paint = traceId
       ? [...areas].sort((a, b) => Number(head(a) === traceId) - Number(head(b) === traceId))
       : areas;
+    let under = !!world;
     for (const x of paint) {
       if (!area(x) || (world && !world.onView(x))) continue;
+      if (under && !world.arc(x)) {
+        // The outlined land's own territories lie over its peoples.
+        world.printLines(c, s, true);
+        under = false;
+      }
       const shared = world?.arc(x) && solid(x); // its border lines are drawn once, below
       const p = path(x.shape),
         t = tone(realmColor(x));
@@ -222,7 +231,13 @@ function createPrintRenderer() {
           : x.status === "region" || x.status === "hegemony" ? t.faint
           : low ? t.faint : grade(x) === "medium" ? t.pale : t.wash;
       c.fillStyle = disputed ? t.wash : wash;
-      c.globalAlpha = x.status === "ascendancy" ? 0.78 : disputed ? 0.2 : 1;
+      const people = x.status === "people";
+      if (people && !shared) {
+        c.fillStyle = "#fff";
+        c.fill(p, "evenodd");
+        c.fillStyle = wash;
+      }
+      c.globalAlpha = people ? 0.5 : x.status === "ascendancy" ? 0.78 : disputed ? 0.2 : 1;
       c.fill(p, "evenodd");
       c.globalAlpha = 1;
       const dotted = x.status === "ascendancy" ||
@@ -323,7 +338,7 @@ function createPrintRenderer() {
     const guard = world ? (k) => (k >> 10) | (((k * 13) & 7) << 2) : (k) => (k * 13) & 31;
     const mark = (k) => [k & 31, (k >> 5) & 31, guard(k)].map((v) => v * 8 + 4);
     for (const x of areas) {
-      if (!area(x) || !solid(x) || (world && !world.onView(x))) continue;
+      if (!area(x) || !solid(x) || x.status === "people" || (world && !world.onView(x))) continue;
       const id = realm(x);
       let k = index.get(id);
       if (!k) {
@@ -415,7 +430,7 @@ function createPrintRenderer() {
   // Sea, relief and graticule. Kept while the view stays put, and drawn
   // straight to the map, less finely, while it moves.
   function printGround(c) {
-    const key = [scale, left, top, width, height, ratio, theme, world?.fresh];
+    const key = [scale, lean, left, top, width, height, ratio, theme, world?.fresh];
     const lay = (g, quality) => {
       g.imageSmoothingQuality = quality;
       g.fillStyle = P.sea;
@@ -472,7 +487,7 @@ function createPrintRenderer() {
   function printTerritories(c, materialMap) {
     const key = [areas, traceId, width, height, ratio, layers["Group vassals by overlord"], layers["Internal borders"], materialMap, theme];
     const same = plate.key?.every((v, i) => v === key[i]);
-    const still = same && plate.scale === scale && plate.left === left && plate.top === top;
+    const still = same && plate.scale === scale && plate.lean === lean && plate.left === left && plate.top === top;
     const now = performance.now();
     // During a gesture, move the finished plate and repaint as often as
     // this device can afford. Repaint sharply once the map comes to rest.
@@ -482,7 +497,7 @@ function createPrintRenderer() {
       settle = setTimeout(redraw, 180);
     } else if (!still) {
       paintTerritories(materialMap);
-      Object.assign(plate, { key, scale, left, top, time: performance.now() });
+      Object.assign(plate, { key, scale, lean, left, top, time: performance.now() });
       plate.cost = performance.now() - now;
     }
     const k = scale / plate.scale;
@@ -744,8 +759,7 @@ function createPrintRenderer() {
           (offset) =>
             c.isPointInPath(
               path(anchor.shape),
-              ((x - left) * 1000) / across,
-              (y + offset - top) / s,
+              ...back(x, y + offset),
               "evenodd",
             ) && fits(x, y + offset, w, fontSize),
         );
@@ -856,7 +870,7 @@ function createPrintRenderer() {
             : clamp(Math.round(9 + span * 0.065), 11, 30);
         const name = e.setting && (e.subtitle || e.fullName) ? e.name :
           e.setting && scale < 72 && !(selected === e.id || (scale >= 34 && focus.has(e.id))) ? e.name.split(" (")[0] : e.context && e.status === "occupation"
-          ? (D.names[e.id] || e.name)
+          ? (called(e.id) || e.name)
           : scale >= 34 && !e.subtitle ? e.name : e.name.split(" (")[0];
         const text = size >= 18 ? name.toUpperCase() : name;
         if (label(e, text, size) ||

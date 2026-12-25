@@ -34,7 +34,9 @@ def export(data, articles, relief, output, *, split=False, terms=None,
     An optional data["pace"] lists [start, end, years per second] stretches
     that every faster speed slows down to (the edits must include them).
     An optional data["seats"] (constituency results, see chronicle.html) is
-    packed apart and fetched with the first year that shows seats.
+    packed apart and fetched with the first year that shows seats. data["polls"]
+    lists other parliaments of a world atlas: id, name, house, box, cover, from,
+    to, ref, and data with shapes, parties and elections in the same form.
     lines holds the shared border lines of a world atlas (data["world"], layout
     in chronicle-world.js); its territories follow the shapes that have paths.
     tiles names a folder of finer relief squares ({day,night,print}-col-row.webp),
@@ -71,6 +73,13 @@ def export(data, articles, relief, output, *, split=False, terms=None,
         else:
             data["seats"] = "data:application/octet-stream;base64," + encode(blob)
     files = {}
+    if data.get("polls"):
+        # The seats of other parliaments: one file a country, fetched as it comes into view.
+        data = dict(data)
+        files["polls"] = [
+            {**{k: v for k, v in book.items() if k != "data"}, "url": store(f"polls-{book['id']}.bin", pack(book["data"]), "application/octet-stream")}
+            for book in data.pop("polls")
+        ]
     if lines is not None:
         # A world is large. Keep its parts out of the page, named in plain text.
         files["lines"] = store("lines.bin", gzip.compress(lines, compresslevel=9, mtime=0), "application/octet-stream")
@@ -109,8 +118,8 @@ def export(data, articles, relief, output, *, split=False, terms=None,
         template = template.replace("@@MUSIC_JS@@", (ROOT / "chronicle-music.js").read_text())
         template = template.replace("@@WORLD_JS@@", (ROOT / "chronicle-world.js").read_text() if lines is not None else "")
     people = lines is not None  # a world names peoples without a state
-    template = template.replace("@@WORLD_KEY@@", '<br />People <span style="opacity: 0.45"></span>' if people else "")
-    template = template.replace("@@WORLD_KEY_PRINT@@", '<p><i style="opacity: 0.45"></i>People</p>' if people else "")
+    template = template.replace("@@WORLD_KEY@@", '<div>People <span style="opacity: 0.28"></span></div>' if people else "")
+    template = template.replace("@@WORLD_KEY_PRINT@@", '<p><i style="opacity: 0.28"></i>People</p>' if people else "")
     if "@@THEME@@" in template:
         theme = (ROOT / "chronicle-theme.js").read_text()
         def webp(path):

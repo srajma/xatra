@@ -1,5 +1,5 @@
 // Included inside start(D). A world atlas (D.world) adds three things to the
-// player: Miller's projection, territories drawn from shared border lines
+// player: the Equal Earth projection, territories drawn from shared border lines
 // (D.lines, see the "XWA1" layout below), and a reading panel, labels and
 // markers that follow the part of the world in view.
 //
@@ -9,8 +9,37 @@
 //   levels   two bits a point: how many of the three coarser zooms drop it
 //   flags    per line: 1 coast, 2 edge of the outlined land, 10 and up a river
 //   shapes   per territory: how far back its base is, count, lines to toggle
+
+// Equal Earth (Šavrič, Patterson and Jenny 2018) in degrees at true area, centred on 10° E: a realm
+// covers as much paper as it covers ground. Parallels are straight, meridians curve.
+function equalEarth() {
+  const RAD = Math.PI / 180, MIDDLE = 10, A = [1.340264, -0.081106, 0.000893, 0.003796];
+  const theta = (lat) => Math.asin((Math.sqrt(3) / 2) * Math.sin(clamp(lat, -90, 90) * RAD));
+  const Y = (lat) => {
+    const t = theta(lat), q = t * t, r = q * q * q;
+    return (t * (A[0] + A[1] * q + r * (A[2] + A[3] * q))) / RAD;
+  };
+  // The length of a degree of longitude.
+  const wide = (lat) => {
+    const t = theta(lat), q = t * t, r = q * q * q;
+    return (2 * Math.sqrt(3) * Math.cos(t)) / (3 * (A[0] + 3 * A[1] * q + r * (7 * A[2] + 9 * A[3] * q)));
+  };
+  const invY = (y) => {
+    let a = -90, b = 90;
+    for (let i = 0; i < 46; i++) {
+      const m = (a + b) / 2;
+      if (Y(m) < y) a = m;
+      else b = m;
+    }
+    return (a + b) / 2;
+  };
+  return { Y, invY, wide, X: (lon, lat) => (lon - MIDDLE) * wide(lat), invX: (x, lat) => MIDDLE + x / wide(lat) };
+}
+
 function createWorld() {
-  const NORTH = 84, SOUTH = -57, WEST = -170, EAST = 190;
+  const layoutNow = () => world.relayout();
+  const NORTH = 84, SOUTH = -57, WEST = -170, EAST = 190, MIDDLE = 10;
+  const { wide: breadth } = equalEarth();
   const head32 = new Uint32Array(D.lines.slice(4, 36));
   const [unit, lineCount, shapeCount, riverCount, ...blocks] = head32;
   const bytes = new Uint8Array(D.lines);
@@ -31,9 +60,12 @@ function createWorld() {
   const signed = (v) => (v & 1 ? -(v + 1) / 2 : v / 2);
 
   // -- lines: x and y in thousandths of a projected degree, y south
-  const rows = new Float32Array((NORTH - SOUTH + 40) * unit + 2);
+  const rows = new Float32Array((NORTH - SOUTH + 40) * unit + 2), breadths = new Float32Array(rows.length);
   const lowest = (SOUTH - 20) * unit;
-  for (let i = 0; i < rows.length; i++) rows[i] = -1000 * Y((lowest + i) / unit);
+  for (let i = 0; i < rows.length; i++) {
+    rows[i] = -1000 * Y((lowest + i) / unit);
+    breadths[i] = breadth((lowest + i) / unit);
+  }
   const start = new Uint32Array(lineCount + 1),
     xs = new Float32Array(blocks[1] * 4),
     ys = new Float32Array(blocks[1] * 4),
@@ -47,7 +79,7 @@ function createWorld() {
     let a = Infinity, b = Infinity, u = -Infinity, v = -Infinity;
     for (let k = 0; k < count; k++, n++) {
       if (k) (x += signed(read())), (y += signed(read()));
-      const px = x * grid, py = rows[y - lowest];
+      const px = (x * grid - 1000 * MIDDLE) * breadths[y - lowest], py = rows[y - lowest];
       xs[n] = px;
       ys[n] = py;
       if (px < a) a = px;
@@ -198,43 +230,52 @@ function createWorld() {
     }
     return shape.bounds;
   }
-  const seen = (b, pad = 4) =>
-    left + (b[2] * scale) / 1000 > -pad && left + (b[0] * scale) / 1000 < width + pad &&
-    top + (b[3] * scale) / 1000 > -pad && top + (b[1] * scale) / 1000 < height + pad;
+  const seen = (b, pad = 4) => {
+    const [x0, y0, x1, y1] = windowBox(b);
+    return x1 > -pad && x0 < width + pad && y1 > -pad && y0 < height + pad;
+  };
   const arc = (x) => x.shape != null && x.shape >= first;
   const overlay = (x) => contested(x) || x.status === "revenue" || x.status === "ascendancy" || !!x.members || !!x.reach;
   const onView = (x) => seen(shapeBounds(x.shape));
 
   // -- one year's picture: fills by colour, border lines by what they part
   const sideA = new Int32Array(lineCount).fill(-1), sideB = new Int32Array(lineCount).fill(-1);
-  const realm = (x) => (layers["Group vassals by overlord"] && x.status !== "people" ? head(x) : x.id);
+  const folk = (x) => x.status === "people";
+  const realm = (x) => (layers["Group vassals by overlord"] && !folk(x) ? head(x) : x.id);
   let scene = null;
   function compose() {
     const L = depth();
-    const key = [areas, L, traceId, layers["Group vassals by overlord"], layers["Internal borders"]];
+    const key = [areas, L, traceId, polled, layers["Group vassals by overlord"], layers["Internal borders"]];
     if (scene?.key.every((v, i) => v === key[i])) return scene;
     const list = areas.filter((x) => arc(x) && !overlay(x)), touched = [];
     const fills = new Map();
     list.forEach((x, k) => {
       const dim = traceId && head(x) !== traceId;
-      const look = [realmColor(x), dim ? "dim" : x.status === "people" ? "people" : grade(x)].join();
-      if (!fills.has(look)) fills.set(look, { x, dim, parts: [] });
+      const look = [realmColor(x), dim ? "dim" : folk(x) ? "people" : grade(x), x.beneath || 0, polled.has(x.id)].join();
+      if (!fills.has(look)) fills.set(look, { x, dim, beneath: x.beneath, seated: polled.has(x.id), parts: [] });
       fills.get(look).parts.push(x);
       for (const l of outline[x.shape - first]) {
         if (sideA[l] < 0) (sideA[l] = k), touched.push(l);
         else sideB[l] = k;
       }
     });
-    const lines = { outer: [], inner: [], folk: [], coast: [], seam: [] };
+    const lines = { outer: [], inner: [], folk: [], coast: [], seam: [] }, under = { outer: [], inner: [], folk: [], coast: [] };
+    const part = (a, b) =>
+      folk(a) && folk(b) ? (a.name === b.name ? null : "folk")
+        : realm(a) !== realm(b) ? "outer" : a.id !== b.id || a.status !== b.status || !arc(b) ? "inner" : null;
     for (const l of touched) {
-      const a = list[sideA[l]], b = list[sideB[l]];
-      if (!b) {
-        if (flags[l] === 1) lines.coast.push(l);
-        else if (flags[l] === 2) lines.seam.push(l), lines[beyond(l, a)].push(l);
-        else if (flags[l] !== 3) lines.outer.push(l);
-      } else if (a.status === "people" && b.status === "people") lines.folk.push(l);
-      else if (realm(a) !== realm(b)) lines.outer.push(l);
-      else if (a.id !== b.id || a.status !== b.status) lines.inner.push(l);
+      const a = list[sideA[l]], b = list[sideB[l]], set = a.beneath ? under : lines;
+      if (flags[l] === 2) {
+        // On the edge of the outlined land: a territory of the India Atlas there, or a people beneath it.
+        const out = a.beneath ? b : a, other = beyond(l) || (a.beneath ? a : b);
+        lines.seam.push(l);
+        const kind = out && (other ? part(out, other) : "outer");
+        if (kind) lines[kind].push(l);
+      } else if (b) {
+        const kind = part(a, b);
+        if (kind) set[kind].push(l);
+      } else if (flags[l] === 1) set.coast.push(l);
+      else if (flags[l] !== 3 && !a.beneath) lines.outer.push(l);
       sideA[l] = sideB[l] = -1;
     }
     for (const f of fills.values()) {
@@ -243,13 +284,14 @@ function createWorld() {
       for (const x of f.parts) for (const l of outline[x.shape - first]) odd.set(l, !odd.get(l));
       f.path = f.parts.length === 1 ? path(f.x.shape) : rings([...odd].filter(([, v]) => v).map(([l]) => l), L);
     }
-    scene = { key, list, fills: [...fills.values()] };
+    scene = { key, list, fills: [...fills.values()], under: {} };
     for (const [k, v] of Object.entries(lines)) scene[k] = strands(v, L);
+    for (const [k, v] of Object.entries(under)) scene.under[k] = strands(v, L);
     return scene;
   }
-  // Who holds the other side of a line on the edge of the outlined land.
+  // Who holds the outlined side of a line on the edge of that land.
   const probes = new Map();
-  function beyond(l, a) {
+  function beyond(l) {
     let p = probes.get(l);
     if (!p) {
       const m = (start[l] + start[l + 1]) >> 1, n = m > start[l] ? m - 1 : m + 1;
@@ -261,7 +303,7 @@ function createWorld() {
     ctx.save();
     ctx.resetTransform();
     for (const x of areas) {
-      if (arc(x) || !area(x) || overlay(x) || x.culture || guide(x)) continue;
+      if (arc(x) || !area(x) || overlay(x) || guide(x)) continue;
       let hit = p.hit.get(x.shape);
       if (hit === undefined) {
         const b = shapeBounds(x.shape);
@@ -272,7 +314,7 @@ function createWorld() {
       if (hit) holder = x;
     }
     ctx.restore();
-    return holder && realm(holder) === realm(a) ? "inner" : "outer";
+    return holder;
   }
 
   const rivers = Array.from({ length: riverCount }, (_, i) => lineCount - riverCount + i);
@@ -293,77 +335,90 @@ function createWorld() {
     c.globalAlpha = 1;
   }
 
-  // -- relief: one picture of the world, finer squares as the map is enlarged
-  const tiles = new Map(), side = 30;
-  function ground(c, sea = themed("#a1ced2", "#0a2233")) {
-    const place = (image, x, y, w, h) =>
-      c.drawImage(image, left + x * scale, top + y * scale, w * scale, h * scale);
+  // -- the globe: its sea and relief, one picture of the world and finer squares as the map is enlarged
+  const tiles = new Map(), side = 26, half = 6 * side, crown = 3 * side;
+  const rim = new Path2D(), net = new Map();
+  for (let lat = -90; lat <= 90; lat += 1.5) rim.lineTo(1000 * X(EAST, lat), -1000 * Y(lat));
+  for (let lat = 90; lat >= -90; lat -= 1.5) rim.lineTo(1000 * X(WEST, lat), -1000 * Y(lat));
+  rim.closePath();
+  function ground(c, sea = themed("#a1ced2", "#0a2233"), beyondIt = themed("#e4e0d1", "#050f18"), ink = themed("#41626433", "#9fc7d133")) {
+    c.fillStyle = beyondIt;
+    c.fillRect(0, 0, width, height);
+    c.save();
+    enter(c);
+    c.save();
+    c.clip(rim);
+    c.fillStyle = sea;
+    c.fill(rim);
+    c.scale(1000, 1000);
     c.imageSmoothingQuality = "high";
-    // The picture is whole squares, so it runs a little past the southern edge.
-    const tall = ((EAST - WEST) * atlasTheme.image.height) / atlasTheme.image.width;
-    place(atlasTheme.image, WEST, -Y(NORTH), EAST - WEST, tall);
-    // The open sea beyond the picture's edges begins without a line.
-    const north = top - Y(NORTH) * scale, south = north + tall * scale, west = left + WEST * scale, east = left + EAST * scale;
-    for (const [edge, way, wide] of [[north, 1], [south, -1], [west, 1, true], [east, -1, true]]) {
-      const reach = way * (wide ? 3 : 5) * scale, a = Math.min(edge, edge + reach), size = Math.abs(reach), over = way > 0 ? 2 : 0;
-      if (a + size < 0 || a > (wide ? width : height)) continue;
-      const fade = wide ? c.createLinearGradient(edge, 0, edge + reach, 0) : c.createLinearGradient(0, edge, 0, edge + reach);
-      fade.addColorStop(0, sea);
-      fade.addColorStop(1, sea + "00");
-      c.fillStyle = fade;
-      if (wide) c.fillRect(a - over, north, size + 2, south - north);
-      else c.fillRect(west, a - over, east - west, size + 2);
-    }
+    c.drawImage(atlasTheme.image, -half, -crown, 2 * half, 2 * crown);
     const style = atlasTheme.print ? "print" : atlasTheme.dark ? "night" : "day", set = D.tiles?.[style];
-    if (!set || scale * ratio < 17) return;
-    for (const [k, url] of Object.entries(set)) {
-      const [col, row] = k.split("-").map(Number);
-      const x = WEST + col * side, y = -Y(NORTH) + row * side;
-      if (!seen([x * 1000, y * 1000, (x + side) * 1000, (y + side) * 1000], 0)) continue;
-      let tile = tiles.get(url);
-      if (!tile) {
-        tile = new Image();
-        tile.src = new URL(url, new URL(articleUrl, document.baseURI)).href;
-        tiles.set(url, tile);
-        tile.decode().then(() => {
-          tile.ready = true;
-          world.fresh++;
-          redraw();
-        }, () => tiles.delete(url));
+    if (set && scale * ratio >= 17)
+      for (const [k, url] of Object.entries(set)) {
+        const [col, row] = k.split("-").map(Number);
+        const x = -half + col * side, y = -crown + row * side;
+        if (!seen([x * 1000, y * 1000, (x + side) * 1000, (y + side) * 1000], 0)) continue;
+        let tile = tiles.get(url);
+        if (!tile) {
+          tile = new Image();
+          tile.src = new URL(url, new URL(articleUrl, document.baseURI)).href;
+          tiles.set(url, tile);
+          tile.decode().then(() => {
+            tile.ready = true;
+            world.fresh++;
+            redraw();
+          }, () => tiles.delete(url));
+        }
+        // A hair wider than its square, so no seam shows between two.
+        if (tile.ready) c.drawImage(tile, x, y, side + 0.6 / scale, side + 0.6 / scale);
       }
-      // A hair wider than its square, so no seam shows between two.
-      if (tile.ready) place(tile, x, y, side + 0.6 / scale, side + 0.6 / scale);
-    }
+    c.restore();
+    c.lineJoin = "round";
+    c.lineWidth = 1200 / scale;
+    c.strokeStyle = ink;
+    c.stroke(rim);
+    c.restore();
   }
   function graticule(c, ink) {
     const step = scale < 9 ? 30 : scale < 26 ? 10 : 5;
-    c.beginPath();
-    for (let x = -150; x < EAST; x += step) {
-      c.moveTo(left + x * scale, top - Y(NORTH) * scale);
-      c.lineTo(left + x * scale, top - Y(SOUTH) * scale);
+    if (!net.has(step)) {
+      const p = new Path2D();
+      for (let lon = -150; lon < EAST; lon += step)
+        for (let lat = -90; lat <= 90; lat += 3) p[lat > -90 ? "lineTo" : "moveTo"](1000 * X(lon, lat), -1000 * Y(lat));
+      for (let lat = step - 90; lat < 90; lat += step) {
+        p.moveTo(1000 * X(WEST, lat), -1000 * Y(lat));
+        p.lineTo(1000 * X(EAST, lat), -1000 * Y(lat));
+      }
+      net.set(step, p);
     }
-    for (let y = -30; y < NORTH; y += step) {
-      c.moveTo(left + WEST * scale, top - Y(y) * scale);
-      c.lineTo(left + EAST * scale, top - Y(y) * scale);
-    }
-    c.lineWidth = 0.55;
+    c.save();
+    enter(c);
+    c.lineWidth = 550 / scale;
     c.strokeStyle = ink;
-    c.stroke();
+    c.stroke(net.get(step));
+    c.restore();
   }
 
+  // Peoples and cultures are a breath of colour, so that states stand out.
+  const FAINT = 0.13, folkInk = () => themed("#5b49351c", "#f4e2c016");
   // -- Relief theme
   const edges = document.createElement("canvas");
   function paint(c, s, materialMap) {
-    const { fills, outer, inner, folk, coast, seam } = compose();
-    c.fillStyle = themed("#a1ced2", "#0a2233");
-    c.fillRect(0, 0, width, height);
+    const { fills, outer, inner, folk: between, coast, seam, under } = compose();
     ground(c);
     graticule(c, themed("#415c5822", "#fff2cf19"));
     c.save();
     enter(c);
-    for (const { x, dim, path: p } of fills) {
-      const faint = grade(x) === "low", people = x.status === "people";
-      c.globalAlpha = dim ? 1 : people ? 0.33 : faint || x.status === "hegemony" ? 0.61 : grade(x) === "medium" ? 0.7 : 0.82;
+    const fine = clamp(scale / 12, 0.55, 1);
+    const line = (p, ink, w) => {
+      c.strokeStyle = ink;
+      c.lineWidth = (w * fine) / s;
+      c.stroke(p);
+    };
+    const wash = ({ x, dim, seated, path: p }) => {
+      const faint = grade(x) === "low", people = folk(x);
+      c.globalAlpha = dim ? 1 : seated ? 0.2 : people ? FAINT : faint || x.status === "hegemony" ? 0.61 : grade(x) === "medium" ? 0.7 : 0.82;
       c.fillStyle = dim ? themed("#f6f3e5a8", "#051726ab") : realmColor(x);
       c.fill(p, "evenodd");
       if (!dim && !people && faint) {
@@ -373,10 +428,20 @@ function createWorld() {
         c.fill(p, "evenodd");
         grain.setTransform(new DOMMatrix());
       }
-    }
-    c.globalAlpha = 1;
+      c.globalAlpha = 1;
+    };
+    for (const f of fills) if (!f.beneath) wash(f);
     drawRivers(c, s, themed("#3b88b0", "#76bddf"), 0.55);
     c.lineJoin = c.lineCap = "round";
+    // Peoples of the outlined land show where it has no state. Its territories lie on the bare relief.
+    const bare = c.createPattern(map, "no-repeat");
+    bare.setTransform(c.getTransform().inverse());
+    for (const f of fills) if (f.beneath) wash(f);
+    line(under.folk, folkInk(), 0.8);
+    line(under.coast, themed("#2f4a4d8c", "#cfe8ea52"), 0.8);
+    if (layers["Internal borders"]) line(under.inner, themed("#4a362870", "#1a120c99"), 0.8);
+    line(under.outer, "#4a3628bc", 1.5);
+    line(under.outer, "#fff1c475", 0.5);
     // The outlined land keeps its own pictures. Its border along the shared
     // lines is wiped, since those lines already say what they part.
     const land = areas.filter((x) => area(x) && (!arc(x) || overlay(x)) && onView(x));
@@ -388,7 +453,8 @@ function createWorld() {
       e.setTransform(c.getTransform());
       e.lineJoin = e.lineCap = "round";
       c.save();
-      seated = paintAreas(c, s, materialMap, land, e);
+      seated = paintAreas(c, s, materialMap, land, e, bare);
+      if (!seated) drawSeats(c);
       c.restore();
       e.globalCompositeOperation = "destination-out";
       e.setLineDash([]);
@@ -399,32 +465,27 @@ function createWorld() {
       c.resetTransform();
       c.drawImage(edges, 0, 0);
       c.restore();
-    } else seated = paintAreas(c, s, materialMap, land, c);
+    } else if (!paintAreas(c, s, materialMap, land, c, bare)) drawSeats(c);
     c.setLineDash([]);
     c.globalAlpha = 1;
-    const fine = clamp(scale / 12, 0.55, 1);
-    const line = (p, ink, w) => {
-      c.strokeStyle = ink;
-      c.lineWidth = (w * fine) / s;
-      c.stroke(p);
-    };
-    line(folk, themed("#5b493526", "#f4e2c01f"), 0.9);
+    c.lineJoin = c.lineCap = "round";
+    line(between, folkInk(), 0.8);
     line(coast, themed("#2f4a4d8c", "#cfe8ea52"), 0.8);
     if (layers["Internal borders"]) line(inner, themed("#4a362870", "#1a120c99"), 0.8);
     line(outer, "#4a3628bc", 1.5);
     line(outer, "#fff1c475", 0.5);
     c.lineCap = "butt";
-    return seated;
+    return true;
   }
 
   // -- Print theme: the same lines on its plate
-  function printLines(c, s) {
-    const { outer, inner, folk, coast } = compose(), fine = clamp(scale / 12, 0.55, 1);
+  function printLines(c, s, beneath) {
+    const { outer, inner, folk, coast } = beneath ? compose().under : compose(), fine = clamp(scale / 12, 0.55, 1);
     c.save();
     c.setLineDash([]);
     c.lineJoin = c.lineCap = "round";
     for (const [p, ink, w, alpha] of [
-      [folk, P.minor, 0.7, 0.3],
+      [folk, P.minor, 0.7, 0.2],
       [coast, P.coast, 0.8, 0.9],
       layers["Internal borders"] ? [inner, P.minor, 0.7, 0.55] : [],
       [outer, P.minor, 1.05, 0.9],
@@ -435,29 +496,25 @@ function createWorld() {
       c.strokeStyle = ink;
       c.stroke(p);
     }
-    drawRivers(c, s, P.stream, 0.7);
+    if (!beneath) drawRivers(c, s, P.stream, 0.7);
     c.restore();
   }
 
   // -- the part of the world in view, clear of the panels
   function frame() {
     const mobile = width <= 760;
-    const x0 = mobile ? 0 : $("narrative").getBoundingClientRect().right;
-    const y1 = height - (mobile ? 218 : 88);
-    return {
-      w: (x0 - left) / scale, e: (width - left) / scale,
-      n: invY(clamp(top / scale, -80, 110)), s: invY(clamp((top - y1) / scale, -80, 110)),
-    };
+    return { x0: mobile ? 0 : $("narrative").getBoundingClientRect().right, x1: width, y0: 0, y1: height - (mobile ? 218 : 88) };
   }
   const inFrame = (x, f = now) => {
-    const [lat, lon] = pos(x);
-    return lon > f.w && lon < f.e && lat > f.s && lat < f.n;
+    const [u, v] = point(pos(x));
+    return u > f.x0 && u < f.x1 && v > f.y0 && v < f.y1;
   };
   let now = null, place = "world";
   // The region being read: the one whose land best fits the frame.
   function locate() {
     now = frame();
-    const lat = (now.n + now.s) / 2, lon = (now.w + now.e) / 2, wide = now.e - now.w;
+    const [lat, lon] = placeAt((now.x0 + now.x1) / 2, (now.y0 + now.y1) / 2), wide = (now.x1 - now.x0) / (across * breadth(lat));
+    if (view === views[0] && zoom === 1 && !panX && !panY) return (place = "world");
     let best = null, score = 1;
     for (const [key, , y, x, w, h] of D.places) {
       if (wide > 2.6 * w) continue;
@@ -488,10 +545,9 @@ function createWorld() {
   function rulers() {
     const land = new Map();
     for (const x of areas) {
-      if (!area(x) || overlay(x) || x.culture || guide(x)) continue;
-      const b = shapeBounds(x.shape);
-      const u = Math.min(b[2] / 1000, now.e) - Math.max(b[0] / 1000, now.w),
-        v = Math.min(-b[1] / 1000, Y(now.n)) - Math.max(-b[3] / 1000, Y(now.s));
+      if (!area(x) || overlay(x) || guide(x)) continue;
+      const [x0, y0, x1, y1] = windowBox(shapeBounds(x.shape));
+      const u = (Math.min(x1, now.x1) - Math.max(x0, now.x0)) / scale, v = (Math.min(y1, now.y1) - Math.max(y0, now.y0)) / scale;
       if (u > 0 && v > 0) land.set(x.id, Math.max(land.get(x.id) || 0, Math.min(area(x), u * v)));
     }
     const held = D.rulers.filter((r) => active(r) && land.has(r.id));
@@ -508,9 +564,9 @@ function createWorld() {
   function spot(x, [x0, y0, x1, y1]) {
     const [u, v] = point(pos(x));
     if (u > x0 && u < x1 && v > y0 && v < y1) return x;
-    const b = shapeBounds(x.shape);
-    const l = Math.max(x0, left + (b[0] * scale) / 1000), r = Math.min(x1, left + (b[2] * scale) / 1000),
-      t = Math.max(y0, top + (b[1] * scale) / 1000), d = Math.min(y1, top + (b[3] * scale) / 1000);
+    if (x.beneath) return null; // only its own place is sure to be in sight
+    const b = windowBox(shapeBounds(x.shape));
+    const l = Math.max(x0, b[0]), r = Math.min(x1, b[2]), t = Math.max(y0, b[1]), d = Math.min(y1, b[3]);
     if (r - l < 90 || d - t < 40) return null;
     const key = x.shape + "/" + zoom;
     const old = homes.get(key);
@@ -522,11 +578,11 @@ function createWorld() {
     const W = 13, H = 9, inside = [];
     ctx.save();
     ctx.resetTransform();
-    const p = path(x.shape);
+    const p = shapePath(x.shape);
     for (let j = 0; j < H; j++)
       for (let i = 0; i < W; i++) {
         const a = l + ((i + 0.5) * (r - l)) / W, z = t + ((j + 0.5) * (d - t)) / H;
-        inside.push(ctx.isPointInPath(p, ((a - left) * 1000) / scale, ((z - top) * 1000) / scale, "evenodd"));
+        inside.push(ctx.isPointInPath(p, ...back(a, z), "evenodd"));
       }
     ctx.restore();
     let best = 0, where = null;
@@ -540,45 +596,70 @@ function createWorld() {
       }
     if (!where) return null;
     const a = l + ((where[0] + 0.5) * (r - l)) / W, z = t + ((where[1] + 0.5) * (d - t)) / H;
-    const found = { pos: [invY((top - z) / scale), (a - left) / scale], shape: x.shape };
+    const found = { pos: placeAt(a, z), shape: x.shape };
     if (homes.size > 400) homes.clear();
     homes.set(key, found);
     return found;
   }
-  const gloss = (x) => (x && D.english?.[x.id] && !x.setting ? D.english[x.id] : "");
+  const gloss = (x) => (x && D.english?.[x.id] && !x.setting && !(x.period?.[0] >= D.modern?.from) ? D.english[x.id] : "");
+  // Far out, the outlined land is named like the rest, vassals under their overlord. Nearer, it follows the
+  // India Atlas's own rules.
+  const far = () => scale < 12;
   // Great realms are named first, the rest after the outlined land.
   function letter(label, room, done, great) {
-    const realms = new Map(), outlined = new Map();
+    const realms = new Map(), outlined = new Map(), whole = far();
     for (const x of areas) {
       if (!area(x) || overlay(x) || (traceId && head(x) !== traceId)) continue;
-      if (!arc(x)) {
+      const own = arc(x);
+      if (!own && !whole) {
         outlined.set(x.id, (outlined.get(x.id) || 0) + area(x));
         continue;
       }
-      const g = realms.get(x.id);
-      if (!g) realms.set(x.id, { x, mass: area(x), all: area(x) });
-      else {
-        g.all += area(x);
-        if (area(x) > g.mass) (g.x = x), (g.mass = area(x));
-      }
+      if (!own && guide(x)) continue;
+      const id = own ? x.id : realm(x);
+      let g = realms.get(id);
+      if (!g) realms.set(id, (g = { id, x, mass: 0, all: 0, inner: [], best: 0 }));
+      g.all += area(x);
+      if (!own) g.inner.push(x);
+      g.mass = own ? Math.max(g.mass, area(x)) : g.mass + area(x);
+      const weight = area(x) * (x.id === id ? 100 : 1);
+      if (weight > g.best) (g.x = x), (g.best = weight);
     }
     const order = [...realms.values()].map((g) => {
-      const people = g.x.status === "people";
-      const span = Math.sqrt(0.75 * g.mass + 0.25 * g.all) * scale * (g.x.prominent ? 1.6 : 1) * (people ? 0.62 : 1);
+      const people = folk(g.x);
+      const span = Math.sqrt(0.75 * g.mass + 0.25 * g.all) * scale * (g.x.prominent ? 1.6 : 1) * (people ? 0.55 : 1);
       return { ...g, people, span };
-    }).filter((g) => g.x.id === selected || (g.span > (g.people ? 26 : 15) && onView(g.x)));
+    }).filter((g) => g.x.id === selected || (g.span > (g.people ? 26 : 15) && (g.inner.length || onView(g.x))));
     order.sort((a, b) => (b.x.id === selected) - (a.x.id === selected) || b.span - a.span);
-    for (const { x, people, span, all } of order) {
-      if (done.has(x.id) || (great && (people || span < 110))) continue;
-      if ((outlined.get(x.id) || 0) > all && scale < 24) continue;
-      const anchor = spot(x, room);
-      if (!anchor) continue;
-      const size = people ? clamp(Math.round(9 + span * 0.035), 11, 15) : clamp(Math.round(9.5 + span * 0.052), 11, 28);
-      const name = x.name.split(" (")[0], text = size >= 18 ? name.toUpperCase() : name;
-      x.subtitle = size >= 13 && normalize(gloss(x)) !== normalize(name) ? gloss(x) : "";
-      if (label(x, text, size, false, anchor)) done.add(x.id);
-      else if (size > 12 && !people && label(x, name, clamp(Math.round(size * 0.7), 11, 15), false, anchor)) done.add(x.id);
-      x.subtitle = "";
+    for (const { id, x, people, span, all, inner } of order) {
+      if (done.has(id) || (great && (people || span < (whole ? 44 : 110)))) continue;
+      if ((outlined.get(id) || 0) > all && scale < 24) continue;
+      const size = people ? clamp(Math.round(9 + span * 0.02), 11, 13) : clamp(Math.round(9.5 + span * 0.052), 11, 28);
+      const name = (x.id === id ? x.name : called(id) || x.name).split(" (")[0], text = size >= 18 ? name.toUpperCase() : name;
+      // A realm of many parts is named on the one nearest its middle.
+      let anchors = [x];
+      if (inner.length > 1) {
+        const sum = inner.reduce(([a, b, m], y) => [a + pos(y)[0] * area(y), b + pos(y)[1] * area(y), m + area(y)], [0, 0, 0]);
+        const off = (y) => Math.hypot(pos(y)[0] - sum[0] / sum[2], pos(y)[1] - sum[1] / sum[2]);
+        anchors = [...inner].sort((a, b) => off(a) - off(b)).slice(0, 8);
+      }
+      if (whole && !people && span > 20) {
+        // Among crowded marks a small realm's name may stand a little off its middle.
+        const [u, v] = point(pos(anchors[0]));
+        for (const [i, j] of [[0, -13], [0, 13], [0, -22], [0, 22], [-24, 0], [24, 0]]) anchors.push({ pos: placeAt(u + i, v + j), shape: x.shape });
+      }
+      for (const a of anchors) {
+        const anchor = spot(a, room);
+        if (!anchor) continue;
+        x.subtitle = size >= 13 && normalize(gloss(x)) !== normalize(name) ? gloss(x) : "";
+        const put = label(x, text, size, false, anchor) ||
+          (size > 12 && !people && label(x, name, clamp(Math.round(size * 0.7), 11, 15), false, anchor));
+        x.subtitle = "";
+        if (put) {
+          done.add(id).add(x.id);
+          break;
+        }
+      }
     }
   }
   // Dots by size of realm and place, so that the whole world stays readable.
@@ -587,7 +668,7 @@ function createWorld() {
     for (const x of areas) if (area(x) && !overlay(x)) big.set(x.id, Math.max(big.get(x.id) || 0, area(x) * (x.prominent ? 3 : head(x) !== x.id ? 0.35 : 1)));
     return seats.filter((e) => inFrame(e, wide()) && (e.id === selected || Math.sqrt(big.get(e.id) || 0) * scale > 22));
   }
-  const wide = () => ({ w: -left / scale - 1, e: (width - left) / scale + 1, n: invY(Math.min(110, top / scale)) + 1, s: invY(Math.max(-80, (top - height) / scale)) - 1 });
+  const wide = () => ({ x0: -scale, x1: width + scale, y0: -scale, y1: height + scale });
   // Movements long enough to follow on the screen.
   const paths = () => routes.filter((e) => {
     const p = e.points.map(point), run = p.slice(1).reduce((sum, [x, y], i) => sum + Math.hypot(x - p[i][0], y - p[i][1]), 0);
@@ -601,7 +682,7 @@ function createWorld() {
 
   // Every territory that ever covered a point: count the lines crossed on the way east.
   function covering(lat, lon) {
-    const x = lon * 1000 + 0.013, y = -1000 * Y(lat) + 0.017, odd = new Uint8Array(lineCount);
+    const x = X(lon, lat) * 1000 + 0.013, y = -1000 * Y(lat) + 0.017, odd = new Uint8Array(lineCount);
     for (let i = 0; i < lineCount - riverCount; i++) {
       if (box[4 * i + 1] > y || box[4 * i + 3] < y || box[4 * i + 2] < x) continue;
       for (let n = start[i]; n < start[i + 1] - 1; n++)
@@ -618,7 +699,7 @@ function createWorld() {
 
   // Could shape i cover this spot of the window?
   function near(i, x, y) {
-    const b = shapeBounds(i), u = ((x - left) * 1000) / scale, v = ((y - top) * 1000) / scale;
+    const b = shapeBounds(i), [u, v] = back(x, y);
     return u >= b[0] && u <= b[2] && v >= b[1] && v <= b[3];
   }
   // Search results: whole names before parts, great realms and rulers first.
@@ -633,24 +714,46 @@ function createWorld() {
     matches.sort((a, b) => scores.get(a) - scores.get(b));
   }
 
+  // Where each view looks: the middle of the window, in the projection.
+  const middle = (v) =>
+    v === views[0] ? [width <= 760 ? X(48, 22) : 0, (Y(NORTH) + Y(SOUTH)) / 2] : [X(v[2], v[1]), Y(v[1])];
+  const slope = (f, lat) => (f(lat + 0.05) - f(lat - 0.05)) / 0.1;
+  const ease = (t) => t * t * (3 - 2 * t);
+  // The whole world shows as Equal Earth draws it. Nearer, the picture is turned and stretched, always at
+  // true area, until north is up and shapes are true in the middle of the window.
+  function layout(mobile, margin, h) {
+    const W = width - margin, H = Math.max(150, h), whole = Math.min(W / 284, H / 140); // all land but for some islands
+    scale = zoom * (view === views[0] ? (mobile ? W / 108 : whole) : Math.min(W / (view[3] * Math.cos((view[1] * Math.PI) / 180)), H / view[4]));
+    const [x0, y0] = middle(view);
+    const y = clamp(y0 + panY / scale, Y(SOUTH), Y(NORTH)), lat = invY(y), k = breadth(lat);
+    const x = clamp(x0 - panX / scale, -175 * k, 175 * k);
+    panX = (x0 - x) * scale;
+    panY = (y - y0) * scale;
+    const near = ease(clamp((scale / whole - 1.2) / 2.4, 0, 1)), stretch = (Math.cos((lat * Math.PI) / 180) / k) ** near;
+    across = scale * stretch;
+    down = scale / stretch;
+    lean = (near * across * (x / k) * slope(breadth, lat)) / slope(Y, lat);
+    left = (width + margin) / 2 - across * x + lean * y;
+    top = (mobile ? height / 2 - 23 : h / 2) + down * y;
+  }
+
   // Fill the window with a territory or a stretch of land.
   function visit(w, s, e, n, most = 60) {
     view = views[0];
     zoom = 1;
     panX = panY = 0;
-    layout();
+    layoutNow();
     const mobile = width <= 760, x0 = mobile ? 0 : $("narrative").getBoundingClientRect().right;
-    const across_ = Math.max(e - w, 1.5), tall = Math.max(Y(n) - Y(s), 1.2);
+    const lat = (n + s) / 2, across_ = Math.max((e - w) * Math.max(breadth(lat) * 0.92, Math.cos((lat * Math.PI) / 180)), 1.5), tall = Math.max(n - s, 1.2);
     const want = Math.min((0.62 * (width - x0)) / across_, (0.62 * (height - (mobile ? 218 : 88))) / tall, most);
     zoom = clamp(want / scale, ...limits());
-    layout();
-    panX = (midLon(view) - (w + e) / 2) * scale;
-    panY = ((Y(n) + Y(s)) / 2 - mid(view)) * scale;
+    layoutNow();
+    aim(lat, (w + e) / 2);
   }
   function find(x) {
     if (x.shape != null && area(x)) {
-      const b = shapeBounds(x.shape);
-      return visit(b[0] / 1000, invY(-b[3] / 1000), b[2] / 1000, invY(-b[1] / 1000));
+      const b = shapeBounds(x.shape), s = invY(-b[3] / 1000), n = invY(-b[1] / 1000), lat = (s + n) / 2;
+      return visit(invX(b[0] / 1000, lat), s, invX(b[2] / 1000, lat), n);
     }
     const pts = x.points || [pos(x)], pad = x.points ? 2 : 7;
     visit(Math.min(...pts.map((p) => p[1])) - pad, Math.min(...pts.map((p) => p[0])) - pad,
@@ -674,9 +777,9 @@ function createWorld() {
 
   const world = {
     fresh: 0, first, arc, path, bounds, onView, ground, graticule, paint, printLines, drawRivers, locate, events, rulers, letter, capitals, towns, paths,
-    covering, near, rank, find, visit, limits, rest, gloss,
+    covering, near, rank, find, visit, limits, rest, gloss, layout, middle, folkInk, FAINT,
     // Outlined land, whose names follow the India Atlas's own rules.
-    outlined: () => areas.filter((x) => !arc(x) && (!area(x) || onView(x))),
+    outlined: () => areas.filter((x) => !arc(x) && (!area(x) || (!far() && onView(x)))),
     seas: () => D.seas.filter(([, , , from = 0, to = 99]) => scale >= from && scale < to),
     inFrame: (x) => inFrame(x),
     get place() { return place; },

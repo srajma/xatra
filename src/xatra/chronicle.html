@@ -1288,7 +1288,7 @@
       <div id="settingKey">Regional setting <span style="border-style:dotted;background:#e0b47166"></span></div>
       <div id="seatKey">Proposed centre　<big style="color:var(--sample, #94591c)">○</big></div>
       <div id="cultureKey">Material culture <span style="background:#82d6ca38;border:1px dashed var(--site, #327c74)"></span></div>
-      <div id="findKey">Excavation　<big style="color:var(--site, #146061)">◆</big></div>
+      <div id="findKey">Excavation　<big style="color:var(--site, #146061)">◆</big></div>@@WORLD_KEY@@
     </div>
     <div id="reachKey" hidden>Wider ascendancy <span style="border:1px dashed var(--sample, #b27933)"></span></div>
     <div id="revenueKey" hidden>Revenue rights <span style="background:repeating-linear-gradient(transparent 0 2px,var(--sample, #995a17) 2px 3px)"></span></div>
@@ -1305,7 +1305,7 @@
       <p id="settingKey"><i class="setting"></i>Regional setting</p>
       <p id="seatKey"><i class="seat"></i>Proposed centre</p>
       <p id="cultureKey"><i class="culture"></i>Material culture</p>
-      <p id="findKey"><i class="find"></i>Excavation</p>
+      <p id="findKey"><i class="find"></i>Excavation</p>@@WORLD_KEY_PRINT@@
     </div>
     <p id="reachKey" hidden><i class="reach"></i>Wider ascendancy</p>
     <p id="revenueKey" hidden><i class="revenue"></i>Revenue rights</p>
@@ -1434,7 +1434,7 @@
         width,
         height,
         ratio,
-        scale, across,
+        scale, across, down, lean = 0,
         left,
         top,
         zoom = 1,
@@ -1454,18 +1454,14 @@
         selected = null;
       atlasTheme.flat = !!D.world;
       const views = D.views || [[D.title, ...D.center, D.width, D.height]];
-      // A world atlas is drawn in Miller's projection, others in plain degrees.
-      const Y = D.world ? (lat) => 71.61972 * Math.asinh(Math.tan(lat * 0.013962634)) : (lat) => lat,
-        invY = D.world ? (y) => Math.atan(Math.sinh(y / 71.61972)) / 0.013962634 : (y) => y;
-      const ends = (v) => [Y(Math.max(-57, v[1] - v[4] / 2)), Y(Math.min(84, v[1] + v[4] / 2))],
-        tall = (v) => (D.world ? ends(v)[1] - ends(v)[0] : v[4]),
-        mid = (v) => (D.world ? (ends(v)[0] + ends(v)[1]) / 2 : v[1]),
-        midLon = (v) => (D.world && v === views[0] && width <= 760 ? 48 : v[2]);
+      // A world atlas is drawn in the Equal Earth projection, others in plain degrees.
+      const { Y, invY, X, invX } = D.world ? equalEarth() :
+        { Y: (lat) => lat, invY: (y) => y, X: (lon) => lon, invX: (x) => x };
       // Paths come in thousandths of a degree, some with relative steps.
       function warp(d) {
         if (!D.world || !d) return d;
-        const north = (y) => (-1000 * Y(-y / 1000)).toFixed(1);
-        if (!/[lm]/.test(d)) return d.replace(/,(-?[\d.]+)/g, (_, y) => "," + north(y));
+        const at = (x, y) => (1000 * X(x / 1000, -y / 1000)).toFixed(1) + "," + (-1000 * Y(-y / 1000)).toFixed(1);
+        if (!/[lm]/.test(d)) return d.replace(/(-?[\d.]+),(-?[\d.]+)/g, (_, x, y) => at(+x, +y));
         let x = 0, y = 0, home = [0, 0], out = "";
         for (const [, cmd, rest] of d.matchAll(/([MmLlZz])([^MmLlZz]*)/g)) {
           if (cmd === "Z" || cmd === "z") {
@@ -1479,7 +1475,7 @@
             y = step ? y + v[k + 1] : v[k + 1];
             const move = !k && (cmd === "M" || cmd === "m");
             if (move) home = [x, y];
-            out += (move ? "M" : "L") + x + "," + north(y);
+            out += (move ? "M" : "L") + at(x, y);
           }
         }
         return out;
@@ -1582,11 +1578,43 @@
       const shapePath = path;
       const area = (x) => (x.shape == null ? 0 : D.shapes[x.shape][0]);
       const pos = (x) => x.pos || D.shapes[x.shape][1];
-      const point = ([lat, lon]) => [left + lon * across, top - Y(lat) * scale];
+      const point = ([lat, lon]) => {
+        const y = Y(lat);
+        return [left + X(lon, lat) * across - y * lean, top - y * down];
+      };
+      // The same from the window: to path units, and to the place there.
+      const back = (x, y) => {
+        const v = ((y - top) * 1000) / down;
+        return [((x - left) * 1000 - v * lean) / across, v];
+      };
+      const placeAt = (x, y) => {
+        const [u, v] = back(x, y), lat = invY(-v / 1000);
+        return [lat, invX(u / 1000, lat)];
+      };
+      // Boxes [west, north, east, south]: of degrees in path units, of those in the window.
+      const reach = (w, s, e, n) => {
+        const xs = (s < 0 && n > 0 ? [s, 0, n] : [s, n]).flatMap((lat) => [X(w, lat), X(e, lat)]);
+        return [1000 * Math.min(...xs), -1000 * Y(n), 1000 * Math.max(...xs), -1000 * Y(s)];
+      };
+      const windowBox = ([a, b, u, v]) => [
+        left + (a * across + Math.min(b * lean, v * lean)) / 1000, top + (b * down) / 1000,
+        left + (u * across + Math.max(b * lean, v * lean)) / 1000, top + (v * down) / 1000,
+      ];
       // Draw in thousandths of a degree.
       const enter = (c) => {
         c.translate(left, top);
-        c.scale(across / 1000, scale / 1000);
+        c.transform(across / 1000, 0, lean / 1000, down / 1000, 0, 0);
+      };
+      // Move the map by so many pixels of the window, or a place to the middle.
+      const shift = (dx, dy) => {
+        const v = dy / down;
+        panX += D.world ? ((dx - v * lean) / across) * scale : dx;
+        panY += D.world ? v * scale : dy;
+      };
+      const aim = (lat, lon, weight = 1) => {
+        const [x, y] = D.world ? world.middle(view) : [view[2], view[1]];
+        panX = (x - X(lon, lat)) * (D.world ? scale : across) * weight;
+        panY = (Y(lat) - y) * scale * weight;
       };
       const palette = [
         "#d77554",
@@ -1719,7 +1747,7 @@
             areas.filter((x) => head(x) === id).map((x) => x.id),
           );
           $("trace").textContent =
-            (D.names[id] || id) + " · " + members.size + " mapped  ×";
+            (called(id) || id) + " · " + members.size + " mapped  ×";
           $("trace").title = "Return to the full map";
         }
       }
@@ -1727,6 +1755,8 @@
         trace(null);
         draw();
       };
+      // States go by their English names in the modern period.
+      const called = (id) => (year >= D.modern?.from && D.modern.names[id]) || D.names[id];
       function realmColor(x) {
         const own = color(x.color || x.id);
         const parent = head(x);
@@ -1746,6 +1776,7 @@
         if (x.kind) return (x.symbol || x.kind) + " · " + x.confidence + " confidence";
         if (x.setting) return x.setting + " · " + grade(x) + " confidence";
         if (x.status === "region") return "Historical region · ruler uncertain";
+        if (x.civil) return "Civilisation · " + grade(x) + " confidence";
         if (x.status === "people") return "People or culture · " + grade(x) + " confidence";
         if (x.status === "hegemony") return "Loose hegemony · " + grade(x) + " confidence";
         if (x.status === "ascendancy")
@@ -1760,7 +1791,7 @@
           return "Revenue rights · " + grade(x) + " confidence";
         const parent = x.status.split(":")[1];
         return (
-          (parent ? "Vassal of " + (D.names[parent] || parent) : x.status) +
+          (parent ? "Vassal of " + (called(parent) || parent) : x.status) +
           " · " +
           grade(x) +
           " confidence"
@@ -1807,7 +1838,7 @@
       let shot;
       function layout() {
         if (shot) {
-          across = scale = (height - shot.footer) / shot.span;
+          across = down = scale = (height - shot.footer) / shot.span;
           left = width / 2 - shot.lon * scale;
           top = (height - shot.footer) / 2 + shot.lat * scale;
           return;
@@ -1815,27 +1846,20 @@
         const mobile = width <= 760;
         const margin = mobile ? 0 : $("narrative").getBoundingClientRect().right;
         const h = height - (mobile ? 218 : 88);
+        if (D.world) return world.layout(mobile, margin, h);
         scale =
           zoom *
           Math.min(
-            (width - margin) / ((mobile && view === views[0] ? (D.world ? 125 : 35) : view[3]) * atlasTheme.aspect),
-            Math.max(150, h) / tall(view),
+            (width - margin) / ((mobile && view === views[0] ? 35 : view[3]) * atlasTheme.aspect),
+            Math.max(150, h) / view[4],
           );
         across = scale * atlasTheme.aspect;
-        left = (width + margin) / 2 - midLon(view) * across + panX;
+        down = scale;
+        left = (width + margin) / 2 - view[2] * across + panX;
         top =
           (mobile ? height / 2 - 23 : h / 2) +
-          mid(view) * scale +
+          view[1] * scale +
           panY;
-        if (D.world) {
-          // Keep some of the world in the middle of the window.
-          const x = clamp(left, (width + margin) / 2 - 190 * scale, (width + margin) / 2 + 170 * scale),
-            y = clamp(top, h / 2 + Y(-57) * scale, h / 2 + Y(84) * scale);
-          panX += x - left;
-          panY += y - top;
-          left = x;
-          top = y;
-        }
       }
       // Physical layers: named rivers and mountain ranges. Rivers with `phases`
       // change course, flow regime and vanishing point with the year slider.
@@ -1871,9 +1895,10 @@
           .join(",");
       const riverRank = () => (scale >= 44 ? 3 : scale >= 19 ? 2 : 1);
       const rangeRank = () => (scale >= 40 ? 3 : scale >= 17 ? 2 : 1);
-      const onScreen = ([w, s, e, n]) =>
-        left + e * across > 0 && left + w * across < width &&
-        top - Y(s) * scale > 0 && top - Y(n) * scale < height;
+      const onScreen = ([w, s, e, n]) => {
+        const b = windowBox(reach(w, s, e, n));
+        return b[2] > 0 && b[0] < width && b[3] > 0 && b[1] < height;
+      };
       // The layer is drawn once into its own canvas and reused while the view,
       // the hovered line, active river phases and the layers stay the same.
       // While the map is dragged the picture is shifted, and redrawn now and then.
@@ -1881,7 +1906,7 @@
         panning = false;
       function geoLayer(c) {
         if (!rivers().length && !ranges().length) return;
-        const key = [scale, width, height, ratio, atlasTheme.dark, atlasTheme.print, layers.Rivers, layers.Mountains, geoPhaseKey()];
+        const key = [scale, D.world && !panning ? lean + across : 0, width, height, ratio, atlasTheme.dark, atlasTheme.print, layers.Rivers, layers.Mountains, geoPhaseKey()];
         const hot = hover?.geo ? hover : null;
         const same =
           geoCache &&
@@ -2167,8 +2192,7 @@
         c.letterSpacing = "0px";
       }
       function pickGeography(x, y) {
-        const lon = (x - left) / across,
-          lat = invY((top - y) / scale),
+        const [lat, lon] = placeAt(x, y),
           slack = 10 / across;
         // Prefer an exact vanishing-point hit first.
         for (const r of rivers()) {
@@ -2195,8 +2219,7 @@
           }
           return f.path && ctx.isPointInStroke(geoPath(f), px, py);
         };
-        const gx = ((x - left) * 1000) / across,
-          gy = ((y - top) * 1000) / scale;
+        const [gx, gy] = back(x, y);
         for (const [list, w] of [[rivers(), 9], [ranges(), 14]]) {
           ctx.lineWidth = (w * 1000) / scale;
           found = list.find((f) => near(f) && hitGeo(f, gx, gy));
@@ -2355,20 +2378,24 @@
         const edge = (i, start, pick, pad) => Math.round(
           ratio * (start + pick(...boxes.map(box => box[i])) * s + pad)
         );
-        const x0 = Math.max(0, edge(0, left, Math.min, -3));
-        const y0 = Math.max(0, edge(1, top, Math.min, -3));
-        const w = Math.min(map.width, edge(2, left, Math.max, 3)) - x0;
-        const h = Math.min(map.height, edge(3, top, Math.max, 3)) - y0;
+        const wins = world && boxes.map(windowBox);
+        const end = (i, start, pick, pad) => world
+          ? Math.round(ratio * (pick(...wins.map(box => box[i])) + pad)) : edge(i, start, pick, pad);
+        const x0 = Math.max(0, end(0, left, Math.min, -3));
+        const y0 = Math.max(0, end(1, top, Math.min, -3));
+        const w = Math.min(map.width, end(2, left, Math.max, 3)) - x0;
+        const h = Math.min(map.height, end(3, top, Math.max, 3)) - y0;
         if (w <= 0 || h <= 0) return;
         const dx = ratio * left - x0, dy = ratio * top - y0;
-        const key = [ratio, s, dx, dy, w, h, ...parts.map(x => x.shape)].join(",");
+        const set = (b) => b.setTransform(...(world ? [across, 0, lean, down].map(v => (ratio * v) / 1000) : [ratio * s, 0, 0, ratio * s]), dx, dy);
+        const key = [ratio, s, ...(world ? [across, lean] : []), dx, dy, w, h, ...parts.map(x => x.shape)].join(",");
         let canvas = borderCache.get(key);
         if (!canvas) {
           canvas = document.createElement("canvas");
           canvas.width = w;
           canvas.height = h;
           const b = canvas.getContext("2d");
-          b.setTransform(ratio * s, 0, 0, ratio * s, dx, dy);
+          set(b);
           b.lineJoin = "round";
           const edges = new Path2D();
           for (const x of parts) edges.addPath(path(x.shape));
@@ -2390,7 +2417,7 @@
           seams.width = w;
           seams.height = h;
           const m = seams.getContext("2d");
-          m.setTransform(ratio * s, 0, 0, ratio * s, dx, dy);
+          set(m);
           m.lineJoin = "round";
           m.lineWidth = 1.6 / s;
           m.fillStyle = m.strokeStyle = "#000";
@@ -2450,7 +2477,7 @@
 
       // Territories of the Relief theme. Their border lines may go to a sheet
       // of their own (edge).
-      function paintAreas(c, s, materialMap, list, edge = c) {
+      function paintAreas(c, s, materialMap, list, edge = c, ground) {
         c.lineJoin = "round";
         // Dim the background first so a claim or enclave cannot darken
         // the selected ruler again on top of an already painted territory.
@@ -2464,7 +2491,7 @@
         // A realm's own wider ascendancy or occupation drawn above its
         // holdings is painted only outside them (fillOnce), so it cannot
         // darken them either. Claims and other overlays stay translucent.
-        let ground, seated = false;
+        let seated = false;
         for (const x of paint) {
           if (!area(x)) continue;
           // Seats lie on the land, below claims, disputes and overlays.
@@ -2476,6 +2503,24 @@
             // Cultures precede the political layers and remain visible below them.
             ground = c.createPattern(map, "no-repeat");
             ground.setTransform(c.getTransform().inverse());
+          }
+          const people = world && x.status === "people";
+          if (world && (people || x.status === "region")) {
+            c.globalAlpha = 1;
+            c.fillStyle = ground;
+            c.fill(path(x.shape), "evenodd");
+          }
+          if (people && (!traceId || head(x) === traceId)) {
+            // A culture without a state: a breath of colour within a thin line.
+            c.globalAlpha = world.FAINT;
+            c.fillStyle = realmColor(x);
+            c.fill(path(x.shape), "evenodd");
+            c.globalAlpha = 1;
+            edge.setLineDash([]);
+            edge.lineWidth = (0.9 * clamp(scale / 12, 0.55, 1)) / s;
+            edge.strokeStyle = world.folkInk();
+            edge.stroke(path(x.shape));
+            continue;
           }
           if (traceId && head(x) !== traceId) {
             c.fillStyle = themed("#f6f3e5a8", "#051726ab");
@@ -2515,7 +2560,7 @@
                     ? 0.70
                     : 0.82;
           // Seats repaint the republic itself; keep only a trace below them.
-          if (pollNow.length && pollCover.has(x.id)) c.globalAlpha = 0.2;
+          if (polled.has(x.id)) c.globalAlpha = 0.2;
           if (x.culture) {
             c.save();
             c.globalAlpha = materialMap ? 0.54 : 0.17;
@@ -2557,11 +2602,12 @@
             c.clip(p, "evenodd");
             c.strokeStyle = color(x.stripe);
             c.globalAlpha = grade(x) === "low" ? 0.55 : 0.88;
-            c.lineWidth = 4.2 / s;
+            const [l, t, u] = square(c, s);
+            c.lineWidth = 4.2 / u;
             c.beginPath();
             for (let i = -height; i < width; i += 9) {
-              c.moveTo((i - left) / s, (height - top) / s);
-              c.lineTo((i + height - left) / s, -top / s);
+              c.moveTo((i - l) / u, (height - t) / u);
+              c.lineTo((i + height - l) / u, -t / u);
             }
             c.stroke();
             c.restore();
@@ -2572,16 +2618,17 @@
             c.strokeStyle = ink;
             // Overlays on the seats (the Naxal districts) hatch more boldly.
             c.globalAlpha = x.over ? 1 : faint ? 0.58 : 0.9;
-            c.lineWidth = (x.status === "influence" ? 3 : x.over ? 2.4 : 1.7) / s;
+            const [l, t, u] = square(c, s);
+            c.lineWidth = (x.status === "influence" ? 3 : x.over ? 2.4 : 1.7) / u;
             c.beginPath();
             if (x.status === "revenue") {
               for (let y = 0; y < height; y += 6) {
-                c.moveTo(-left / s, (y - top) / s);
-                c.lineTo((width - left) / s, (y - top) / s);
+                c.moveTo(-l / u, (y - t) / u);
+                c.lineTo((width - l) / u, (y - t) / u);
               }
             } else for (let i = -height; i < width; i += 8) {
-              c.moveTo((i - left) / s, (height - top) / s);
-              c.lineTo((i + height - left) / s, -top / s);
+              c.moveTo((i - l) / u, (height - t) / u);
+              c.lineTo((i + height - l) / u, -t / u);
             }
             if (x.over) crossHatch(c, s, p);
             c.stroke();
@@ -2646,6 +2693,7 @@
       @@PRINT_JS@@
       @@WORLD_JS@@
       const world = D.world ? createWorld() : null;
+      if (world) world.relayout = layout;
       function relief(c, s) {
         c.fillStyle = themed("#a1ced2", "#0a2233");
         c.fillRect(0, 0, width, height);
@@ -2693,6 +2741,8 @@
         }
         let seated = false;
         if (world) {
+          fetchPolls();
+          if (pollFocus() !== tallied) tally();
           seated = world.paint(c, s, materialMap);
         } else {
           relief(c, s);
@@ -2949,7 +2999,7 @@
               ? themed("#184c4d", "#b5fff1")
               : e.culture ? (materialMap ? themed("#202e30", "#fff7de") : themed("#235f5c", "#9fe9df"))
               : e.status === "region" || e.status === "people"
-                ? themed("#564e3e", "#e4d6b1")
+                ? (e.status === "people" ? themed("#6b6353", "#bdb394") : themed("#564e3e", "#e4d6b1"))
                 : capital
                   ? themed("#593524", "#ffdf9f")
                   : themed("#202e30", "#fff7de");
@@ -3043,7 +3093,7 @@
                 : clamp(Math.round(10 + span * 0.067), 11, 30);
             const name = e.setting && (e.subtitle || e.fullName) ? e.name :
               e.setting && scale < 72 && !(selected === e.id || (scale >= 34 && focus.has(e.id))) ? e.name.split(" (")[0] : e.context && e.status === "occupation"
-              ? (D.names[e.id] || e.name)
+              ? (called(e.id) || e.name)
               : scale >= 34 && !e.subtitle ? e.name : e.name.split(" (")[0];
             const text = size >= 18 ? name.toUpperCase() : name;
             if (label(e, text, size) ||
@@ -3065,18 +3115,14 @@
         c.letterSpacing = "0px";
       }
       function at(x, y) {
+        const spot = back(x, y);
         ctx.save();
         ctx.resetTransform();
         const found = areas.filter(
           (e) =>
             area(e) &&
             (!world || world.near(e.shape, x, y)) &&
-            ctx.isPointInPath(
-              path(e.shape),
-              ((x - left) * 1000) / across,
-              ((y - top) * 1000) / scale,
-              "evenodd",
-            ),
+            ctx.isPointInPath(path(e.shape), ...spot, "evenodd"),
         );
         ctx.restore();
         return found.reverse();
@@ -3184,27 +3230,56 @@
       // in its winner's party colour, loaded with the first year that
       // needs them. Stripes mark a party's active alliance.
       let poll = D.seats && typeof D.seats === "object" ? D.seats : null,
-        pollLoad = null, pollNow = [], pollBands = new Map(), pollKey = "", pollDraw = null,
-        pollMode = D.world ? "off" : "ls";
-      const pollKept = D.world ? "xatra-world-seats" : "xatra-seats";
+        pollLoad = null, pollNow = [], pollBands = new Map(), pollKey = "", pollDraw = new Map(),
+        pollMode = "ls", polled = new Set(), tallied = null;
+      const pollKept = D.world ? "xatra-world-polls" : "xatra-seats";
       try { pollMode = localStorage.getItem(pollKept) || pollMode; } catch {}
       const pollCover = new Set(D.seatsCover || []);
       const pollHouse = { ls: "Lok Sabha", ae: "State assemblies" };
-      if (poll) preparePoll();
-      function preparePoll() {
-        for (const e of poll.elections) changes.add(e.a), changes.add(e.b);
-        for (const x of poll.stripes) changes.add(x[3]), changes.add(x[4]);
+      // A world shows other parliaments too. Each country is a file of its own (D.polls), fetched when it
+      // fills enough of the window; its elections then join India's in pollNow.
+      const abroad = D.polls || [];
+      if (poll) preparePoll(poll);
+      function preparePoll(book) {
+        book.elections.forEach((e, i) => {
+          e.book = book;
+          e.key = (book.id || "") + i;
+          changes.add(e.a);
+          changes.add(e.b);
+        });
+        for (const x of book.stripes || []) changes.add(x[3]), changes.add(x[4]);
+        book.covers = book === poll ? pollCover : new Set(book.cover);
+        if (world && book === poll) Object.assign(book, { name: "India", box: [68, 6, 97.5, 37.5] });
       }
-      function seatPath(i) {
-        const shape = poll.shapes[i];
+      function fetchPolls() {
+        if (pollMode === "off") return;
+        const wanted = abroad.filter((b) => !b.book && !b.lost && b.from <= year && year < b.to).map((b) => {
+          const [x0, y0, x1, y1] = windowBox(reach(...b.box));
+          return [b, x1 > 0 && x0 < width && y1 > 0 && y0 < height ? Math.max(x1 - x0, y1 - y0) : 0];
+        }).filter(([b, size]) => size > 90 && !b.loading).sort((a, b) => b[1] - a[1]);
+        for (const [b] of wanted.slice(0, Math.max(0, 3 - abroad.filter((x) => x.loading).length))) {
+          b.loading = true;
+          unpack(/^data:/.test(b.url) ? b.url : new URL(b.url, new URL(articleUrl, document.baseURI)).href)
+            .then((data) => {
+              b.book = Object.assign(data, { id: b.id, name: b.name, house: b.house, box: b.box, cover: b.cover, ref: b.ref });
+              preparePoll(b.book);
+              updatePoll();
+              redraw();
+            })
+            .catch((e) => { b.lost = true; console.error(e); })
+            .finally(() => { b.loading = false; fetchPolls(); });
+        }
+      }
+      function seatPath(book, i) {
+        const shape = book.shapes[i];
         return shape.path ??= new Path2D(warp(shape[2]));
       }
       // [west, north, east, south] in path units. Outlines are relative
       // ("M x,y l dx,dy …"), so the data carries each box.
-      function seatBox(i) {
-        const shape = poll.shapes[i];
+      function seatBox(book, i) {
+        const shape = book.shapes[i];
         if (shape[3]) return D.world
-          ? (shape.box ??= [shape[3][0], -1000 * Y(-shape[3][1] / 1000), shape[3][2], -1000 * Y(-shape[3][3] / 1000)])
+          ? (shape.box ??= reach(shape[3][0] / 1000, -shape[3][3] / 1000, shape[3][2] / 1000, -shape[3][1] / 1000))
           : shape[3];
         if (!shape.box) {
           const b = [Infinity, Infinity, -Infinity, -Infinity];
@@ -3229,17 +3304,27 @@
           if (poll) now = poll.elections.filter(e => e.h === pollMode && e.a <= year && year < e.b);
           else pollLoad ??= unpack(/^data:/.test(D.seats) ? D.seats :
               new URL(D.seats, new URL(articleUrl, document.baseURI)).href)
-            .then(s => { poll = s; preparePoll(); showYear(year); })
+            .then(s => { poll = s; preparePoll(poll); showYear(year); })
             .catch(e => console.error(e));
+        }
+        const own = now;
+        if (world && pollMode !== "off") {
+          fetchPolls();
+          for (const { book } of abroad)
+            if (book) now = now.concat(book.elections.filter(e => e.a <= year && year < e.b));
         }
         // Alliances in force this year, per party, house and state.
         const bands = new Map();
-        if (now.length)
+        if (own.length)
           for (const x of poll.stripes)
             if (x[3] <= year && year < x[4] && (!x[1] || x[1] === pollMode))
               bands.set(x[0] + "|" + x[2], x);
-        const key = now.map(e => poll.elections.indexOf(e)).join() + "/" + [...bands.keys()].join();
-        if (key !== pollKey) pollDraw = null;
+        const key = now.map(e => e.key).join() + "/" + [...bands.keys()].join();
+        if (key !== pollKey) {
+          for (const [book, drawn] of pollDraw)
+            if (book === poll || drawn.keys !== now.filter(e => e.book === book).map(e => e.key).join()) pollDraw.delete(book);
+          polled = new Set([...new Set(now.map(e => e.book))].flatMap(book => [...book.covers]));
+        }
         pollKey = key;
         pollNow = now;
         pollBands = bands;
@@ -3247,13 +3332,31 @@
       }
       // The party of the Union government this year, for land without a state assembly.
       function unionParty() {
-        if (pollMode !== "ae" || !pollNow.length) return null;
+        if (pollMode !== "ae" || !pollNow.some(e => e.book === poll)) return null;
         return poll.national?.find(([a, b]) => a <= year && year < b)?.[2] ?? null;
       }
       function allied(e, party) {
         // A state's own alliance (or its absence) overrides the national one.
+        if (e.book !== poll) return null;
         const x = pollBands.get(party + "|" + e.s) || pollBands.get(party + "|");
         return x?.[5].length ? x : null;
+      }
+      // Whose seats the key counts: the country under the pointer, or the one that fills the view.
+      function pollFocus() {
+        if (!world) return pollNow.length ? poll : null;
+        const now = [...new Set(pollNow.map(e => e.book))];
+        if (hover?.seat) return hover.election.book;
+        const under = hover && now.find(b => b.covers.has(hover.id));
+        if (under) return under;
+        const middle = [(width <= 760 ? 0 : $("narrative").getBoundingClientRect().right + width) / 2, (height - (width <= 760 ? 218 : 88)) / 2];
+        if (width <= 760) middle[0] = width / 2;
+        const land = new Set(at(...middle).map(x => x.id)), inside = now.find(b => [...b.covers].some(id => land.has(id)));
+        if (inside && scale > 9) return inside;
+        const inView = now.map(b => [b, windowBox(reach(...b.box))])
+          .filter(([, [x0, y0, x1, y1]]) => x0 < middle[0] && x1 > middle[0] && y0 < middle[1] && y1 > middle[1] &&
+            Math.max((x1 - x0) / width, (y1 - y0) / height) > 0.3);
+        inView.sort(([, a], [, b]) => (b[2] - b[0]) * (b[3] - b[1]) - (a[2] - a[0]) * (a[3] - a[1]));
+        return inView[0]?.[0] || null;
       }
       function tally() {
         let box = $("tally");
@@ -3262,80 +3365,104 @@
           box.id = "tally";
           $("key").prepend(box);
         }
-        box.hidden = !pollNow.length;
-        if (!pollNow.length) return;
+        const book = tallied = pollFocus(), polls = pollNow.filter(e => e.book === book);
+        box.hidden = !polls.length;
+        if (!polls.length) return;
         const counts = new Map();
-        for (const e of pollNow) for (const s of e.seats) counts.set(s[1], (counts.get(s[1]) || 0) + 1);
+        for (const e of polls) for (const s of e.seats) counts.set(s[1], (counts.get(s[1]) || 0) + 1);
         const order = [...counts].sort((a, b) => b[1] - a[1]);
         const top = order.slice(0, 6), rest = order.slice(6).reduce((n, [, k]) => n + k, 0);
-        const latest = Math.max(...pollNow.map(e => e.a));
+        const latest = Math.max(...polls.map(e => e.a));
         const swatch = (ink) => atlasTheme.print
           ? '<i style="background:' + ink + '"></i>'
           : '<span style="background:' + ink + '"></span>';
         const line = (label, n, ink) => atlasTheme.print
           ? "<p>" + swatch(ink) + escapeText(label) + " " + n + "</p>"
           : escapeText(label) + " " + n + swatch(ink) + "<br>";
-        const multi = pollNow.some(e => e.m);
+        const multi = polls.some(e => e.m), parties = book.parties;
         if (shot) {
-          const rows = top.map(([p, n]) => [poll.parties[p][1], n, poll.parties[p][2]]);
+          const rows = top.map(([p, n]) => [parties[p][1], n, parties[p][2]]);
           if (rest) rows.push(["Others", rest, "#c9c3b4"]);
           return { latest, multi, rows };
         }
-        box.title = multi ? "Before 1962 some constituencies elected two members; one winner is counted for each" : "";
-        box.innerHTML = "<b>" + (pollMode === "ls" ? "Lok Sabha " + latest : pollHouse.ae) + "</b>" +
+        box.title = !multi ? "" : book === poll ? "Before 1962 some constituencies elected two members; one winner is counted for each"
+          : "Some constituencies elect several members; the leading party is counted for each";
+        box.innerHTML = (world ? "<small>" + escapeText(book.name) + "</small><br>" : "") +
+          "<b>" + (book !== poll ? escapeText(book.house) + " " + latest : pollMode === "ls" ? "Lok Sabha " + latest : pollHouse.ae) + "</b>" +
           (multi ? " <small>constituencies</small>" : "") + "<br>" +
-          top.map(([p, n]) => line(poll.parties[p][1], n, poll.parties[p][2])).join("") +
+          top.map(([p, n]) => line(parties[p][1], n, parties[p][2])).join("") +
           (rest ? line("Others", rest, "#c9c3b4") : "");
       }
       // Overlays on the seats (the Naxal districts) cross-hatch in both
       // diagonals and keep a solid edge, unlike the one-way alliance stripes.
       function crossHatch(c, s, p) {
+        const [l, t, u] = square(c, s);
         for (let i = 0; i < width + height; i += 8) {
-          c.moveTo((i - left) / s, (height - top) / s);
-          c.lineTo((i - height - left) / s, -top / s);
+          c.moveTo((i - l) / u, (height - t) / u);
+          c.lineTo((i - height - l) / u, -t / u);
         }
         c.stroke();
         c.beginPath();
         c.lineWidth *= 1.5;
+        if (world) {
+          enter(c);
+          c.lineWidth /= s;
+        }
         c.globalAlpha = 1;
         c.stroke(p);
+      }
+      // Hatching runs true to the window: where its lines begin, and the units of a pixel.
+      function square(c, s) {
+        if (!world) return [left, top, s];
+        c.setTransform(ratio, 0, 0, ratio, 0, 0);
+        return [0, 0, 1];
       }
       function stripe(c, s, inks) {
         // Diagonal bands in screen space, alternating the allies' colours.
         // One ink covers a third of the seat (bands 9 px apart are 6.4 px
         // apart across), so a striped Janata seat reads two-thirds green.
-        c.lineWidth = 2.12 / s;
+        const [l, t, u] = square(c, s);
+        c.lineWidth = 2.12 / u;
         for (let k = 0; k < inks.length; k++) {
           c.strokeStyle = inks[k];
           c.beginPath();
           for (let i = -height + k * 9; i < width; i += 9 * inks.length) {
-            c.moveTo((i - left) / s, (height - top) / s);
-            c.lineTo((i + height - left) / s, -top / s);
+            c.moveTo((i - l) / u, (height - t) / u);
+            c.lineTo((i + height - l) / u, -t / u);
           }
           c.stroke();
         }
       }
       function drawSeats(c) {
         if (!pollNow.length) return;
-        const s = scale / 1000;
-        if (!pollDraw) {
-          const fills = new Map(), bands = new Map(), all = new Path2D(), states = new Path2D();
-          for (const e of pollNow) {
-            for (const seat of e.seats) {
-              const p = seatPath(seat[0]), ink = poll.parties[seat[1]][2];
-              if (!fills.has(ink)) fills.set(ink, new Path2D());
-              fills.get(ink).addPath(p);
-              all.addPath(p);
-              const inks = allied(e, seat[1])?.[5];
-              if (inks) {
-                const k = inks.join();
-                if (!bands.has(k)) bands.set(k, [inks, new Path2D()]);
-                bands.get(k)[1].addPath(p);
-              }
-            }
-            if (e.o != null) states.addPath(seatPath(e.o));
+        const s = scale / 1000, books = [];
+        for (const book of new Set(pollNow.map(e => e.book))) {
+          if (world) {
+            const [x0, y0, x1, y1] = windowBox(reach(...book.box));
+            if (x1 < 0 || x0 > width || y1 < 0 || y0 > height) continue;
           }
-          pollDraw = { fills, bands, all, states };
+          let drawn = pollDraw.get(book);
+          if (!drawn) {
+            const fills = new Map(), bands = new Map(), all = new Path2D(), states = new Path2D();
+            const now = pollNow.filter(e => e.book === book);
+            for (const e of now) {
+              for (const seat of e.seats) {
+                const p = seatPath(book, seat[0]), ink = book.parties[seat[1]][2];
+                if (!fills.has(ink)) fills.set(ink, new Path2D());
+                fills.get(ink).addPath(p);
+                all.addPath(p);
+                const inks = allied(e, seat[1])?.[5];
+                if (inks) {
+                  const k = inks.join();
+                  if (!bands.has(k)) bands.set(k, [inks, new Path2D()]);
+                  bands.get(k)[1].addPath(p);
+                }
+              }
+              if (e.o != null) states.addPath(seatPath(book, e.o));
+            }
+            pollDraw.set(book, (drawn = { fills, bands, all, states, keys: now.map(e => e.key).join() }));
+          }
+          books.push(drawn);
         }
         c.save();
         c.setTransform(ratio, 0, 0, ratio, 0, 0);
@@ -3358,25 +3485,27 @@
             c.restore();
           }
         }
-        c.globalAlpha = atlasTheme.print ? 0.92 : 0.86;
-        for (const [ink, p] of pollDraw.fills) {
-          c.fillStyle = ink;
-          c.fill(p);
+        for (const { fills, bands, all, states } of books) {
+          c.globalAlpha = atlasTheme.print ? 0.92 : 0.86;
+          for (const [ink, p] of fills) {
+            c.fillStyle = ink;
+            c.fill(p);
+          }
+          c.globalAlpha = 0.9;
+          for (const [inks, p] of bands.values()) {
+            c.save();
+            c.clip(p);
+            stripe(c, s, inks);
+            c.restore();
+          }
+          c.globalAlpha = 1;
+          c.lineWidth = Math.min(0.7, scale / 45) / s;
+          c.strokeStyle = themed("#3b291a5c", "#fff3d04d");
+          c.stroke(all);
+          c.lineWidth = (world ? 1.25 * clamp(scale / 16, 0.3, 1) : 1.25) / s;
+          c.strokeStyle = themed("#33241ab8", "#fff1c4aa");
+          c.stroke(states);
         }
-        c.globalAlpha = 0.9;
-        for (const [inks, p] of pollDraw.bands.values()) {
-          c.save();
-          c.clip(p);
-          stripe(c, s, inks);
-          c.restore();
-        }
-        c.globalAlpha = 1;
-        c.lineWidth = Math.min(0.7, scale / 45) / s;
-        c.strokeStyle = themed("#3b291a5c", "#fff3d04d");
-        c.stroke(pollDraw.all);
-        c.lineWidth = 1.25 / s;
-        c.strokeStyle = themed("#33241ab8", "#fff1c4aa");
-        c.stroke(pollDraw.states);
         if (atlasTheme.print) {
           // Print paints territories on a plate below the seats: hatch overlays
           // that lie on seats (the Naxal districts) again above them.
@@ -3386,11 +3515,12 @@
             c.clip(path(x.shape), "evenodd");
             c.globalAlpha = grade(x) === "low" ? 0.8 : 1;
             c.strokeStyle = color(x.color || x.id);
-            c.lineWidth = 2.4 / s;
+            const [l, t, u] = square(c, s);
+            c.lineWidth = 2.4 / u;
             c.beginPath();
             for (let i = -height; i < width; i += 8) {
-              c.moveTo((i - left) / s, (height - top) / s);
-              c.lineTo((i + height - left) / s, -top / s);
+              c.moveTo((i - l) / u, (height - t) / u);
+              c.lineTo((i + height - l) / u, -t / u);
             }
             crossHatch(c, s, path(x.shape));
             c.stroke();
@@ -3400,21 +3530,22 @@
         if (hover?.seat) {
           c.lineWidth = 2.2 / s;
           c.strokeStyle = themed("#17393b", "#fff1c1");
-          c.stroke(seatPath(hover.seat[0]));
+          c.stroke(seatPath(hover.election.book, hover.seat[0]));
         }
         c.restore();
       }
       function seatAt(x, y) {
-        if (!pollNow.length) return null;
-        const mx = ((x - left) * 1000) / across, my = ((y - top) * 1000) / scale;
+        // Far out a seat is too small to point at; its country is not.
+        if (!pollNow.length || (world && scale < 9)) return null;
+        const [mx, my] = back(x, y);
         ctx.save();
         ctx.resetTransform();
         let found = null;
         for (const e of pollNow) {
           for (const seat of e.seats) {
-            const b = seatBox(seat[0]);
+            const b = seatBox(e.book, seat[0]);
             if (mx < b[0] || mx > b[2] || my < b[1] || my > b[3]) continue;
-            if (ctx.isPointInPath(seatPath(seat[0]), mx, my)) {
+            if (ctx.isPointInPath(seatPath(e.book, seat[0]), mx, my)) {
               found = seat.item ??= { seat, election: e, name: seat[2], id: "seat" };
               break;
             }
@@ -3426,12 +3557,13 @@
       }
       const percent = (v) => v == null ? "" : (Math.round(v * 10) / 10) + "%";
       function seatLine(x) {
-        const [, party, , who, share, margin] = x.seat;
-        const p = poll.parties[party];
-        return escapeText(who ? who + " · " + p[1] : p[0]) +
+        const [, party, , who, share, margin, won, stake] = x.seat;
+        const p = x.election.book.parties[party];
+        return escapeText(who ? who + " · " + p[1] : p[0]) + (stake > 1 ? " · " + won + " of " + stake + " seats" : "") +
           (share != null ? " · " + percent(share) + (margin != null ? ", margin " + percent(margin) : "") : "");
       }
       function seatHouse(e) {
+        if (e.book !== poll) return [e.s || e.book.name, e.book.house, e.a].join(" · ");
         return (e.h === "ls" ? "Lok Sabha · " : "Legislative Assembly · ") + e.s + " · " + e.a;
       }
       function seatTip(x) {
@@ -3445,7 +3577,7 @@
         return band ? band[6] : "";
       }
       function seatPanel(x) {
-        const e = x.election, p = poll.parties[x.seat[1]];
+        const e = x.election, book = e.book, p = book.parties[x.seat[1]];
         hover = x;
         draw();
         const counts = new Map();
@@ -3456,12 +3588,14 @@
           "<h2>" + escapeText(x.name) + "</h2><p>" + escapeText(seatHouse(e)) + "</p><h3>" +
             swatch(p[2]) + escapeText(p[0]) + "</h3><p>" + seatLine(x) + "</p>" +
             (allied(e, x.seat[1]) ? "<p>" + escapeText(alliance(x)) + "</p>" : "") +
+            (book !== poll && p[3] ? "<p>" + escapeText(p[3][0].toUpperCase() + p[3].slice(1)) + "</p>" : "") +
+            (book.ref ? '<button class="link" data-ref="' + escapeText(book.ref) + '">About this map →</button>' : "") +
             (p[4] ? '<button class="link" data-ref="' + escapeText(p[4]) + '">About the party →</button>' : "") +
             (e.ref ? '<button class="link" data-ref="' + escapeText(e.ref) + '">About this election →</button>' : "") +
             '<button data-local="1" class="link">History at this point →</button>' +
-            "<h4>" + escapeText(e.s + ", " + e.a) + "</h4>" +
+            "<h4>" + escapeText((e.s || book.name) + ", " + e.a) + "</h4>" +
             [...counts].sort((a, b) => b[1] - a[1]).map(([q, n]) =>
-              "<p>" + swatch(poll.parties[q][2]) + escapeText(poll.parties[q][0]) + " · " + n + "</p>").join(""),
+              "<p>" + swatch(book.parties[q][2]) + escapeText(book.parties[q][0]) + " · " + n + "</p>").join(""),
         );
       }
       document.addEventListener("change", (e) => {
@@ -3470,9 +3604,9 @@
         try { localStorage.setItem(pollKept, pollMode); } catch {}
         showYear(year);
       });
-      const seatPicker = () => D.seats && year >= 1947
-        ? '<label class="map-style" title="Colour each constituency by the party that won it"><span>' + (D.world ? "Seats in India" : "Seats") + '</span><select id="seat-mode" aria-label="Seats">' +
-          [["ls", "Lok Sabha"], ["ae", "State assemblies"], ["off", "Off"]].map(([v, t]) =>
+      const seatPicker = () => D.seats && year >= Math.min(1947, ...abroad.map(b => b.from))
+        ? '<label class="map-style" title="Colour each constituency by the party that won it"><span>' + "Seats" + '</span><select id="seat-mode" aria-label="Seats">' +
+          [["ls", D.world ? "National parliaments" : "Lok Sabha"], ["ae", D.world ? "State assemblies in India" : "State assemblies"], ["off", "Off"]].map(([v, t]) =>
             '<option value="' + v + '"' + (pollMode === v ? " selected" : "") + ">" + t + "</option>").join("") +
           "</select></label>"
         : "";
@@ -3519,6 +3653,7 @@
         function priority(x) {
           if (x.culture) return -4;
           if (x.members) return -3.5;
+          if (x.beneath) return -6;
           if (x.status === "people") return -5;
           return (
             { region: -3, sphere: -2, interpolated: -1, revenue: 1, ascendancy: 2, occupation: 3 }[x.status] ??
@@ -3647,7 +3782,7 @@
           "</p>" +
           (opening ? '<button id="begin">▶ &nbsp; Play from ' + yearLabel(D.start) + '</button>' : "") +
           (beforePolities && (!world || early) ? layers.Archaeology
-            ? "<h4>Settlement patterns</h4>" + areas.filter(x => x.culture)
+            ? "<h4>Settlement patterns</h4>" + areas.filter(x => world ? x.locality && (x.civil || x.status === "people") : x.culture)
                 .map(x => row(x, x.locality || "")).join("")
             : '<button class="row" data-layer="Archaeology"><span>Show archaeology</span><small>Off</small></button>'
             : "") +
@@ -3901,8 +4036,8 @@
         ctx.resetTransform();
         for (const i of world ? world.covering(lat, lon) : []) matches.add(i);
         for (let i = 0; i < (world ? world.first : D.shapes.length); i++) {
-          if (world && !world.near(i, left + lon * scale, top - Y(lat) * scale)) continue;
-          if (ctx.isPointInPath(path(i), lon * 1000, -1000 * Y(lat), "evenodd"))
+          if (world && !world.near(i, ...point(locationPoint))) continue;
+          if (ctx.isPointInPath(path(i), X(lon, lat) * 1000, -1000 * Y(lat), "evenodd"))
             matches.add(i);
         }
         ctx.restore();
@@ -3971,7 +4106,7 @@
           else group.spans.push({ period: [...r.period] });
           groups.set(key, group);
         }
-        show("Territorial evidence", "<h2>" + escapeText(D.names[id]) +
+        show("Territorial evidence", "<h2>" + escapeText(called(id)) +
           '</h2><button class="link" data-ref="' + escapeText(D.gradeGuide) + '">Methodology &amp; grades →</button>' +
           [...groups.values()].sort((a, b) =>
             Number(b.spans.some(active)) - Number(a.spans.some(active))
@@ -4020,7 +4155,7 @@
               ? '<button class="link" data-trace="' +
                 escapeText(head(x)) +
                 '">Trace ' +
-                escapeText(D.names[head(x)] || x.name) +
+                escapeText(called(head(x)) || x.name) +
                 " and dependants →</button>"
               : "") +
             (overlap.length
@@ -4456,8 +4591,7 @@
             layout();
             zoom = clamp(Math.min(view[3] / Math.max(4, (e - w) * 1.45), view[4] / Math.max(3, (n - so) * 1.65)), 1, 5);
             layout();
-            panX = (view[2] - (w + e) / 2) * across;
-            panY = ((so + n) / 2 - view[1]) * scale;
+            aim((so + n) / 2, (w + e) / 2);
             geoFocus = x;
             $("riversKey").hidden = !layers.Rivers || !(D.rivers || []).some((r) => r.phases?.length);
             draw();
@@ -4487,8 +4621,7 @@
           layout();
           zoom = clamp(Math.min(view[3] / Math.max(3, (e - w) * 1.55), view[4] / Math.max(3, (n - so) * 1.75)), 1, 5);
           layout();
-          panX = (view[2] - (w + e) / 2) * across;
-          panY = ((so + n) / 2 - view[1]) * scale;
+          aim((so + n) / 2, (w + e) / 2);
           geoFocus = x;
           $("riversKey").hidden = !layers.Rivers || !(D.rivers || []).some((r) => r.phases?.length);
           draw();
@@ -4556,8 +4689,7 @@
                     ? 3.5
                     : 2;
               layout();
-              panX = (view[2] - lon) * across;
-              panY = (lat - view[1]) * scale;
+              aim(lat, lon);
             }
           }
           draw();
@@ -4652,7 +4784,7 @@
         if (pointers.size === 2) distance = separation();
         map.setPointerCapture(e.pointerId);
         tip.hidden = true;
-        drag = { x: e.clientX, y: e.clientY, a: panX, b: panY, moved: false };
+        drag = { x: e.clientX, y: e.clientY, a: panX, b: panY, u: 0, v: 0, moved: false };
       };
       map.onpointermove = (e) => {
         const { clientX: x, clientY: y } = e;
@@ -4675,8 +4807,14 @@
             dy = y - drag.y;
           if (Math.hypot(dx, dy) > 4) drag.moved = true;
           if (drag.moved) {
-            panX = drag.a + dx;
-            panY = drag.b + dy;
+            if (world) {
+              shift(dx - drag.u, dy - drag.v);
+              Object.assign(drag, { u: dx, v: dy });
+              layout();
+            } else {
+              panX = drag.a + dx;
+              panY = drag.b + dy;
+            }
             panning = true;
             moving = performance.now();
             redraw();
@@ -4718,10 +4856,7 @@
         if (pointers.size >= 2) drag = null;
         pointers.delete(e.pointerId);
         if (drag && !drag.moved) {
-          locationPoint = [
-            invY((top - e.clientY) / scale),
-            (e.clientX - left) / across,
-          ];
+          locationPoint = placeAt(e.clientX, e.clientY);
           const item = pick(e.clientX, e.clientY);
           if (!item?.geo && geoFocus) geoFocus = null;
           if (e.shiftKey) localHistory();
@@ -4760,13 +4895,16 @@
       };
       function magnify(f, x = width / 2, y = height / 2) {
         const next = clamp(zoom * f, ...(world ? world.limits() : [0.35, 20]));
-        const lon = (x - left) / across,
-          lat = (top - y) / scale; // projected
+        const held = back(x, y);
         zoom = next;
         moving = performance.now();
         layout();
-        panX += x - left - lon * across;
-        panY += y - top + lat * scale;
+        // What lies under the pointer stays there. A world also turns a little as it comes nearer.
+        for (let i = 0; i < (world ? 3 : 1); i++) {
+          const [u, v] = windowBox([...held, ...held]);
+          shift(x - u, y - v);
+          if (world) layout();
+        }
         tip.hidden = true;
         world?.rest();
         redraw();
@@ -4820,9 +4958,7 @@
             else if (e.pos && shown(e)) {
               zoom = width > 760 ? 1.39 : 1.24;
               layout();
-              const weight = Math.abs(e.pos[1] - view[2]) > 18 ? 1 : 0.63;
-              panX = (view[2] - e.pos[1]) * across * weight;
-              panY = (e.pos[0] - view[1]) * scale * weight;
+              aim(...e.pos, Math.abs(e.pos[1] - view[2]) > 18 ? 1 : 0.63);
             }
             showYear(e.year, shown(e) ? e : null);
             music?.scene(i - 1);
@@ -4983,9 +5119,9 @@
         if (changed) {
           // Pan is stored in pixels. Carry the offset in degrees across
           // changes in projection and available map width.
-          const dx = panX / across, dy = panY / scale;
+          const wide = () => (world ? scale : across), dx = panX / wide(), dy = panY / scale;
           layout();
-          panX = dx * across;
+          panX = dx * wide();
           panY = dy * scale;
         }
         const focus = selected;
