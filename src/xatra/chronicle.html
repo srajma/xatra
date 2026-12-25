@@ -1464,6 +1464,7 @@
       const layers = {
         Cities: true,
         ...(D.earlyViews ? { "Vedic polities": true, Archaeology: true } : {}),
+        ...(D.regions.some(x => x.iran) ? { "Early Iran": false } : {}),
         Campaigns: true,
         Trade: true,
         Transmission: true,
@@ -1493,9 +1494,14 @@
       const disputedLayer = (x) => contested(x) || x.status === "revenue";
       const vedicPolity = (x) =>
         D.earlyViews && x.setting && (x.status === "control" || x.status?.startsWith("vassal-of:"));
+      // Early Iranian and Avestan lands (to 540 BCE) are one optional layer, off by default.
+      // Bāhlika and the other lands named in Indian texts stay Vedic polities.
+      const shown = (x) => !x.iran || layers["Early Iran"];
+      const iranEnd = Math.max(...D.regions.filter((x) => x.iran).map((x) => x.period[1]));
       const visible = (x) =>
         // Provincial governments abroad show with the State assemblies seats.
         (!x.house || (x.house === "ae") === (pollMode === "ae")) &&
+        shown(x) &&
         (!vedicPolity(x) || layers["Vedic polities"]) &&
         ((x.status !== "ascendancy" && !x.reach) || layers["Wider ascendancy"]) &&
         (x.status !== "alliance" || layers.Alliances) &&
@@ -1744,6 +1750,8 @@
       function go(v, y = year) {
         trace(null);
         view = views[v] || views[0];
+        // The Avestan view shows nothing without its own layer.
+        if (D.iranViews?.includes(v) && "Early Iran" in layers) layers["Early Iran"] = true;
         panX = panY = 0;
         zoom = 1;
         selected = hover = null;
@@ -3455,8 +3463,8 @@
             Number(b.year === year) - Number(a.year === year) ||
             Number(!!b.pos) - Number(!!a.pos) ||
             Math.abs(a.year - year) - Math.abs(b.year - year)) : [];
-        rulers = D.rulers.filter(active).sort((a, b) => b.rank - a.rank);
-        events = [...D.events].sort(
+        rulers = D.rulers.filter((x) => active(x) && shown(x)).sort((a, b) => b.rank - a.rank);
+        events = D.events.filter(shown).sort(
           (a, b) =>
             Math.abs(a.year - year) - Math.abs(b.year - year) ||
             b.rank - a.rank,
@@ -4374,6 +4382,8 @@
             return;
           }
           const item = searchIndex[+a.dataset.match]?.[1];
+          if (item?.iran || (id && !item?.figure && D.regions.some((x) => x.id === id && x.iran)))
+            layers["Early Iran"] = true;
           // Keep the search panel open when replacing it with a reading.
           // Its asynchronous close event would cancel a pending article load.
           if (!id) {
@@ -4444,7 +4454,8 @@
         $("download").onclick = () => {
           // The files always start at the beginning, with the original atlas
           // defaults. Keep the form independent of the current map and player.
-          const names = ["Rivers", "Mountains", "Cities"];
+          const names = ["Rivers", "Mountains", "Cities", ...("Early Iran" in layers ? ["Early Iran"] : [])];
+          const on = ["Cities"];
           show("Download video", `
             <form id="video">
               <fieldset aria-describedby="video-pace"><legend>Speed</legend>
@@ -4455,7 +4466,7 @@
               </fieldset>
               <fieldset><legend>Layers</legend>
                 ${names.map(name =>
-                  `<label class="switch">${name}<input type="checkbox" name="${name}" ${name === "Cities" ? "checked" : ""}></label>`
+                  `<label class="switch">${name}<input type="checkbox" name="${name}" ${on.includes(name) ? "checked" : ""}></label>`
                 ).join("")}
               </fieldset>
               <output></output>
@@ -4465,7 +4476,7 @@
           form.onchange = () => {
             const speed = Number(form.elements.rate.value);
             const suffix = names.filter(k => form.elements[k].checked)
-              .map(k => "-" + k.toLowerCase()).join("");
+              .map(k => "-" + k.toLowerCase().replaceAll(" ", "-")).join("");
             form.querySelector("a").href = D.video.prefix + speed + "y" + suffix + ".mp4";
             const sec = Math.round(secondsLeft(D, D.start, speed) + D.video.hold);
             form.querySelector("output").value =
@@ -4479,7 +4490,7 @@
         show(
           "Map layers",
           atlasTheme.picker() + seatPicker() + Object.entries(layers)
-            .filter(([k]) => early || k !== "Vedic polities")
+            .filter(([k]) => (early || k !== "Vedic polities") && (k !== "Early Iran" || year < iranEnd))
             .map(
               ([k, v]) =>
                 '<button class="row" aria-pressed="' + v + '" data-layer="' +
@@ -4671,14 +4682,15 @@
             view = D.earlyViews?.find(([end]) => e.year < end)?.[1] || views[0];
             zoom = 1;
             panX = panY = 0;
-            if (e.pos) {
+            // A hidden layer keeps the Tour's timing (and its music) but not its focus.
+            if (e.pos && shown(e)) {
               zoom = width > 760 ? 1.39 : 1.24;
               layout();
               const weight = Math.abs(e.pos[1] - view[2]) > 18 ? 1 : 0.63;
               panX = (view[2] - e.pos[1]) * across * weight;
               panY = (e.pos[0] - view[1]) * scale * weight;
             }
-            showYear(e.year, e);
+            showYear(e.year, shown(e) ? e : null);
             music?.scene(i - 1);
             timer = setTimeout(scene, sceneMs(e));
           }
