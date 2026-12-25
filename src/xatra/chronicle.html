@@ -4960,6 +4960,10 @@
         playing = false;
         $("play").innerHTML = icon(icons.play);
       }
+      function finish() {
+        if (music) music.finish(pause);
+        else pause();
+      }
       function play() {
         if (playing) return pause();
         if (year === D.end && $("speed").value !== "tour") showYear(D.start);
@@ -4972,7 +4976,7 @@
             : landmarks.findIndex((e) => e.year >= year);
           if (i < 0 || i >= landmarks.length) i = 0;
           function scene() {
-            if (i === landmarks.length) return pause();
+            if (i === landmarks.length) return finish();
             dissolve(570);
             const e = landmarks[i++];
             view = (!world && D.earlyViews?.find(([end]) => e.year < end)?.[1]) || views[0];
@@ -5001,7 +5005,7 @@
         const pace = y => D.pace?.find(([a, b]) => a <= y && y < b);
         function step() {
           const interval = 1000 / Math.min(speed, pace(year)?.[2] ?? speed);
-          if (year >= D.end) return pause();
+          if (year >= D.end) return finish();
           const segment = fastPeriod(year);
           if (segment) {
             const [start, end, ms] = segment;
