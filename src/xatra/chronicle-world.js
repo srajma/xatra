@@ -1,0 +1,664 @@
+// Included inside start(D). A world atlas (D.world) adds three things to the
+// player: Miller's projection, territories drawn from shared border lines
+// (D.lines, see the "XWA1" layout below), and a reading panel, labels and
+// markers that follow the part of the world in view.
+//
+// XWA1: uint32 units per degree, lines, territories, rivers, and the byte
+// lengths of four blocks of zigzag varints or bytes:
+//   points   per line: count, first point as a step from the last line's, steps
+//   levels   two bits a point: how many of the three coarser zooms drop it
+//   flags    per line: 1 coast, 2 edge of the outlined land, 10 and up a river
+//   shapes   per territory: how far back its base is, count, lines to toggle
+function createWorld() {
+  const NORTH = 84, SOUTH = -57, WEST = -170, EAST = 190;
+  const head32 = new Uint32Array(D.lines.slice(4, 36));
+  const [unit, lineCount, shapeCount, riverCount, ...blocks] = head32;
+  const bytes = new Uint8Array(D.lines);
+  const first = D.shapes.length - shapeCount, // territories before it have paths of their own
+    grid = 1000 / unit;
+  let at = 36;
+  const [pointsAt, levelsAt, flagsAt, shapesAt] = blocks.map((n) => (at += n) - n);
+  const flags = bytes.subarray(flagsAt, flagsAt + lineCount);
+  function read() {
+    let v = 0, k = 1, b;
+    do {
+      b = bytes[at++];
+      v += (b & 127) * k;
+      k *= 128;
+    } while (b > 127);
+    return v;
+  }
+  const signed = (v) => (v & 1 ? -(v + 1) / 2 : v / 2);
+
+  // -- lines: x and y in thousandths of a projected degree, y south
+  const rows = new Float32Array((NORTH - SOUTH + 40) * unit + 2);
+  const lowest = (SOUTH - 20) * unit;
+  for (let i = 0; i < rows.length; i++) rows[i] = -1000 * Y((lowest + i) / unit);
+  const start = new Uint32Array(lineCount + 1),
+    xs = new Float32Array(blocks[1] * 4),
+    ys = new Float32Array(blocks[1] * 4),
+    box = new Float32Array(lineCount * 4),
+    ends = new Uint32Array(lineCount * 2),
+    corners = new Map();
+  at = pointsAt;
+  for (let i = 0, n = 0, x0 = 0, y0 = 0; i < lineCount; i++) {
+    const count = read();
+    let x = (x0 += signed(read())), y = (y0 += signed(read()));
+    let a = Infinity, b = Infinity, u = -Infinity, v = -Infinity;
+    for (let k = 0; k < count; k++, n++) {
+      if (k) (x += signed(read())), (y += signed(read()));
+      const px = x * grid, py = rows[y - lowest];
+      xs[n] = px;
+      ys[n] = py;
+      if (px < a) a = px;
+      if (px > u) u = px;
+      if (py < b) b = py;
+      if (py > v) v = py;
+      if (k === 0 || k === count - 1) {
+        const key = (x + 60000) * 131072 + (y + 60000);
+        let node = corners.get(key);
+        if (node === undefined) corners.set(key, (node = corners.size));
+        ends[2 * i + (k ? 1 : 0)] = node;
+      }
+    }
+    start[i + 1] = n;
+    box.set([a, b, u, v], 4 * i);
+  }
+  const level = (n) => (bytes[levelsAt + (n >> 2)] >> (2 * (n & 3))) & 3;
+
+  // -- territories: sorted lists of line numbers
+  const outline = new Array(shapeCount);
+  at = shapesAt;
+  for (let i = 0; i < shapeCount; i++) {
+    const back = read(), count = read();
+    const diff = new Uint32Array(count);
+    for (let k = 0, v = 0; k < count; k++) diff[k] = v += read();
+    if (!back) {
+      outline[i] = diff;
+      continue;
+    }
+    const base = outline[i - back], out = new Uint32Array(base.length + count);
+    let n = 0, p = 0, q = 0;
+    while (p < base.length || q < count) {
+      const v = p < base.length ? base[p] : Infinity, w = q < count ? diff[q] : Infinity;
+      if (v < w) (out[n++] = v), p++;
+      else if (w < v) (out[n++] = w), q++;
+      else p++, q++;
+    }
+    outline[i] = out.slice(0, n);
+  }
+
+  // -- zoom levels. Corners move to a grid finer than a pixel, the same for
+  // every territory, so neighbours still meet exactly.
+  const snap = [0, 18, 55, 150];
+  const depth = () => {
+    const s = scale * Math.sqrt(ratio);
+    return s < 4.2 ? 3 : s < 13 ? 2 : s < 38 ? 1 : 0;
+  };
+  const coarse = [{ start, xs, ys }];
+  function detail(L) {
+    if (coarse[L]) return coarse[L];
+    const g = snap[L], from = new Uint32Array(lineCount + 1), px = [], py = [];
+    for (let i = 0; i < lineCount; i++) {
+      const a = start[i], b = start[i + 1] - 1;
+      let lx, ly;
+      for (let n = a; n <= b; n++) {
+        const end = n === a || n === b;
+        if (!end && level(n) < L) continue;
+        const x = end ? Math.round(xs[n] / g) * g : xs[n],
+          y = end ? Math.round(ys[n] / g) * g : ys[n];
+        if (n > a && x === lx && y === ly) continue;
+        px.push((lx = x));
+        py.push((ly = y));
+      }
+      from[i + 1] = px.length;
+    }
+    return (coarse[L] = { start: from, xs: Float32Array.from(px), ys: Float32Array.from(py) });
+  }
+
+  // Join lines end to end into closed rings. Filled even-odd, any pairing of
+  // lines that touch in one corner gives the same picture.
+  const slot = new Int32Array(corners.size).fill(-1),
+    link = new Int32Array(lineCount * 2),
+    done = new Uint8Array(lineCount);
+  function rings(lines, L) {
+    const { start: from, xs: px, ys: py } = detail(L), p = new Path2D();
+    for (const i of lines)
+      for (const e of [2 * i, 2 * i + 1]) {
+        link[e] = slot[ends[e]];
+        slot[ends[e]] = e;
+      }
+    for (const i of lines) {
+      if (done[i]) continue;
+      const home = ends[2 * i];
+      let line = i, forward = true, open = false, lx, ly;
+      for (;;) {
+        done[line] = 1;
+        const a = from[line], b = from[line + 1];
+        for (let k = 0; k < b - a; k++) {
+          const n = forward ? a + k : b - 1 - k, x = px[n], y = py[n];
+          if (x === lx && y === ly) continue;
+          open ? p.lineTo(x, y) : p.moveTo(x, y);
+          open = true;
+          lx = x;
+          ly = y;
+        }
+        const node = ends[2 * line + (forward ? 1 : 0)];
+        if (node === home) break;
+        let e = slot[node];
+        while (e >= 0 && done[e >> 1]) e = link[e];
+        slot[node] = e < 0 ? -1 : link[e];
+        if (e < 0) break;
+        line = e >> 1;
+        forward = !(e & 1);
+      }
+      p.closePath();
+    }
+    for (const i of lines) {
+      done[i] = 0;
+      slot[ends[2 * i]] = slot[ends[2 * i + 1]] = -1;
+    }
+    return p;
+  }
+  function strands(lines, L) {
+    const { start: from, xs: px, ys: py } = detail(L), p = new Path2D();
+    for (const i of lines) {
+      const a = from[i], b = from[i + 1];
+      if (b - a < 2) continue;
+      p.moveTo(px[a], py[a]);
+      for (let n = a + 1; n < b; n++) p.lineTo(px[n], py[n]);
+    }
+    return p;
+  }
+  let kept = 0;
+  function path(i) {
+    const shape = D.shapes[i], L = depth();
+    shape.paths ??= [];
+    if (!shape.paths[L]) {
+      if (++kept > 6000) {
+        for (let k = first; k < D.shapes.length; k++) D.shapes[k].paths = undefined;
+        shape.paths = [];
+        kept = 1;
+      }
+      shape.paths[L] = rings(outline[i - first], L);
+    }
+    return shape.paths[L];
+  }
+  function bounds(i) {
+    const shape = D.shapes[i];
+    if (!shape.bounds) {
+      const b = [Infinity, Infinity, -Infinity, -Infinity];
+      for (const l of outline[i - first]) {
+        b[0] = Math.min(b[0], box[4 * l]);
+        b[1] = Math.min(b[1], box[4 * l + 1]);
+        b[2] = Math.max(b[2], box[4 * l + 2]);
+        b[3] = Math.max(b[3], box[4 * l + 3]);
+      }
+      shape.bounds = b;
+    }
+    return shape.bounds;
+  }
+  const seen = (b, pad = 4) =>
+    left + (b[2] * scale) / 1000 > -pad && left + (b[0] * scale) / 1000 < width + pad &&
+    top + (b[3] * scale) / 1000 > -pad && top + (b[1] * scale) / 1000 < height + pad;
+  const arc = (x) => x.shape != null && x.shape >= first;
+  const overlay = (x) => contested(x) || x.status === "revenue" || x.status === "ascendancy" || !!x.members || !!x.reach;
+  const onView = (x) => seen(shapeBounds(x.shape));
+
+  // -- one year's picture: fills by colour, border lines by what they part
+  const sideA = new Int32Array(lineCount).fill(-1), sideB = new Int32Array(lineCount).fill(-1);
+  const realm = (x) => (layers["Group vassals by overlord"] && x.status !== "people" ? head(x) : x.id);
+  let scene = null;
+  function compose() {
+    const L = depth();
+    const key = [areas, L, traceId, layers["Group vassals by overlord"], layers["Internal borders"]];
+    if (scene?.key.every((v, i) => v === key[i])) return scene;
+    const list = areas.filter((x) => arc(x) && !overlay(x)), touched = [];
+    const fills = new Map();
+    list.forEach((x, k) => {
+      const dim = traceId && head(x) !== traceId;
+      const look = [realmColor(x), dim ? "dim" : x.status === "people" ? "people" : grade(x)].join();
+      if (!fills.has(look)) fills.set(look, { x, dim, parts: [] });
+      fills.get(look).parts.push(x);
+      for (const l of outline[x.shape - first]) {
+        if (sideA[l] < 0) (sideA[l] = k), touched.push(l);
+        else sideB[l] = k;
+      }
+    });
+    const lines = { outer: [], inner: [], folk: [], coast: [], seam: [] };
+    for (const l of touched) {
+      const a = list[sideA[l]], b = list[sideB[l]];
+      if (!b) {
+        if (flags[l] === 1) lines.coast.push(l);
+        else if (flags[l] === 2) lines.seam.push(l), lines[beyond(l, a)].push(l);
+        else lines.outer.push(l);
+      } else if (a.status === "people" && b.status === "people") lines.folk.push(l);
+      else if (realm(a) !== realm(b)) lines.outer.push(l);
+      else if (a.id !== b.id || a.status !== b.status) lines.inner.push(l);
+      sideA[l] = sideB[l] = -1;
+    }
+    for (const f of fills.values()) {
+      // Pieces of one colour are filled as one, without seams between them.
+      const odd = new Map();
+      for (const x of f.parts) for (const l of outline[x.shape - first]) odd.set(l, !odd.get(l));
+      f.path = f.parts.length === 1 ? path(f.x.shape) : rings([...odd].filter(([, v]) => v).map(([l]) => l), L);
+    }
+    scene = { key, list, fills: [...fills.values()] };
+    for (const [k, v] of Object.entries(lines)) scene[k] = strands(v, L);
+    return scene;
+  }
+  // Who holds the other side of a line on the edge of the outlined land.
+  const probes = new Map();
+  function beyond(l, a) {
+    let p = probes.get(l);
+    if (!p) {
+      const m = (start[l] + start[l + 1]) >> 1, n = m > start[l] ? m - 1 : m + 1;
+      const dx = xs[m] - xs[n], dy = ys[m] - ys[n], r = 70 / (Math.hypot(dx, dy) || 1);
+      const x = (xs[m] + xs[n]) / 2, y = (ys[m] + ys[n]) / 2;
+      probes.set(l, (p = { spots: [[x - dy * r, y + dx * r], [x + dy * r, y - dx * r]], hit: new Map() }));
+    }
+    let holder = null;
+    ctx.save();
+    ctx.resetTransform();
+    for (const x of areas) {
+      if (arc(x) || !area(x) || overlay(x) || x.culture || guide(x)) continue;
+      let hit = p.hit.get(x.shape);
+      if (hit === undefined) {
+        const b = shapeBounds(x.shape);
+        hit = p.spots.some(([u, v]) => u > b[0] && u < b[2] && v > b[1] && v < b[3] &&
+          ctx.isPointInPath(shapePath(x.shape), u, v, "evenodd"));
+        p.hit.set(x.shape, hit);
+      }
+      if (hit) holder = x;
+    }
+    ctx.restore();
+    return holder && realm(holder) === realm(a) ? "inner" : "outer";
+  }
+
+  const rivers = Array.from({ length: riverCount }, (_, i) => lineCount - riverCount + i);
+  let streams = null;
+  function drawRivers(c, s, ink, alpha) {
+    const L = depth();
+    if (streams?.L !== L) {
+      const most = L === 3 ? 1 : L === 2 ? 2 : L === 1 ? 3 : 4;
+      streams = { L, ranks: [1, 2, 3, 4].slice(0, most).map((r) => strands(rivers.filter((i) => flags[i] === 9 + r), L)) };
+    }
+    c.lineCap = "round";
+    c.strokeStyle = ink;
+    streams.ranks.forEach((p, i) => {
+      c.globalAlpha = alpha * [1, 0.85, 0.7, 0.6][i];
+      c.lineWidth = ([1.15, 0.85, 0.65, 0.5][i] * clamp(scale / 18, 0.6, 2.2)) / s;
+      c.stroke(p);
+    });
+    c.globalAlpha = 1;
+  }
+
+  // -- relief: one picture of the world, finer squares as the map is enlarged
+  const tiles = new Map(), side = 30;
+  function ground(c) {
+    const place = (image, x, y, w, h) =>
+      c.drawImage(image, left + x * scale, top + y * scale, w * scale, h * scale);
+    c.imageSmoothingQuality = "high";
+    place(atlasTheme.image, WEST, -Y(NORTH), EAST - WEST, Y(NORTH) - Y(SOUTH));
+    const style = atlasTheme.print ? "print" : atlasTheme.dark ? "night" : "day", set = D.tiles?.[style];
+    if (!set || scale * ratio < 17) return;
+    for (const [k, url] of Object.entries(set)) {
+      const [col, row] = k.split("-").map(Number);
+      const x = WEST + col * side, y = -Y(NORTH) + row * side;
+      if (!seen([x * 1000, y * 1000, (x + side) * 1000, (y + side) * 1000], 0)) continue;
+      let tile = tiles.get(url);
+      if (!tile) {
+        tile = new Image();
+        tile.src = new URL(url, new URL(articleUrl, document.baseURI)).href;
+        tiles.set(url, tile);
+        tile.decode().then(() => {
+          tile.ready = true;
+          world.fresh++;
+          redraw();
+        }, () => tiles.delete(url));
+      }
+      // A hair wider than its square, so no seam shows between two.
+      if (tile.ready) place(tile, x, y, side + 0.6 / scale, side + 0.6 / scale);
+    }
+  }
+  function graticule(c, ink) {
+    const step = scale < 9 ? 30 : scale < 26 ? 10 : 5;
+    c.beginPath();
+    for (let x = -150; x < EAST; x += step) {
+      c.moveTo(left + x * scale, top - Y(NORTH) * scale);
+      c.lineTo(left + x * scale, top - Y(SOUTH) * scale);
+    }
+    for (let y = -30; y < NORTH; y += step) {
+      c.moveTo(left + WEST * scale, top - Y(y) * scale);
+      c.lineTo(left + EAST * scale, top - Y(y) * scale);
+    }
+    c.lineWidth = 0.55;
+    c.strokeStyle = ink;
+    c.stroke();
+  }
+
+  // -- Relief theme
+  const edges = document.createElement("canvas");
+  function paint(c, s, materialMap) {
+    const { fills, outer, inner, folk, coast, seam } = compose();
+    c.fillStyle = themed("#a1ced2", "#0a2233");
+    c.fillRect(0, 0, width, height);
+    ground(c);
+    graticule(c, themed("#415c5822", "#fff2cf19"));
+    c.save();
+    enter(c);
+    for (const { x, dim, path: p } of fills) {
+      const faint = grade(x) === "low", people = x.status === "people";
+      c.globalAlpha = dim ? 1 : people ? 0.33 : faint || x.status === "hegemony" ? 0.61 : grade(x) === "medium" ? 0.7 : 0.82;
+      c.fillStyle = dim ? themed("#f6f3e5a8", "#051726ab") : realmColor(x);
+      c.fill(p, "evenodd");
+      if (!dim && !people && faint) {
+        grain.setTransform(c.getTransform().inverse().scale(ratio));
+        c.globalAlpha = 0.65;
+        c.fillStyle = grain;
+        c.fill(p, "evenodd");
+        grain.setTransform(new DOMMatrix());
+      }
+    }
+    c.globalAlpha = 1;
+    drawRivers(c, s, themed("#3b88b0", "#76bddf"), 0.55);
+    c.lineJoin = c.lineCap = "round";
+    // The outlined land keeps its own pictures. Its border along the shared
+    // lines is wiped, since those lines already say what they part.
+    const land = areas.filter((x) => area(x) && (!arc(x) || overlay(x)) && onView(x));
+    let seated = false;
+    if (land.some((x) => !arc(x))) {
+      edges.width = map.width;
+      edges.height = map.height;
+      const e = edges.getContext("2d");
+      e.setTransform(c.getTransform());
+      e.lineJoin = e.lineCap = "round";
+      c.save();
+      seated = paintAreas(c, s, materialMap, land, e);
+      c.restore();
+      e.globalCompositeOperation = "destination-out";
+      e.setLineDash([]);
+      e.globalAlpha = 1;
+      e.lineWidth = 3.4 / s;
+      e.stroke(seam);
+      c.save();
+      c.resetTransform();
+      c.drawImage(edges, 0, 0);
+      c.restore();
+    } else seated = paintAreas(c, s, materialMap, land, c);
+    c.setLineDash([]);
+    c.globalAlpha = 1;
+    const fine = clamp(scale / 12, 0.55, 1);
+    const line = (p, ink, w) => {
+      c.strokeStyle = ink;
+      c.lineWidth = (w * fine) / s;
+      c.stroke(p);
+    };
+    line(folk, themed("#5b493526", "#f4e2c01f"), 0.9);
+    line(coast, themed("#2f4a4d8c", "#cfe8ea52"), 0.8);
+    if (layers["Internal borders"]) line(inner, themed("#4a362870", "#1a120c99"), 0.8);
+    line(outer, "#4a3628bc", 1.5);
+    line(outer, "#fff1c475", 0.5);
+    c.lineCap = "butt";
+    return seated;
+  }
+
+  // -- Print theme: the same lines on its plate
+  function printLines(c, s) {
+    const { outer, inner, folk, coast } = compose(), fine = clamp(scale / 12, 0.55, 1);
+    c.save();
+    c.setLineDash([]);
+    c.lineJoin = c.lineCap = "round";
+    for (const [p, ink, w, alpha] of [
+      [folk, P.minor, 0.7, 0.3],
+      [coast, P.coast, 0.8, 0.9],
+      layers["Internal borders"] ? [inner, P.minor, 0.7, 0.55] : [],
+      [outer, P.minor, 1.05, 0.9],
+    ]) {
+      if (!p) continue;
+      c.globalAlpha = alpha;
+      c.lineWidth = (w * fine) / s;
+      c.strokeStyle = ink;
+      c.stroke(p);
+    }
+    drawRivers(c, s, P.stream, 0.7);
+    c.restore();
+  }
+
+  // -- the part of the world in view, clear of the panels
+  function frame() {
+    const mobile = width <= 760;
+    const x0 = mobile ? 0 : $("narrative").getBoundingClientRect().right;
+    const y1 = height - (mobile ? 218 : 88);
+    return {
+      w: (x0 - left) / scale, e: (width - left) / scale,
+      n: invY(clamp(top / scale, -80, 110)), s: invY(clamp((top - y1) / scale, -80, 110)),
+    };
+  }
+  const inFrame = (x, f = now) => {
+    const [lat, lon] = pos(x);
+    return lon > f.w && lon < f.e && lat > f.s && lat < f.n;
+  };
+  let now = null, place = "world";
+  // The region being read: the one whose land best fits the frame.
+  function locate() {
+    now = frame();
+    const lat = (now.n + now.s) / 2, lon = (now.w + now.e) / 2, wide = now.e - now.w;
+    let best = null, score = 1;
+    for (const [key, , y, x, w, h] of D.places) {
+      if (wide > 2.6 * w) continue;
+      const d = Math.max(Math.abs(lon - x) / w, Math.abs(lat - y) / h) + 0.1 * Math.abs(Math.log(wide / w));
+      if (d < score) (score = d), (best = key);
+    }
+    place = best || "world";
+    return place;
+  }
+  const timeline = [...D.events].sort((a, b) => a.year - b.year || b.rank - a.rank);
+  // Events worth naming at this zoom, nearest in time first.
+  function events() {
+    const rank = place === "world" ? 4 : scale < 14 ? 3 : scale < 30 ? 2 : 1;
+    const wanted = (e) => (!e.approx || early) &&
+      (e.rank >= rank && (place === "world" || !e.pos ? place === "world" || e.region === place : inFrame(e)));
+    let i = timeline.findIndex((e) => e.year >= year), j;
+    if (i < 0) i = timeline.length;
+    j = i;
+    const found = [];
+    // Both neighbours in time and a page of others.
+    for (let n = 0; i > 0 && n < 40; ) if (wanted(timeline[--i])) found.push(timeline[i]), n++;
+    for (let n = 0; j < timeline.length && n < 60; j++)
+      if (wanted(timeline[j]) || (timeline[j].year === year && timeline[j].rank >= rank - 1 && timeline[j].pos && inFrame(timeline[j])))
+        found.push(timeline[j]), n++;
+    return found.sort((a, b) => Math.abs(a.year - year) - Math.abs(b.year - year) || b.rank - a.rank);
+  }
+  function rulers() {
+    const land = new Map();
+    for (const x of areas) {
+      if (!area(x) || overlay(x) || x.culture || guide(x)) continue;
+      const b = shapeBounds(x.shape);
+      const u = Math.min(b[2] / 1000, now.e) - Math.max(b[0] / 1000, now.w),
+        v = Math.min(-b[1] / 1000, Y(now.n)) - Math.max(-b[3] / 1000, Y(now.s));
+      if (u > 0 && v > 0) land.set(x.id, Math.max(land.get(x.id) || 0, Math.min(area(x), u * v)));
+    }
+    const held = D.rulers.filter((r) => active(r) && land.has(r.id));
+    const weight = (r) => r.rank * 1.2 + Math.log(land.get(r.id) + 0.02) * 0.5;
+    held.sort((a, b) => weight(b) - weight(a));
+    // One ruler of each realm first.
+    const met = new Set(), rest = [];
+    return held.filter((r) => (met.has(r.id) ? (rest.push(r), false) : met.add(r.id))).concat(rest);
+  }
+
+  // -- lettering
+  const homes = new Map();
+  // Where to write a name whose middle is out of view.
+  function spot(x, [x0, y0, x1, y1]) {
+    const [u, v] = point(pos(x));
+    if (u > x0 && u < x1 && v > y0 && v < y1) return x;
+    const b = shapeBounds(x.shape);
+    const l = Math.max(x0, left + (b[0] * scale) / 1000), r = Math.min(x1, left + (b[2] * scale) / 1000),
+      t = Math.max(y0, top + (b[1] * scale) / 1000), d = Math.min(y1, top + (b[3] * scale) / 1000);
+    if (r - l < 90 || d - t < 40) return null;
+    const key = x.shape + "/" + zoom;
+    const old = homes.get(key);
+    if (old) {
+      const [a, z] = point(old.pos);
+      if (a > x0 + 40 && a < x1 - 40 && z > y0 + 12 && z < y1 - 12) return old;
+    }
+    if (performance.now() - moving < 160) return null;
+    const W = 13, H = 9, inside = [];
+    ctx.save();
+    ctx.resetTransform();
+    const p = path(x.shape);
+    for (let j = 0; j < H; j++)
+      for (let i = 0; i < W; i++) {
+        const a = l + ((i + 0.5) * (r - l)) / W, z = t + ((j + 0.5) * (d - t)) / H;
+        inside.push(ctx.isPointInPath(p, ((a - left) * 1000) / scale, ((z - top) * 1000) / scale, "evenodd"));
+      }
+    ctx.restore();
+    let best = 0, where = null;
+    for (let j = 0; j < H; j++)
+      for (let i = 0; i < W; i++) {
+        if (!inside[j * W + i]) continue;
+        let k = 0;
+        while (i - k > 0 && i + k < W - 1 && inside[j * W + i - k - 1] && inside[j * W + i + k + 1]) k++;
+        const room = k * 2 + (j > 0 && inside[(j - 1) * W + i]) + (j < H - 1 && inside[(j + 1) * W + i]) - Math.abs(j - H / 2) * 0.2;
+        if (room > best) (best = room), (where = [i, j]);
+      }
+    if (!where) return null;
+    const a = l + ((where[0] + 0.5) * (r - l)) / W, z = t + ((where[1] + 0.5) * (d - t)) / H;
+    const found = { pos: [invY((top - z) / scale), (a - left) / scale], shape: x.shape };
+    if (homes.size > 400) homes.clear();
+    homes.set(key, found);
+    return found;
+  }
+  const gloss = (x) => (x && D.english?.[x.id] && !x.setting ? D.english[x.id] : "");
+  function letter(label, room, done) {
+    const realms = new Map(), outlined = new Map();
+    for (const x of areas) {
+      if (!area(x) || overlay(x) || (traceId && head(x) !== traceId)) continue;
+      if (!arc(x)) {
+        outlined.set(x.id, (outlined.get(x.id) || 0) + area(x));
+        continue;
+      }
+      const g = realms.get(x.id);
+      if (!g) realms.set(x.id, { x, mass: area(x), all: area(x) });
+      else {
+        g.all += area(x);
+        if (area(x) > g.mass) (g.x = x), (g.mass = area(x));
+      }
+    }
+    const order = [...realms.values()].map((g) => {
+      const people = g.x.status === "people";
+      const span = Math.sqrt(0.75 * g.mass + 0.25 * g.all) * scale * (g.x.prominent ? 1.6 : 1) * (people ? 0.62 : 1);
+      return { ...g, people, span };
+    }).filter((g) => g.x.id === selected || (g.span > (g.people ? 26 : 15) && onView(g.x)));
+    order.sort((a, b) => (b.x.id === selected) - (a.x.id === selected) || b.span - a.span);
+    for (const { x, people, span, all } of order) {
+      if (done.has(x.id)) continue;
+      if ((outlined.get(x.id) || 0) > all && scale < 24) continue;
+      const anchor = spot(x, room);
+      if (!anchor) continue;
+      const size = people ? clamp(Math.round(9 + span * 0.035), 11, 15) : clamp(Math.round(9.5 + span * 0.052), 11, 28);
+      const name = x.name.split(" (")[0], text = size >= 18 ? name.toUpperCase() : name;
+      x.subtitle = size >= 13 && normalize(gloss(x)) !== normalize(name) ? gloss(x) : "";
+      if (label(x, text, size, false, anchor)) done.add(x.id);
+      else if (size > 12 && !people && label(x, name, clamp(Math.round(size * 0.7), 11, 15), false, anchor)) done.add(x.id);
+      x.subtitle = "";
+    }
+  }
+  // Dots by size of realm and place, so that the whole world stays readable.
+  function capitals() {
+    const big = new Map();
+    for (const x of areas) if (area(x) && !overlay(x)) big.set(x.id, Math.max(big.get(x.id) || 0, area(x) * (x.prominent ? 3 : 1)));
+    return seats.filter((e) => inFrame(e, wide()) && (e.id === selected || Math.sqrt(big.get(e.id) || 0) * scale > 22));
+  }
+  const wide = () => ({ w: -left / scale - 1, e: (width - left) / scale + 1, n: invY(Math.min(110, top / scale)) + 1, s: invY(Math.max(-80, (top - height) / scale)) - 1 });
+  const towns = () => {
+    const f = wide(), least = scale < 12 ? 9 : scale < 20 ? 3 : scale < 42 ? 2 : 1;
+    return cities.filter((e) => (e.rank ?? (e.confidence === "high" ? 2 : 1)) >= least && inFrame(e, f));
+  };
+
+  // Every territory that ever covered a point: count the lines crossed on the way east.
+  function covering(lat, lon) {
+    const x = lon * 1000 + 0.013, y = -1000 * Y(lat) + 0.017, odd = new Uint8Array(lineCount);
+    for (let i = 0; i < lineCount - riverCount; i++) {
+      if (box[4 * i + 1] > y || box[4 * i + 3] < y || box[4 * i + 2] < x) continue;
+      for (let n = start[i]; n < start[i + 1] - 1; n++)
+        if (ys[n] > y !== ys[n + 1] > y && x < ((xs[n + 1] - xs[n]) * (y - ys[n])) / (ys[n + 1] - ys[n]) + xs[n]) odd[i] ^= 1;
+    }
+    const out = [];
+    outline.forEach((lines, k) => {
+      let inside = 0;
+      for (const l of lines) inside ^= odd[l];
+      if (inside) out.push(first + k);
+    });
+    return out;
+  }
+
+  // Could shape i cover this spot of the window?
+  function near(i, x, y) {
+    const b = shapeBounds(i), u = ((x - left) * 1000) / scale, v = ((y - top) * 1000) / scale;
+    return u >= b[0] && u <= b[2] && v >= b[1] && v <= b[3];
+  }
+  // Search results: whole names before parts, great realms and rulers first.
+  function rank(matches, q) {
+    const weigh = (entry) => {
+      const [name, x] = entry;
+      const own = normalize(x.name), word = own === q || normalize(gloss(x)) === q ? 0 : own.startsWith(q) ? 1 : name.startsWith(q) || name.includes(" " + q) ? 2 : 4;
+      const kind = x.shape != null ? (x.status === "people" ? 0.3 : 0) : x.year ? 0.5 - (x.rank || 0) * 0.06 : x.realm ? 0.6 - (x.rank || 0) * 0.06 : 0.7;
+      return word + kind - Math.min(0.25, Math.sqrt(area(x)) * 0.006) - (x.period && active(x) ? 0.4 : 0);
+    };
+    const scores = new Map(matches.map((m) => [m, weigh(m)]));
+    matches.sort((a, b) => scores.get(a) - scores.get(b));
+  }
+
+  // Fill the window with a territory or a stretch of land.
+  function visit(w, s, e, n, most = 60) {
+    view = views[0];
+    zoom = 1;
+    panX = panY = 0;
+    layout();
+    const mobile = width <= 760, x0 = mobile ? 0 : $("narrative").getBoundingClientRect().right;
+    const across_ = Math.max(e - w, 1.5), tall = Math.max(Y(n) - Y(s), 1.2);
+    const want = Math.min((0.62 * (width - x0)) / across_, (0.62 * (height - (mobile ? 218 : 88))) / tall, most);
+    zoom = clamp(want / scale, ...limits());
+    layout();
+    panX = (midLon(view) - (w + e) / 2) * scale;
+    panY = ((Y(n) + Y(s)) / 2 - mid(view)) * scale;
+  }
+  function find(x) {
+    if (x.shape != null && area(x)) {
+      const b = shapeBounds(x.shape);
+      return visit(b[0] / 1000, invY(-b[3] / 1000), b[2] / 1000, invY(-b[1] / 1000));
+    }
+    const pts = x.points || [pos(x)], pad = x.points ? 2 : 7;
+    visit(Math.min(...pts.map((p) => p[1])) - pad, Math.min(...pts.map((p) => p[0])) - pad,
+      Math.max(...pts.map((p) => p[1])) + pad, Math.max(...pts.map((p) => p[0])) + pad);
+  }
+  const limits = () => {
+    const base = scale / zoom;
+    return [width <= 760 ? 0.36 : 0.92, 210 / base];
+  };
+  // Refresh the panel once the map has come to rest.
+  let resting;
+  function rest() {
+    clearTimeout(resting);
+    resting = setTimeout(() => {
+      if (playing || panel.open) return;
+      const chosen = selected;
+      showYear(year, focusEvent);
+      if (chosen) (selected = chosen), draw();
+    }, 260);
+  }
+
+  const world = {
+    fresh: 0, first, arc, path, bounds, onView, ground, graticule, paint, printLines, drawRivers, locate, events, rulers, letter, capitals, towns,
+    covering, near, rank, find, visit, limits, rest, gloss,
+    // Outlined land, whose names follow the India Atlas's own rules.
+    outlined: () => areas.filter((x) => !arc(x) && (!area(x) || onView(x))),
+    seas: () => D.seas.filter(([, , , from = 0, to = 99]) => scale >= from && scale < to),
+    inFrame: (x) => inFrame(x),
+    get place() { return place; },
+    get opening() { return zoom === 1 && year === D.year; },
+  };
+  return world;
+}
