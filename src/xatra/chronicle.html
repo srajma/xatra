@@ -3407,7 +3407,7 @@
           return { latest, multi, rows };
         }
         box.title = !multi ? "" : book === poll ? "Before 1962 some constituencies elected two members; one winner is counted for each"
-          : unit ? "The seats are shared out over the whole country; each area counts for its strongest party"
+          : unit ? "Each area counts once, for its strongest party"
           : "Some constituencies elect several members; the leading party is counted for each";
         box.innerHTML = (world ? "<small>" + escapeText(book.name) + "</small><br>" : "") +
           "<b>" + (book !== poll ? escapeText(polls[0].house || book.house) + " " + latest : pollMode === "ls" ? "Lok Sabha " + latest : pollHouse.ae) + "</b>" +
