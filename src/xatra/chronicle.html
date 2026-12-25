@@ -1214,13 +1214,14 @@
   border-radius: 8px;
   text-decoration: none;
 }
-#video output {
+#video output, #video .pacing {
   display: block;
   text-align: center;
   font-size: 13px;
   color: var(--muted, var(--soft));
-  margin-bottom: 12px;
 }
+#video output { margin-bottom: 12px }
+#video .pacing { margin-top: 9px }
 .map-style {
   display: flex;
   align-items: center;
@@ -1400,7 +1401,12 @@
       atlasTheme.ready,
       document.fonts.load("500 16px Lora", "Aśoka"),
     ])
-      .then(([data]) => start(data))
+      .then(async ([data]) => {
+        // Exports must never race the first modern frame against a lazy fetch.
+        if (window.xatraRender && typeof data.seats === "string")
+          data.seats = await unpack(data.seats);
+        return start(data);
+      })
       .catch((e) => {
         $("loading").textContent = "Atlas unavailable · " + e.message;
         console.error(e);
@@ -3127,7 +3133,7 @@
         pollKey = key;
         pollNow = now;
         pollBands = bands;
-        tally();
+        return tally();
       }
       // The party of the Union government this year, for land without a state assembly.
       function unionParty() {
@@ -3160,6 +3166,11 @@
           ? "<p>" + swatch(ink) + escapeText(label) + " " + n + "</p>"
           : escapeText(label) + " " + n + swatch(ink) + "<br>";
         const multi = pollNow.some(e => e.m);
+        if (shot) {
+          const rows = top.map(([p, n]) => [poll.parties[p][1], n, poll.parties[p][2]]);
+          if (rest) rows.push(["Others", rest, "#c9c3b4"]);
+          return { latest, multi, rows };
+        }
         box.title = multi ? "Before 1962 some constituencies elected two members; one winner is counted for each" : "";
         box.innerHTML = "<b>" + (pollMode === "ls" ? "Lok Sabha " + latest : pollHouse.ae) + "</b>" +
           (multi ? " <small>constituencies</small>" : "") + "<br>" +
@@ -3403,7 +3414,7 @@
         areas = D.regions
           .filter((x) => active(x) && visible(x))
           .sort((a, b) => priority(a) - priority(b) || area(b) - area(a));
-        updatePoll();
+        const results = updatePoll();
         courtColors.clear();
         for (const x of areas) courtColors.set(x.id, x.color);
         heads.clear();
@@ -3452,7 +3463,7 @@
         );
         if (shot) {
           if (!reuse || shot.moving) draw();
-          return chapters.map(x => x.name).join(" · ");
+          return { title: chapters.map(x => x.name).join(" · "), results };
         }
         $("date").innerHTML =
           (early ? "<span class=circa>c. </span>" : "") + Math.abs(year) + "<span>" + (year < 0 ? "BCE" : "CE") + "</span>";
@@ -4436,10 +4447,11 @@
           const names = ["Rivers", "Mountains", "Cities"];
           show("Download video", `
             <form id="video">
-              <fieldset><legend>Speed</legend>
+              <fieldset aria-describedby="video-pace"><legend>Speed</legend>
                 <div class="rates">${[5, 15, 40].map(n =>
                   `<label><input type="radio" name="rate" value="${n}" ${n === 5 ? "checked" : ""}>${n} y/s</label>`
                 ).join("")}</div>
+                <span class="pacing" id="video-pace">${escapeText(D.video.pacing || "")}</span>
               </fieldset>
               <fieldset><legend>Layers</legend>
                 ${names.map(name =>
