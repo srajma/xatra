@@ -64,6 +64,7 @@ def test_embedded_map_styles(tmp_path):
     assert text.count("data:image/webp;base64,aW1hZ2U=") == 4
     assert "function createPrintRenderer()" in text
     assert 'id="print-style"' in text
+    assert "riverPhase" in text and 'id="riversKey"' in text and "geoJump" in text
 
 
 def test_seats_packed_apart(tmp_path):
