@@ -231,7 +231,7 @@ function createWorld() {
       if (!b) {
         if (flags[l] === 1) lines.coast.push(l);
         else if (flags[l] === 2) lines.seam.push(l), lines[beyond(l, a)].push(l);
-        else lines.outer.push(l);
+        else if (flags[l] !== 3) lines.outer.push(l);
       } else if (a.status === "people" && b.status === "people") lines.folk.push(l);
       else if (realm(a) !== realm(b)) lines.outer.push(l);
       else if (a.id !== b.id || a.status !== b.status) lines.inner.push(l);
@@ -300,6 +300,17 @@ function createWorld() {
       c.drawImage(image, left + x * scale, top + y * scale, w * scale, h * scale);
     c.imageSmoothingQuality = "high";
     place(atlasTheme.image, WEST, -Y(NORTH), EAST - WEST, Y(NORTH) - Y(SOUTH));
+    // The open sea beyond the picture's edges begins without a line.
+    if (!atlasTheme.print)
+      for (const [y, way] of [[-Y(NORTH), 1], [-Y(SOUTH), -1]]) {
+        const from = top + y * scale, to = from + way * 5 * scale;
+        if (Math.max(from, to) < 0 || Math.min(from, to) > height) continue;
+        const sea = themed("#a1ced2", "#0a2233"), fade = c.createLinearGradient(0, from, 0, to);
+        fade.addColorStop(0, sea);
+        fade.addColorStop(1, sea + "00");
+        c.fillStyle = fade;
+        c.fillRect(left + WEST * scale, Math.min(from, to) - (way > 0 ? 2 : 0), (EAST - WEST) * scale, Math.abs(to - from) + 2);
+      }
     const style = atlasTheme.print ? "print" : atlasTheme.dark ? "night" : "day", set = D.tiles?.[style];
     if (!set || scale * ratio < 17) return;
     for (const [k, url] of Object.entries(set)) {
@@ -531,7 +542,8 @@ function createWorld() {
     return found;
   }
   const gloss = (x) => (x && D.english?.[x.id] && !x.setting ? D.english[x.id] : "");
-  function letter(label, room, done) {
+  // Great realms are named first, the rest after the outlined land.
+  function letter(label, room, done, great) {
     const realms = new Map(), outlined = new Map();
     for (const x of areas) {
       if (!area(x) || overlay(x) || (traceId && head(x) !== traceId)) continue;
@@ -553,7 +565,7 @@ function createWorld() {
     }).filter((g) => g.x.id === selected || (g.span > (g.people ? 26 : 15) && onView(g.x)));
     order.sort((a, b) => (b.x.id === selected) - (a.x.id === selected) || b.span - a.span);
     for (const { x, people, span, all } of order) {
-      if (done.has(x.id)) continue;
+      if (done.has(x.id) || (great && (people || span < 110))) continue;
       if ((outlined.get(x.id) || 0) > all && scale < 24) continue;
       const anchor = spot(x, room);
       if (!anchor) continue;
@@ -572,6 +584,12 @@ function createWorld() {
     return seats.filter((e) => inFrame(e, wide()) && (e.id === selected || Math.sqrt(big.get(e.id) || 0) * scale > 22));
   }
   const wide = () => ({ w: -left / scale - 1, e: (width - left) / scale + 1, n: invY(Math.min(110, top / scale)) + 1, s: invY(Math.max(-80, (top - height) / scale)) - 1 });
+  // Movements long enough to follow on the screen.
+  const paths = () => routes.filter((e) => {
+    const p = e.points.map(point), run = p.slice(1).reduce((sum, [x, y], i) => sum + Math.hypot(x - p[i][0], y - p[i][1]), 0);
+    return e === hover || (run > (scale < 7 ? 70 : 34) && (scale > 7 || e.confidence !== "low") &&
+      p.some(([x, y]) => x > -50 && x < width + 50 && y > -50 && y < height + 50));
+  });
   const towns = () => {
     const f = wide(), least = scale < 12 ? 9 : scale < 20 ? 3 : scale < 42 ? 2 : 1;
     return cities.filter((e) => (e.rank ?? (e.confidence === "high" ? 2 : 1)) >= least && inFrame(e, f));
@@ -651,7 +669,7 @@ function createWorld() {
   }
 
   const world = {
-    fresh: 0, first, arc, path, bounds, onView, ground, graticule, paint, printLines, drawRivers, locate, events, rulers, letter, capitals, towns,
+    fresh: 0, first, arc, path, bounds, onView, ground, graticule, paint, printLines, drawRivers, locate, events, rulers, letter, capitals, towns, paths,
     covering, near, rank, find, visit, limits, rest, gloss,
     // Outlined land, whose names follow the India Atlas's own rules.
     outlined: () => areas.filter((x) => !arc(x) && (!area(x) || onView(x))),

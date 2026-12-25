@@ -421,6 +421,9 @@
       font-size: 12px;
       margin-top: 9px;
     }
+    .link + .link {
+      margin-left: 14px;
+    }
     nav,
     .bar {
       position: fixed;
@@ -1277,7 +1280,7 @@
   </div>
   <button id="key" title="Map key">
     <div id="politicalKey">Control <span></span><div id="courtsKey">Vassal <span style="border-style: dashed"></span></div>Low confidence <span class="low"></span><br />Claim or dispute
-    <span class="dash"></span></div>
+    <span class="dash"></span>@@WORLD_KEY@@</div>
     <div id="earlyKey" hidden>
       <div id="courtKey">Control <span></span></div>
       <div id="groupKey" hidden></div>
@@ -1294,7 +1297,7 @@
   </button>
   <template id="print-key">
     <div id="politicalKey"><p><i></i>Control</p><p id="courtsKey"><i class="vassal"></i>Vassal</p
-      ><p><i class="low"></i>Low confidence</p><p><i class="claim"></i>Claim or dispute</p></div>
+      ><p><i class="low"></i>Low confidence</p><p><i class="claim"></i>Claim or dispute</p>@@WORLD_KEY_PRINT@@</div>
     <div id="earlyKey" hidden>
       <p id="courtKey"><i></i>Control</p>
       <div id="groupKey" hidden></div>
@@ -1396,16 +1399,19 @@
     }
     @@THEME@@
     @@MUSIC_JS@@
+    // The parts of a world atlas: border lines, finer relief, seats.
+    const files = @@FILES@@;
     Promise.all([
       unpack("data:application/octet-stream;base64,@@DATA@@"),
+      files.lines ? unpack(files.lines, "arrayBuffer") : null,
       atlasTheme.ready,
       document.fonts.load("500 16px Lora", "Aśoka"),
     ])
-      .then(async ([data]) => {
+      .then(async ([data, lines]) => {
+        if (lines) Object.assign(data, files, { lines });
         // Exports must never race the first modern frame against a lazy fetch.
         if (window.xatraRender && typeof data.seats === "string")
           data.seats = await unpack(data.seats);
-        if (data.lines) data.lines = await unpack(data.lines, "arrayBuffer");
         return start(data);
       })
       .catch((e) => {
@@ -1446,6 +1452,7 @@
         hits = [],
         hover = null,
         selected = null;
+      atlasTheme.flat = !!D.world;
       const views = D.views || [[D.title, ...D.center, D.width, D.height]];
       // A world atlas is drawn in Miller's projection, others in plain degrees.
       const Y = D.world ? (lat) => 71.61972 * Math.asinh(Math.tan(lat * 0.013962634)) : (lat) => lat,
@@ -2220,12 +2227,13 @@
       function drawRoutes(c) {
         let svg = "";
         tracks = [];
-        for (const e of routes) {
+        const slim = world ? clamp(scale / 15, 0.5, 1) : 1;
+        for (const e of world ? world.paths() : routes) {
           const pts = e.points.map(point);
           const ink = routeInk(e),
             bold = e.kind === "Campaigns",
             uncertain = e.confidence === "low";
-          const thickness = e.proposed ? clamp(scale / 12, 2.4, 4.4) : bold ? 3.6 : 1.65;
+          const thickness = e.proposed ? clamp(scale / 12, 2.4, 4.4) : (bold ? 3.6 : 1.65) * slim;
           let d = "M" + pts[0].join(",");
           let angle;
           for (let i = 1; i < pts.length; i++) {
@@ -2247,7 +2255,7 @@
           c.lineJoin = "round";
           c.globalAlpha = bold || hover === e ? 1 : 0.76;
           if (uncertain && !e.proposed) c.setLineDash([4, 5]);
-          c.lineWidth = thickness + 2.8;
+          c.lineWidth = thickness + 2.8 * slim;
           c.strokeStyle = "#091424b8";
           c.stroke(line);
           if (e.proposed && uncertain) c.setLineDash([2 * thickness, 1.8 * thickness]);
@@ -2258,6 +2266,7 @@
           c.translate(...pts.at(-1));
           c.rotate(angle);
           if (e.proposed) c.scale(thickness / 3, thickness / 3);
+          else if (slim < 1) c.scale(0.35 + 0.65 * slim, 0.35 + 0.65 * slim);
           c.beginPath();
           c.moveTo(0, 0);
           c.lineTo(-12, -5);
@@ -2275,7 +2284,7 @@
               '<path d="' +
               d +
               '" stroke="#fff7dbde" stroke-dasharray="1 47" stroke-width="' +
-              (bold ? 3 : 2) +
+              (bold ? 3 : 2) * slim +
               '"/>';
         }
         $("paths").innerHTML = svg;
@@ -2954,7 +2963,7 @@
         // Composed empires need a label over the centre of their holdings.
         // Snap the weighted centre to an actual member, never to an empty gap.
         const imperial = layers["Group vassals by overlord"] && scale < 34;
-        if (world && layers.Names) world.letter(label, [labelLeft, labelTop, width, labelBottom], seen);
+        if (world && layers.Names) world.letter(label, [labelLeft, labelTop, width, labelBottom], seen, true);
         if (layers.Names && imperial) {
           const groups = new Map();
           for (const e of lettered) {
@@ -3030,6 +3039,7 @@
                 (!(e.setting && e.subtitle) && name.includes(" (") && label(e, name.split(" (")[0], size)))
               seen.add(e.id);
           }
+        if (world && layers.Names) world.letter(label, [labelLeft, labelTop, width, labelBottom], seen);
         if (layers.Capitals)
           for (const e of courts)
             if (
@@ -3578,7 +3588,7 @@
         const links = routes.filter((x) =>
           x.points.some((pos) => inFrame({ pos })),
         ).slice(0, world ? 4 : undefined);
-        const sites = cities.filter(inFrame);
+        const sites = (world ? world.towns() : cities).filter(inFrame);
         const outside = areas.filter((x) => x.context && inFrame(x))
           .filter((x, i, list) => list.findIndex((a) => a.id === x.id && a.ref === x.ref) === i);
         $("politicalKey").hidden = early;
@@ -3978,9 +3988,8 @@
             escapeText(status(x)) +
             " · " +
             range(x) +
-            "</p><h3>" +
-            escapeText(x.note) +
-            "</h3>" +
+            "</p>" +
+            (x.note ? "<h3>" + escapeText(x.note) + "</h3>" : "") +
             '<button class="link" data-ref="' +
             x.ref +
             '">Read the evidence →</button>' +
@@ -3996,7 +4005,7 @@
             (x.members
               ? "<h4>Grouped on this map</h4>" + D.regions.filter(a => active(a) && x.members.includes(a.id))
                   .map(a => row(a, a.setting)).join("")
-              : x.status !== "region"
+              : x.status !== "region" && x.status !== "people"
               ? '<button class="link" data-trace="' +
                 escapeText(head(x)) +
                 '">Trace ' +

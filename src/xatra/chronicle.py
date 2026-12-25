@@ -20,7 +20,8 @@ def pack(obj):
 
 
 def export(data, articles, relief, output, *, split=False, terms=None,
-           template=None, dark_relief=None, print_relief=None, detail=None, music=None):
+           template=None, dark_relief=None, print_relief=None, detail=None, music=None,
+           lines=None, tiles=None):
     """Write one offline HTML, or defer article download with split=True.
 
     A custom template string may use the same @@ placeholders for static atlases.
@@ -34,12 +35,26 @@ def export(data, articles, relief, output, *, split=False, terms=None,
     that every faster speed slows down to (the edits must include them).
     An optional data["seats"] (constituency results, see chronicle.html) is
     packed apart and fetched with the first year that shows seats.
+    lines holds the shared border lines of a world atlas (data["world"], layout
+    in chronicle-world.js); its territories follow the shapes that have paths.
+    tiles names a folder of finer relief squares ({day,night,print}-col-row.webp),
+    used with split only and fetched as they come into view.
     Article values are trusted editorial HTML. Shape paths are in thousandths
     of a degree, x east and y south. Positions are [latitude, longitude].
     Periods use Xatra's inclusive start and exclusive end.
     """
     output = Path(output)
     output.parent.mkdir(parents=True, exist_ok=True)
+
+    def store(name, blob, kind):
+        """The address of a file: next to the page, or inside it."""
+        if not split:
+            return f"data:{kind};base64," + encode(blob)
+        stem, ext = name.rsplit(".", 1)
+        name = f"{stem}-{hashlib.sha256(blob).hexdigest()[:16]}.{ext}"
+        (output.parent / name).write_bytes(blob)
+        return name
+
     archive = pack(articles)
     if split:
         filename = f"articles-{hashlib.sha256(archive).hexdigest()[:16]}.bin"
@@ -55,6 +70,20 @@ def export(data, articles, relief, output, *, split=False, terms=None,
             (output.parent / data["seats"]).write_bytes(blob)
         else:
             data["seats"] = "data:application/octet-stream;base64," + encode(blob)
+    files = {}
+    if lines is not None:
+        # A world is large. Keep its parts out of the page, named in plain text.
+        files["lines"] = store("lines.bin", gzip.compress(lines, compresslevel=9, mtime=0), "application/octet-stream")
+        if isinstance(data.get("seats"), str):
+            files["seats"] = data.pop("seats")
+        if tiles and split:
+            files["tiles"] = {
+                style: {
+                    f.stem.split("-", 1)[1]: store("relief.webp", f.read_bytes(), "image/webp")
+                    for f in sorted(Path(tiles).glob(f"{style}-*-*.webp"))
+                }
+                for style in ("day", "night", "print")
+            }
     terms_url = ""
     if terms:
         # Already gzip compressed. Fetch separately on the first passage query.
@@ -78,10 +107,19 @@ def export(data, articles, relief, output, *, split=False, terms=None,
         template = template.replace("@@PRINT_CSS@@", (ROOT / "chronicle-print.css").read_text())
         template = template.replace("@@PRINT_JS@@", (ROOT / "chronicle-print.js").read_text())
         template = template.replace("@@MUSIC_JS@@", (ROOT / "chronicle-music.js").read_text())
+        template = template.replace("@@WORLD_JS@@", (ROOT / "chronicle-world.js").read_text() if lines is not None else "")
+    people = lines is not None  # a world names peoples without a state
+    template = template.replace("@@WORLD_KEY@@", '<br />People <span style="opacity: 0.45"></span>' if people else "")
+    template = template.replace("@@WORLD_KEY_PRINT@@", '<p><i style="opacity: 0.45"></i>People</p>' if people else "")
     if "@@THEME@@" in template:
         theme = (ROOT / "chronicle-theme.js").read_text()
         def webp(path):
+            if path and split and lines is not None:
+                return store("relief.webp", Path(path).read_bytes(), "image/webp")
             return "data:image/webp;base64," + encode(Path(path).read_bytes()) if path else ""
+
+        if lines is not None:
+            theme = theme.replace("data:image/webp;base64,@@RELIEF@@", webp(relief))
 
         night = webp(dark_relief)
         theme = theme.replace("@@PRINT@@", webp(print_relief)).replace("@@DETAIL@@", webp(detail))
@@ -96,7 +134,9 @@ def export(data, articles, relief, output, *, split=False, terms=None,
         )
         .replace("@@LICENSE@@", (ROOT / "Lora-OFL.txt").read_text())
         .replace("@@RELIEF@@", encode(Path(relief).read_bytes()))
-        .replace("@@DATA@@", encode(pack(data)))
+        .replace("data:application/octet-stream;base64,@@DATA@@", store("data.bin", pack(data), "application/octet-stream")
+                 if lines is not None else "data:application/octet-stream;base64," + encode(pack(data)))
+        .replace("@@FILES@@", json.dumps(files, separators=(",", ":")))
         .replace("@@ARTICLES@@", archive_url)
         .replace("@@TERMS@@", terms_url)
         .replace("@@MUSIC@@", json.dumps(tracks))
