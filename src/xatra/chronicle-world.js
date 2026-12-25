@@ -628,7 +628,7 @@ function createWorld() {
     const order = [...realms.values()].map((g) => {
       const people = folk(g.x);
       const span = Math.sqrt(0.75 * g.mass + 0.25 * g.all) * scale * (g.x.prominent ? 1.6 : 1) * (people ? 0.55 : 1);
-      return { ...g, people, span };
+      return { ...g, people, span: g.x.isle && scale > 30 ? Math.max(span, 16) : span };
     }).filter((g) => g.x.id === selected || (g.span > (g.people ? 26 : 15) && (g.inner.length || onView(g.x))));
     order.sort((a, b) => (b.x.id === selected) - (a.x.id === selected) || b.span - a.span);
     for (const { id, x, people, span, all, inner } of order) {
@@ -642,6 +642,10 @@ function createWorld() {
         const sum = inner.reduce(([a, b, m], y) => [a + pos(y)[0] * area(y), b + pos(y)[1] * area(y), m + area(y)], [0, 0, 0]);
         const off = (y) => Math.hypot(pos(y)[0] - sum[0] / sum[2], pos(y)[1] - sum[1] / sum[2]);
         anchors = [...inner].sort((a, b) => off(a) - off(b)).slice(0, 8);
+      }
+      if (x.isle) {
+        const [u, v] = point(pos(x));
+        anchors = [14, -14].map((j) => ({ pos: placeAt(u, v + j), shape: x.shape })).concat(x);
       }
       if (whole && !people && span > 20) {
         // Among crowded marks a small realm's name may stand a little off its middle.
@@ -664,9 +668,9 @@ function createWorld() {
   }
   // Dots by size of realm and place, so that the whole world stays readable.
   function capitals() {
-    const big = new Map();
+    const big = new Map(), isles = new Set(areas.filter((x) => x.isle).map((x) => x.id));
     for (const x of areas) if (area(x) && !overlay(x)) big.set(x.id, Math.max(big.get(x.id) || 0, area(x) * (x.prominent ? 3 : head(x) !== x.id ? 0.35 : 1)));
-    return seats.filter((e) => inFrame(e, wide()) && (e.id === selected || Math.sqrt(big.get(e.id) || 0) * scale > 22));
+    return seats.filter((e) => inFrame(e, wide()) && (e.id === selected || Math.sqrt(big.get(e.id) || 0) * scale > 22 || (scale > 60 && isles.has(e.id))));
   }
   const wide = () => ({ x0: -scale, x1: width + scale, y0: -scale, y1: height + scale });
   // Movements long enough to follow on the screen.
