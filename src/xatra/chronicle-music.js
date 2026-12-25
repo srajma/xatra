@@ -1,7 +1,13 @@
     // Seconds left on the map clock, including partial fast-forward windows.
     function secondsLeft(D, year, speed) {
       const years = (a, b) => b - a - (a < 0 && b > 0 ? 1 : 0);
-      let seconds = years(year, D.end) / speed;
+      // The soundtrack ends with the last year it was scored for.
+      const end = D.musicEnd ?? D.end;
+      let seconds = Math.max(0, years(Math.min(year, end), end)) / speed;
+      for (const [a, b, rate] of D.pace || []) {
+        const left = years(Math.max(year, a), Math.min(b, end));
+        if (rate < speed && left > 0) seconds += left * (1 / rate - 1 / speed);
+      }
       for (const [a, b, ms] of D.fastForward || []) {
         if (year >= b) continue;
         const left = years(Math.max(year, a), b);
@@ -33,7 +39,7 @@
 
       // Count back from the ending so even long Tours and 1 y/s runs
       // resolve on the last note. Tour holds can share a year.
-      const holds = landmarks.map(e => sceneMs(e) / 1000);
+      const holds = landmarks.filter(e => e.year <= (D.musicEnd ?? D.end)).map(e => sceneMs(e) / 1000);
       for (let i = holds.length - 2; i >= 0; i--) holds[i] += holds[i + 1];
       let sceneIndex, since;
       function sync(force) {
@@ -71,6 +77,7 @@
       };
       function start() {
         if (!remaining || !enabled) return;
+        if (remaining() <= 0) return audio.pause();
         // The site prefixes the article archive with its map directory.
         if (audio.dataset.speed !== String(edit) || audio.error) {
           const src = tracks[edit];
@@ -101,7 +108,7 @@
           edit = tracks[mode] ? Number(mode) : Math.min(...speeds);
           duration = secondsLeft(D, D.start, edit);
           remaining = mode === "tour"
-            ? () => holds[sceneIndex] - (performance.now() - since) / 1000
+            ? () => (holds[sceneIndex] ?? 0) - (performance.now() - since) / 1000
             : () => secondsLeft(D, year(), Number(mode));
           failed = false;
           paint();

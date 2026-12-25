@@ -1,5 +1,7 @@
+import base64
 import gzip
 import json
+import re
 from shapely.geometry import Polygon, mapping
 
 from xatra import chronicle, loaders, paxmax
@@ -62,3 +64,21 @@ def test_embedded_map_styles(tmp_path):
     assert text.count("data:image/webp;base64,aW1hZ2U=") == 4
     assert "function createPrintRenderer()" in text
     assert 'id="print-style"' in text
+    assert "riverPhase" in text and 'id="riversKey"' in text and "geoJump" in text
+
+
+def test_seats_packed_apart(tmp_path):
+    seats = {"parties": [["Party", "P", "#8fd16a", "inc", ""]], "stripes": [], "shapes": [], "elections": []}
+    relief = tmp_path / "relief.webp"
+    relief.write_bytes(b"image")
+    output = tmp_path / "atlas.html"
+    data = {"title": "Atlas", "seats": seats}
+    chronicle.export(data, {}, relief, output, split=True)
+    assert data["seats"] is seats  # the caller's dataset is left alone
+    (path,) = tmp_path.glob("seats-*.bin")
+    assert json.loads(gzip.decompress(path.read_bytes())) == seats
+    chronicle.export(data, {}, relief, output)
+    blob = re.search(r'unpack\("data:application/octet-stream;base64,([^"]+)', output.read_text())[1]
+    packed = json.loads(gzip.decompress(base64.b64decode(blob)))["seats"]
+    assert packed.startswith("data:application/octet-stream;base64,")
+    assert json.loads(gzip.decompress(base64.b64decode(packed.split(",", 1)[1]))) == seats

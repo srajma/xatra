@@ -553,6 +553,32 @@
       background: #dda44c;
       border-color: #17181a;
     }
+    #key .rflow,
+    #key .rseas,
+    #key .rdry {
+      height: 0;
+      border: 0;
+      border-radius: 0;
+      background: none;
+      border-top: 2.2px solid #3f8bb0;
+    }
+    #key .rseas { border-top-style: dashed; border-top-color: #5098b8; }
+    #key .rdry { border-top-style: dotted; border-top-color: #7ba5b8; }
+    #key .rsink {
+      width: 10px;
+      height: 10px;
+      margin: 0 4.5px;
+      border-radius: 50%;
+      background: radial-gradient(#b5451d 0 2.1px, transparent 2.5px);
+      border: 1.5px solid #b5451d;
+    }
+    :root.dark #key .rflow { border-top-color: #6cb1d2; }
+    :root.dark #key .rseas { border-top-color: #64a1c2; }
+    :root.dark #key .rdry { border-top-color: #5b8196; }
+    :root.dark #key .rsink {
+      background: radial-gradient(#f4976c 0 2.1px, transparent 2.5px);
+      border-color: #f4976c;
+    }
     footer {
       position: fixed;
       bottom: 0;
@@ -779,6 +805,8 @@
       overflow-wrap: anywhere;
       padding: 1vw;
     }
+    article table { overflow-wrap: normal }
+    article th, article td { overflow-wrap: break-word; vertical-align: top }
     article .assessment {
       position: static;
       width: auto;
@@ -807,6 +835,7 @@
       border-radius: 6px;
     }
     .yrjump:hover { background: var(--accent); color: var(--card) }
+    .phase-jumps { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 12px }
     .crumb {
       display: flex;
       flex-wrap: wrap;
