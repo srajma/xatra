@@ -1,7 +1,7 @@
     // Seconds left on the map clock, including partial fast-forward windows.
     function secondsLeft(D, year, speed) {
       const years = (a, b) => b - a - (a < 0 && b > 0 ? 1 : 0);
-      // The soundtrack ends with the last year it was scored for.
+      // Count only the calendar here, excluding any music after the last year.
       const end = D.musicEnd ?? D.end;
       let seconds = Math.max(0, years(Math.min(year, end), end)) / speed;
       for (const [a, b, rate] of D.pace || []) {
@@ -19,6 +19,7 @@
     function soundtrack(tracks, D, articleUrl, landmarks, sceneMs) {
       const speeds = Object.keys(tracks).map(Number);
       if (!speeds.length) return;
+      const tail = D.musicTail ?? 0;
       const button = $("music");
       const audio = document.createElement("audio");
       document.body.append(audio);
@@ -37,13 +38,13 @@
       button.hidden = false;
       paint();
 
-      // Count back from the ending so even long Tours and 1 y/s runs
-      // resolve on the last note. Tour holds can share a year.
+      // Count back from the last map cue even on long Tours and 1 y/s
+      // runs. Tour holds can share a year.
       const holds = landmarks.filter(e => e.year <= (D.musicEnd ?? D.end)).map(e => sceneMs(e) / 1000);
       for (let i = holds.length - 2; i >= 0; i--) holds[i] += holds[i + 1];
       let sceneIndex, since;
       function sync(force) {
-        const left = Math.max(0, remaining());
+        const left = Math.max(0, remaining()) + tail;
         audio.loop = left > duration;
         const cue = (duration - left % duration) % duration;
         if (force || (left > 0 && Math.abs(audio.currentTime - cue) > 1.25))
@@ -96,6 +97,7 @@
         } catch {}
         paint();
         if (enabled) start();
+        else if (audio.onended) audio.onended();
         else audio.pause();
         button.blur();
       };
@@ -106,7 +108,7 @@
         },
         play(mode, year) {
           edit = tracks[mode] ? Number(mode) : Math.min(...speeds);
-          duration = secondsLeft(D, D.start, edit);
+          duration = secondsLeft(D, D.start, edit) + tail;
           remaining = mode === "tour"
             ? () => (holds[sceneIndex] ?? 0) - (performance.now() - since) / 1000
             : () => secondsLeft(D, year(), Number(mode));
@@ -114,7 +116,15 @@
           paint();
           start();
         },
+        finish(done) {
+          if (!tail || audio.paused || failed || audio.error) return done();
+          // Stop clock corrections while the final map stays on screen.
+          remaining = null;
+          audio.loop = false;
+          audio.onended = audio.onerror = done;
+        },
         pause() {
+          audio.onended = audio.onerror = null;
           remaining = null;
           audio.pause();
         },
