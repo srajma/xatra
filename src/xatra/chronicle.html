@@ -2805,9 +2805,11 @@
               const [x, y] = point(e.pos);
               occupied.push([x, y, 18, 18]);
             }
-        const seen = new Set();
+        const seen = new Set(), written = [];
         function label(e, text, fontSize, capital = false, anchor = e) {
           let [x, y] = point(pos(anchor));
+          // A state named after its town needs the name once.
+          if (world && written.some(([t, u, v]) => t === text.toLowerCase() && Math.hypot(x - u, y - v) < 70)) return true;
           if (capital || !area(e)) y += 12;
           c.letterSpacing = fontSize >= 18 ? "1.6px" : "0.25px";
           c.font =
@@ -2958,6 +2960,7 @@
             }
           }
           hits.push([x, y, fontSize / 2 + 2, e, w / 2]);
+          written.push([text.toLowerCase(), x, y]);
           return true;
         }
         // Composed empires need a label over the centre of their holdings.
