@@ -4469,7 +4469,7 @@
             form.querySelector("a").href = D.video.prefix + speed + "y" + suffix + ".mp4";
             const sec = Math.round(secondsLeft(D, D.start, speed) + D.video.hold);
             form.querySelector("output").value =
-              Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0") + " · 1080p · Silent";
+              Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0") + " · 1080p · With music";
           };
           form.onchange();
           form.querySelector(":checked").focus();
