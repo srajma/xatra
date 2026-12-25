@@ -2796,7 +2796,7 @@
             } else dot(e, zoom > 2 ? 3 : 2, themed("#602c1b", "#ffe69c"), themed("#fff9ec", "#2f2418"));
           }
         for (const e of lettered)
-          if (!area(e)) dot(e, 4, realmColor(e), "#fff5d6");
+          if (!area(e)) dot(e, world && scale < 9 ? 1.6 : 4, realmColor(e), "#fff5d6");
         if (layers.Events)
           for (const e of events)
             if (e.year === year && e.pos && (!world || world.inFrame(e))) {
