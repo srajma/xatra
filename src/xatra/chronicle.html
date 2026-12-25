@@ -476,6 +476,33 @@
       );
       border-style: dashed;
     }
+    #key span.rflow,
+    #key span.rseas,
+    #key span.rdry {
+      height: 0;
+      vertical-align: middle;
+      background: none;
+      border: 0;
+      border-top: 2.2px solid #237ba8;
+    }
+    #key span.rseas { border-top-style: dashed; border-top-color: #2e8bb8; }
+    #key span.rdry { border-top-style: dotted; border-top-color: #6386a1; }
+    #key span.rsink {
+      width: 9px;
+      height: 9px;
+      margin-left: 11px;
+      border-radius: 50%;
+      vertical-align: -1px;
+      background: radial-gradient(#b5451d 0 2px, transparent 2.4px);
+      border: 1.5px solid #b5451d;
+    }
+    .dark #key span.rflow { border-top-color: #6ebee4; }
+    .dark #key span.rseas { border-top-color: #5faed4; }
+    .dark #key span.rdry { border-top-color: #86b6ca; }
+    .dark #key span.rsink {
+      background: radial-gradient(#f4976c 0 2px, transparent 2.4px);
+      border-color: #f4976c;
+    }
     footer {
       position: fixed;
       bottom: 0;
@@ -686,6 +713,8 @@
       overflow-wrap: anywhere;
       padding: 1vw;
     }
+    article table { overflow-wrap: normal }
+    article th, article td { overflow-wrap: break-word; vertical-align: top }
     article .assessment {
       position: static;
       width: auto;
@@ -722,6 +751,7 @@
       font-size: 12px;
     }
     article .yrjump:not(.assessment *):hover { color: #fff9ea; background: #163442 }
+    .phase-jumps { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 12px }
     .crumb {
       display: flex;
       flex-wrap: wrap;
@@ -1183,6 +1213,7 @@
     <div id="reachKey" hidden>Wider ascendancy <span style="border:1px dashed var(--sample, #b27933)"></span></div>
     <div id="revenueKey" hidden>Revenue rights <span style="background:repeating-linear-gradient(transparent 0 2px,var(--sample, #995a17) 2px 3px)"></span></div>
     <div id="sitesKey" hidden>Excavation　<big style="color:var(--site, #146061)">◆</big><br>Literary port　<big style="color:var(--sample, #be5824)">■</big></div>
+    <div id="riversKey" hidden>Flowing <span class="rflow"></span><br>Seasonal <span class="rseas"></span><br>Dry bed <span class="rdry"></span><br>Vanishing point <span class="rsink"></span></div>
   </button>
   <template id="print-key">
     <div id="politicalKey"><p><i></i>Control</p><p id="courtsKey"><i class="vassal"></i>Vassal</p
@@ -1199,6 +1230,7 @@
     <p id="reachKey" hidden><i class="reach"></i>Wider ascendancy</p>
     <p id="revenueKey" hidden><i class="revenue"></i>Revenue rights</p>
     <div id="sitesKey" hidden><p><i class="find"></i>Excavation</p><p><i class="port"></i>Literary port</p></div>
+    <div id="riversKey" hidden><p><i class="rflow"></i>Flowing</p><p><i class="rseas"></i>Seasonal</p><p><i class="rdry"></i>Dry bed</p><p><i class="rsink"></i>Vanishing point</p></div>
   </template>
   <footer>
     <div class="inline" id="controls">
@@ -1453,8 +1485,8 @@
           halo: "#fbf7ec", ring: "#fffcf5", ink: "#2b231d", minor: "#5a4e44",
           region: "#7b6a55", town: "#4a3f36", seat: "#fffcf5", seatLine: "#2b231d",
           site: "#2f8f86", siteInk: "#1f625c", port: "#c98a2d", fort: "#6b4a2b",
-          accent: "#9f3d22", seaInk: "#4d7f98", river: "#3f8bb0", riverOld: "#7ba5b8",
-          riverHot: "#0f5c86", riverInk: "#22658a", ridge: "#a98a5e", crest: "#7d5c34",
+          accent: "#9f3d22", seaInk: "#4d7f98", river: "#3f8bb0", riverSeasonal: "#5098b8", riverOld: "#7ba5b8",
+          riverHot: "#0f5c86", riverInk: "#22658a", riverSink: "#b5451d", ridge: "#a98a5e", crest: "#7d5c34",
           peak: "#8b6737", peakHot: "#5b3d18", rangeInk: "#6f5128",
           rival: "#cf5a22", rivalInk: "#a8431a",
         },
@@ -1464,8 +1496,8 @@
           halo: "#17181a", ring: "#17181a", ink: "#efe7d9", minor: "#cdc2b0",
           region: "#b9ab95", town: "#dccfb9", seat: "#f5ecdc", seatLine: "#17181a",
           site: "#55bdb0", siteInk: "#8ad6ca", port: "#dda44c", fort: "#c79a69",
-          accent: "#eb8f69", seaInk: "#86b2c8", river: "#6cb1d2", riverOld: "#5b8196",
-          riverHot: "#a6daf2", riverInk: "#9fd0e8", ridge: "#a98a5e", crest: "#d0aa78",
+          accent: "#eb8f69", seaInk: "#86b2c8", river: "#6cb1d2", riverSeasonal: "#64a1c2", riverOld: "#5b8196",
+          riverHot: "#a6daf2", riverInk: "#9fd0e8", riverSink: "#f4976c", ridge: "#a98a5e", crest: "#d0aa78",
           peak: "#d3ad7c", peakHot: "#f3d5a8", rangeInk: "#dcbc90",
           rival: "#f08a50", rivalInk: "#f5a77b",
         },
@@ -1648,8 +1680,9 @@
           view[1] * scale +
           panY;
       }
-      // Physical layers: named rivers and mountain ranges. They do not change
-      // with the year. Paths share the territory units (thousandths of a degree).
+      // Physical layers: named rivers and mountain ranges. Rivers with `phases`
+      // change course, flow regime and vanishing point with the year slider.
+      // Paths share the territory units (thousandths of a degree).
       let geoFocus = null, geoInk;
       function geographyPalette() {
         if (atlasTheme.print) return {
@@ -1663,25 +1696,35 @@
           labelHalo: themed("#fffbeddb", "#0e1926db"), riverInk: themed("#065577", "#b6e8fa"),
           riverHalo: themed("#fffbee9c", "#03223dbb"), formerHalo: themed("#f6f7ee77", "#03223d66"),
           riverHot: themed("#00375f", "#e6fbff"), riverOld: themed("#6386a1", "#86b6ca"),
+          riverSeasonal: themed("#2e8bb8", "#5faed4"), riverSink: themed("#b5451d", "#f4976c"),
           river: themed("#237ba8", "#6ebee4"),
         };
       }
       const geoPath = (x) => (x.p2d ??= new Path2D(x.path));
+      const geoPathOf = (obj, k) => (obj["_p2d_" + k] ??= new Path2D(obj[k]));
+      const riverPhase = (x) =>
+        x.phases?.find((p) => p.period[0] <= year && year < p.period[1]) || null;
+      const isHotRiver = (x) =>
+        hover === x || geoFocus === x || !!(geoFocus?.phases && x.phases && geoFocus.name === x.name);
       const rivers = () => (layers.Rivers ? D.rivers || [] : []);
       const ranges = () => (layers.Mountains ? D.ranges || [] : []);
+      const geoPhaseKey = () =>
+        rivers()
+          .map((x) => (x.phases ? x.phases.indexOf(riverPhase(x)) : ""))
+          .join(",");
       const riverRank = () => (scale >= 44 ? 3 : scale >= 19 ? 2 : 1);
       const rangeRank = () => (scale >= 40 ? 3 : scale >= 17 ? 2 : 1);
       const onScreen = ([w, s, e, n]) =>
         left + e * across > 0 && left + w * across < width &&
         top - s * scale > 0 && top - n * scale < height;
       // The layer is drawn once into its own canvas and reused while the view,
-      // the hovered line and the layers stay the same (year changes, polity hovers).
+      // the hovered line, active river phases and the layers stay the same.
       // While the map is dragged the picture is shifted, and redrawn now and then.
       let geoCache = null,
         panning = false;
       function geoLayer(c) {
         if (!rivers().length && !ranges().length) return;
-        const key = [scale, width, height, ratio, atlasTheme.dark, atlasTheme.print, layers.Rivers, layers.Mountains];
+        const key = [scale, width, height, ratio, atlasTheme.dark, atlasTheme.print, layers.Rivers, layers.Mountains, geoPhaseKey()];
         const hot = hover?.geo ? hover : null;
         const same =
           geoCache &&
@@ -1737,12 +1780,35 @@
         c.globalAlpha = 1;
         // Minor rivers join in as the map is enlarged, so a phone-sized India stays legible.
         const shown = rivers().filter(
-          (x) => onScreen(x.box) && (x.rank < 3 || scale >= 15 || hover === x || geoFocus === x),
+          (x) => onScreen(x.box) && (x.rank < 3 || scale >= 15 || isHotRiver(x)),
         );
         for (const pass of [0, 1])
           for (const x of shown) {
-            const hot = hover === x || geoFocus === x;
+            const hot = isHotRiver(x);
             const w = ([2.1, 1.55, 1.1][x.rank - 1] || 1.1) * grow * (hot ? 1.5 : 1);
+            const ph = riverPhase(x);
+            if (ph) {
+              const dryW = w * (hot ? 0.65 : 0.82),
+                seasW = w * 0.9;
+              const segs = [
+                [ph.dry, [1.1 / s, Math.max(4.5, dryW * 2.1) / s], dryW, geoInk.formerHalo, geoInk.riverOld, "dry"],
+                [ph.seasonal, [Math.max(6, seasW * 2.2) / s, Math.max(5.5, seasW * 2.0) / s], seasW, geoInk.riverHalo, hot ? geoInk.riverHot : geoInk.riverSeasonal, "seasonal"],
+                [ph.flow, [], w, geoInk.riverHalo, hot ? geoInk.riverHot : geoInk.river, "flow"],
+              ];
+              for (const [d, dash, sw, halo, ink, k] of segs) {
+                if (!d) continue;
+                c.setLineDash(dash);
+                if (!pass) {
+                  c.lineWidth = (sw + clamp(scale / 14, 0.8, 1.6)) / s;
+                  c.strokeStyle = halo;
+                } else {
+                  c.lineWidth = sw / s;
+                  c.strokeStyle = ink;
+                }
+                c.stroke(geoPathOf(ph, k));
+              }
+              continue;
+            }
             c.setLineDash(
               x.former ? [1.2 / s, 3.6 / s] : x.cert === "disputed" ? [6 / s, 4 / s] : [],
             );
@@ -1883,10 +1949,59 @@
         }
         c.letterSpacing = "0.3px";
         for (const x of rivers()) {
-          if ((x.rank > vr || (x.former && x.rank === 3)) && geoFocus !== x && hover !== x) continue;
           if (!onScreen(x.box)) continue;
-          const name =
-            x.name + (x.former ? " (old course)" : x.cert === "disputed" ? " ?" : "");
+          const ph = riverPhase(x);
+          const hot = isHotRiver(x);
+          // Draw the desert vanishing point (e.g. Vinaśana) when a phased river has one this year.
+          if (ph?.terminus) {
+            const [px, py] = point(ph.terminus);
+            if (px >= labelLeft && px <= width && py >= 4 && py <= height - 40) {
+              const rOuter = hot ? 6.2 : 5;
+              c.save();
+              c.beginPath();
+              c.arc(px, py, rOuter + 1.8, 0, Math.PI * 2);
+              c.fillStyle = geoInk.labelHalo;
+              c.fill();
+              c.beginPath();
+              c.arc(px, py, rOuter, 0, Math.PI * 2);
+              c.strokeStyle = geoInk.riverSink;
+              c.lineWidth = hot ? 1.9 : 1.5;
+              c.stroke();
+              c.beginPath();
+              c.arc(px, py, hot ? 2.8 : 2.2, 0, Math.PI * 2);
+              c.fillStyle = geoInk.riverSink;
+              c.fill();
+              c.restore();
+              hits.push([px, py, 9, x]);
+              if (ph.terminusLabel && (scale >= 14 || hot)) {
+                const lbl = ph.terminusLabel;
+                c.font = "italic 600 11px Lora,serif";
+                const tw = c.measureText(lbl).width;
+                const spots = [
+                  [px, py + 14],
+                  [px + tw / 2 + 9, py],
+                  [px - tw / 2 - 9, py],
+                  [px, py - 13],
+                ];
+                const [tx, ty] = spots.find(([u, v]) => fits(u, v, tw, 13)) || spots[0];
+                c.save();
+                c.lineJoin = "round";
+                c.lineWidth = 3.2;
+                c.strokeStyle = geoInk.labelHalo;
+                c.strokeText(lbl, tx, ty);
+                c.fillStyle = geoInk.riverSink;
+                c.fillText(lbl, tx, ty);
+                c.restore();
+                hits.push([tx, ty, 8, x, tw / 2]);
+              }
+            }
+          }
+          const isDry = ph ? ph.state === "dry" : !!x.former;
+          if ((x.rank > vr || (isDry && x.rank === 3)) && !hot) continue;
+          const suffix = ph
+            ? (ph.state === "dry" ? " (dry bed)" : "")
+            : (x.former ? " (old course)" : x.cert === "disputed" ? " ?" : "");
+          const name = x.name + suffix;
           const full = scale >= 52 && x.modern ? name + " · " + x.modern : name;
           const size = x.rank === 1 ? 13 : x.rank === 2 ? 12 : 11;
           geoLabel(c, x, full, size, fits, labelLeft, geoInk.riverInk, "italic 500 ") ||
@@ -1898,30 +2013,54 @@
         const lon = (x - left) / across,
           lat = (top - y) / scale,
           slack = 10 / across;
+        // Prefer an exact vanishing-point hit first.
+        for (const r of rivers()) {
+          const ph = riverPhase(r);
+          if (!ph?.terminus) continue;
+          const [px, py] = point(ph.terminus);
+          if (Math.hypot(x - px, y - py) <= 11) return r;
+        }
         ctx.save();
         ctx.resetTransform();
         let found = null;
         const near = (f) =>
-          f.path &&
+          (f.path || f.phases) &&
           lon > f.box[0] - slack && lon < f.box[2] + slack &&
           lat > f.box[1] - slack && lat < f.box[3] + slack;
+        const hitGeo = (f, px, py) => {
+          const ph = f.geo === "river" ? riverPhase(f) : null;
+          if (ph) {
+            return (
+              (ph.flow && ctx.isPointInStroke(geoPathOf(ph, "flow"), px, py)) ||
+              (ph.seasonal && ctx.isPointInStroke(geoPathOf(ph, "seasonal"), px, py)) ||
+              (ph.dry && ctx.isPointInStroke(geoPathOf(ph, "dry"), px, py))
+            );
+          }
+          return f.path && ctx.isPointInStroke(geoPath(f), px, py);
+        };
+        const gx = ((x - left) * 1000) / across,
+          gy = ((y - top) * 1000) / scale;
         for (const [list, w] of [[rivers(), 9], [ranges(), 14]]) {
           ctx.lineWidth = (w * 1000) / scale;
-          found = list.find(
-            (f) =>
-              near(f) &&
-              ctx.isPointInStroke(
-                geoPath(f),
-                ((x - left) * 1000) / across,
-                ((y - top) * 1000) / scale,
-              ),
-          );
+          found = list.find((f) => near(f) && hitGeo(f, gx, gy));
           if (found) break;
         }
         ctx.restore();
         return found;
       }
       function geoTip(x) {
+        const ph = x.geo === "river" ? riverPhase(x) : null;
+        if (ph) {
+          return (
+            "<strong>" +
+            escapeText(x.name) +
+            "</strong><small>" +
+            escapeText([x.modern, range(ph), ph.label].filter(Boolean).join(" · ")) +
+            "</small><p>" +
+            escapeText(ph.tip || x.tip || "") +
+            '</p><span class="link">Click for course evolution, evidence and texts →</span>'
+          );
+        }
         return (
           "<strong>" +
           escapeText(x.name) +
@@ -2813,6 +2952,7 @@
           ...D.chapters.filter(c => c.quarters),
           ...(D.cities || []),
           ...(D.routes || []),
+          ...(D.rivers || []).flatMap((r) => r.phases || []),
         ].flatMap((x) => x.period),
       );
       for (const e of D.events) {
@@ -2965,6 +3105,7 @@
         $("cultureKey").hidden = !areas.some(x => x.culture);
         $("findKey").hidden = !sites.some(x => x.material);
         $("sitesKey").hidden = early || !sites.some((x) => x.symbol === "Literary port" || x.symbol === "Archaeological site");
+        $("riversKey").hidden = !layers.Rivers || !(D.rivers || []).some((x) => x.phases?.length);
         $("chapter").textContent = far ? view[0] : baseTitle;
         if (landmark) {
           events = [landmark, ...events.filter((e) => e !== landmark)];
@@ -3761,22 +3902,55 @@
         } else if (a.dataset.comp) companionBrowser(a.dataset.comp);
         else if (a.dataset.library) companionBrowser("search");
         else if (a.dataset.evidence) evidenceIndex(a.dataset.evidence);
+        else if (a.dataset.geoJump) {
+          // Jump to a year, turn Rivers on and frame a phased river (e.g. Sarasvatī–Hakra basin).
+          const [rid, yr] = a.dataset.geoJump.split(":");
+          const x = (D.rivers || []).find((r) => r.id === rid) || (D.rivers || [])[0];
+          layers.Rivers = true;
+          panel.close();
+          if (yr != null && yr !== "") showYear(Number(yr));
+          if (x) {
+            const sib = (D.rivers || []).filter((r) => r.name === x.name);
+            const w = Math.min(...sib.map((r) => r.box[0])),
+              so = Math.min(...sib.map((r) => r.box[1])),
+              e = Math.max(...sib.map((r) => r.box[2])),
+              n = Math.max(...sib.map((r) => r.box[3]));
+            view = views[0];
+            zoom = 1;
+            panX = panY = 0;
+            layout();
+            zoom = clamp(Math.min(view[3] / Math.max(4, (e - w) * 1.45), view[4] / Math.max(3, (n - so) * 1.65)), 1, 5);
+            layout();
+            panX = (view[2] - (w + e) / 2) * across;
+            panY = ((so + n) / 2 - view[1]) * scale;
+            geoFocus = x;
+            $("riversKey").hidden = !layers.Rivers || !(D.rivers || []).some((r) => r.phases?.length);
+            draw();
+          }
+        }
         else if (a.dataset.geo) {
           // Show a river or range: switch its layer on and frame it.
           const [kind, i] = a.dataset.geo.split(":");
           const x = (kind === "Rivers" ? D.rivers : D.ranges)[+i];
           layers[kind] = true;
           panel.close();
-          const [w, so, e, n] = x.box;
+          const group = kind === "Rivers" && x.phases?.length
+            ? (D.rivers || []).filter((r) => r.name === x.name)
+            : [x];
+          const w = Math.min(...group.map((r) => r.box[0])),
+            so = Math.min(...group.map((r) => r.box[1])),
+            e = Math.max(...group.map((r) => r.box[2])),
+            n = Math.max(...group.map((r) => r.box[3]));
           view = views[0];
           zoom = 1;
           panX = panY = 0;
           layout();
-          zoom = clamp(Math.min(view[3] / Math.max(3, (e - w) * 1.8), view[4] / Math.max(3, (n - so) * 1.8)), 1, 5);
+          zoom = clamp(Math.min(view[3] / Math.max(3, (e - w) * 1.55), view[4] / Math.max(3, (n - so) * 1.75)), 1, 5);
           layout();
           panX = (view[2] - (w + e) / 2) * across;
           panY = ((so + n) / 2 - view[1]) * scale;
           geoFocus = x;
+          $("riversKey").hidden = !layers.Rivers || !(D.rivers || []).some((r) => r.phases?.length);
           draw();
         }
         else if (a.dataset.trace) {
@@ -3967,7 +4141,7 @@
           else if (item?.geo) {
             geoFocus = item;
             draw();
-            read(item.ref);
+            read((item.geo === "river" && riverPhase(item)?.ref) || item.ref);
           } else if (item)
             inspect(
               item,
