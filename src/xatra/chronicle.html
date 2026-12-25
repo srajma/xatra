@@ -3379,17 +3379,21 @@
         const line = (label, n, ink) => atlasTheme.print
           ? "<p>" + swatch(ink) + escapeText(label) + " " + n + "</p>"
           : escapeText(label) + " " + n + swatch(ink) + "<br>";
-        const multi = polls.some(e => e.m), parties = book.parties;
+        // One seat for the whole country: the leading party's members out of all.
+        const lone = polls.length === 1 && polls[0].seats.length === 1 && polls[0].seats[0][7] ? polls[0].seats[0] : null;
+        if (lone) top[0][1] = lone[6] + " of " + lone[7];
+        const multi = !lone && polls.some(e => e.m), unit = polls[0].unit, parties = book.parties;
         if (shot) {
           const rows = top.map(([p, n]) => [parties[p][1], n, parties[p][2]]);
           if (rest) rows.push(["Others", rest, "#c9c3b4"]);
           return { latest, multi, rows };
         }
         box.title = !multi ? "" : book === poll ? "Before 1962 some constituencies elected two members; one winner is counted for each"
+          : unit ? "The seats are shared out over the whole country; each area counts for its strongest party"
           : "Some constituencies elect several members; the leading party is counted for each";
         box.innerHTML = (world ? "<small>" + escapeText(book.name) + "</small><br>" : "") +
-          "<b>" + (book !== poll ? escapeText(book.house) + " " + latest : pollMode === "ls" ? "Lok Sabha " + latest : pollHouse.ae) + "</b>" +
-          (multi ? " <small>constituencies</small>" : "") + "<br>" +
+          "<b>" + (book !== poll ? escapeText(polls[0].house || book.house) + " " + latest : pollMode === "ls" ? "Lok Sabha " + latest : pollHouse.ae) + "</b>" +
+          (multi ? " <small>" + (unit || "constituencies") + "</small>" : "") + "<br>" +
           top.map(([p, n]) => line(parties[p][1], n, parties[p][2])).join("") +
           (rest ? line("Others", rest, "#c9c3b4") : "");
       }
@@ -3563,7 +3567,7 @@
           (share != null ? " · " + percent(share) + (margin != null ? ", margin " + percent(margin) : "") : "");
       }
       function seatHouse(e) {
-        if (e.book !== poll) return [e.s || e.book.name, e.book.house, e.y || e.a].join(" · ");
+        if (e.book !== poll) return [e.s || e.book.name, e.house || e.book.house, e.y || e.a].join(" · ");
         return (e.h === "ls" ? "Lok Sabha · " : "Legislative Assembly · ") + e.s + " · " + e.a;
       }
       function seatTip(x) {
