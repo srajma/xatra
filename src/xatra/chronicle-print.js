@@ -40,8 +40,8 @@ function createPrintRenderer() {
   function drawRoutes(c) {
     let svg = "";
     tracks = [];
-    for (const e of world ? world.paths() : routes) {
-      const pts = e.points.map(point);
+    for (const [e, points] of (world ? world.paths() : routes).flatMap(e => (e.legs || [e.points]).map(leg => [e, leg]))) {
+      const pts = points.map(point);
       const bold = e.kind === "Campaigns",
         uncertain = e.confidence === "low";
       let d = "M" + pts[0].join(",");

@@ -299,16 +299,20 @@ function createWorld() {
     const place = (image, x, y, w, h) =>
       c.drawImage(image, left + x * scale, top + y * scale, w * scale, h * scale);
     c.imageSmoothingQuality = "high";
-    place(atlasTheme.image, WEST, -Y(NORTH), EAST - WEST, Y(NORTH) - Y(SOUTH));
+    // The picture is whole squares, so it runs a little past the southern edge.
+    const tall = ((EAST - WEST) * atlasTheme.image.height) / atlasTheme.image.width;
+    place(atlasTheme.image, WEST, -Y(NORTH), EAST - WEST, tall);
     // The open sea beyond the picture's edges begins without a line.
-    for (const [y, way] of [[-Y(NORTH), 1], [-Y(SOUTH), -1]]) {
-      const from = top + y * scale, to = from + way * 5 * scale;
-      if (Math.max(from, to) < 0 || Math.min(from, to) > height) continue;
-      const fade = c.createLinearGradient(0, from, 0, to);
+    const north = top - Y(NORTH) * scale, south = north + tall * scale, west = left + WEST * scale, east = left + EAST * scale;
+    for (const [edge, way, wide] of [[north, 1], [south, -1], [west, 1, true], [east, -1, true]]) {
+      const reach = way * (wide ? 3 : 5) * scale, a = Math.min(edge, edge + reach), size = Math.abs(reach), over = way > 0 ? 2 : 0;
+      if (a + size < 0 || a > (wide ? width : height)) continue;
+      const fade = wide ? c.createLinearGradient(edge, 0, edge + reach, 0) : c.createLinearGradient(0, edge, 0, edge + reach);
       fade.addColorStop(0, sea);
       fade.addColorStop(1, sea + "00");
       c.fillStyle = fade;
-      c.fillRect(left + WEST * scale, Math.min(from, to) - (way > 0 ? 2 : 0), (EAST - WEST) * scale, Math.abs(to - from) + 2);
+      if (wide) c.fillRect(a - over, north, size + 2, south - north);
+      else c.fillRect(west, a - over, east - west, size + 2);
     }
     const style = atlasTheme.print ? "print" : atlasTheme.dark ? "night" : "day", set = D.tiles?.[style];
     if (!set || scale * ratio < 17) return;
@@ -579,7 +583,7 @@ function createWorld() {
   // Dots by size of realm and place, so that the whole world stays readable.
   function capitals() {
     const big = new Map();
-    for (const x of areas) if (area(x) && !overlay(x)) big.set(x.id, Math.max(big.get(x.id) || 0, area(x) * (x.prominent ? 3 : 1)));
+    for (const x of areas) if (area(x) && !overlay(x)) big.set(x.id, Math.max(big.get(x.id) || 0, area(x) * (x.prominent ? 3 : head(x) !== x.id ? 0.35 : 1)));
     return seats.filter((e) => inFrame(e, wide()) && (e.id === selected || Math.sqrt(big.get(e.id) || 0) * scale > 22));
   }
   const wide = () => ({ w: -left / scale - 1, e: (width - left) / scale + 1, n: invY(Math.min(110, top / scale)) + 1, s: invY(Math.max(-80, (top - height) / scale)) - 1 });

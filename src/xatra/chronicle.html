@@ -2228,8 +2228,8 @@
         let svg = "";
         tracks = [];
         const slim = world ? clamp(scale / 15, 0.5, 1) : 1;
-        for (const e of world ? world.paths() : routes) {
-          const pts = e.points.map(point);
+        for (const [e, points] of (world ? world.paths() : routes).flatMap(e => (e.legs || [e.points]).map(leg => [e, leg]))) {
+          const pts = points.map(point);
           const ink = routeInk(e),
             bold = e.kind === "Campaigns",
             uncertain = e.confidence === "low";
