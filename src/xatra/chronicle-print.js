@@ -505,6 +505,7 @@ function createPrintRenderer() {
         c.stroke(path(x.shape));
       }
     c.restore();
+    drawSeats(c);
     geoLayer(c);
     drawRoutes(c);
     hits = [];

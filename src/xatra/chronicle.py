@@ -30,6 +30,10 @@ def export(data, articles, relief, output, *, split=False, terms=None,
     coast and streams). The optional finer tile covers basemap["detail"].
     music maps years per second to MP3 paths, each edited to the full
     playback duration at that speed. Other modes repeat the longest edit.
+    An optional data["pace"] lists [start, end, years per second] stretches
+    that every faster speed slows down to (the edits must include them).
+    An optional data["seats"] (constituency results, see chronicle.html) is
+    packed apart and fetched with the first year that shows seats.
     Article values are trusted editorial HTML. Shape paths are in thousandths
     of a degree, x east and y south. Positions are [latitude, longitude].
     Periods use Xatra's inclusive start and exclusive end.
@@ -43,6 +47,14 @@ def export(data, articles, relief, output, *, split=False, terms=None,
         archive_url = filename
     else:
         archive_url = "data:application/octet-stream;base64," + encode(archive)
+    if data.get("seats") is not None:
+        data = dict(data)
+        blob = pack(data.pop("seats"))
+        if split:
+            data["seats"] = f"seats-{hashlib.sha256(blob).hexdigest()[:16]}.bin"
+            (output.parent / data["seats"]).write_bytes(blob)
+        else:
+            data["seats"] = "data:application/octet-stream;base64," + encode(blob)
     terms_url = ""
     if terms:
         # Already gzip compressed. Fetch separately on the first passage query.
