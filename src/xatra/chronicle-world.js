@@ -295,22 +295,21 @@ function createWorld() {
 
   // -- relief: one picture of the world, finer squares as the map is enlarged
   const tiles = new Map(), side = 30;
-  function ground(c) {
+  function ground(c, sea = themed("#a1ced2", "#0a2233")) {
     const place = (image, x, y, w, h) =>
       c.drawImage(image, left + x * scale, top + y * scale, w * scale, h * scale);
     c.imageSmoothingQuality = "high";
     place(atlasTheme.image, WEST, -Y(NORTH), EAST - WEST, Y(NORTH) - Y(SOUTH));
     // The open sea beyond the picture's edges begins without a line.
-    if (!atlasTheme.print)
-      for (const [y, way] of [[-Y(NORTH), 1], [-Y(SOUTH), -1]]) {
-        const from = top + y * scale, to = from + way * 5 * scale;
-        if (Math.max(from, to) < 0 || Math.min(from, to) > height) continue;
-        const sea = themed("#a1ced2", "#0a2233"), fade = c.createLinearGradient(0, from, 0, to);
-        fade.addColorStop(0, sea);
-        fade.addColorStop(1, sea + "00");
-        c.fillStyle = fade;
-        c.fillRect(left + WEST * scale, Math.min(from, to) - (way > 0 ? 2 : 0), (EAST - WEST) * scale, Math.abs(to - from) + 2);
-      }
+    for (const [y, way] of [[-Y(NORTH), 1], [-Y(SOUTH), -1]]) {
+      const from = top + y * scale, to = from + way * 5 * scale;
+      if (Math.max(from, to) < 0 || Math.min(from, to) > height) continue;
+      const fade = c.createLinearGradient(0, from, 0, to);
+      fade.addColorStop(0, sea);
+      fade.addColorStop(1, sea + "00");
+      c.fillStyle = fade;
+      c.fillRect(left + WEST * scale, Math.min(from, to) - (way > 0 ? 2 : 0), (EAST - WEST) * scale, Math.abs(to - from) + 2);
+    }
     const style = atlasTheme.print ? "print" : atlasTheme.dark ? "night" : "day", set = D.tiles?.[style];
     if (!set || scale * ratio < 17) return;
     for (const [k, url] of Object.entries(set)) {

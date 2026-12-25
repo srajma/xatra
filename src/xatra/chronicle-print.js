@@ -427,7 +427,7 @@ function createPrintRenderer() {
       const fine = atlasTheme.detail && basemap.detail && scale * ratio > 24;
       const enough = fine && left + (w + 3) * across < 0 && left + (e - 3) * across > width &&
         top - (n - 3) * scale < 0 && top - (so + 3) * scale > height;
-      if (world) world.ground(g);
+      if (world) world.ground(g, P.sea);
       else if (!enough) place(atlasTheme.image, (basemap.bounds || D.bounds));
       if (fine) place(atlasTheme.detail, basemap.detail);
       if (P.ground) {
