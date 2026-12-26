@@ -21,7 +21,7 @@ def pack(obj):
 
 def export(data, articles, relief, output, *, split=False, terms=None,
            template=None, dark_relief=None, print_relief=None, detail=None, music=None,
-           lines=None, tiles=None):
+           lines=None, tiles=None, glacial=None, shelves=None):
     """Write one offline HTML, or defer article download with split=True.
 
     A custom template string may use the same @@ placeholders for static atlases.
@@ -43,6 +43,11 @@ def export(data, articles, relief, output, *, split=False, terms=None,
     in chronicle-world.js); its territories follow the shapes that have paths.
     tiles names a folder of finer relief squares ({day,night,print}-col-row.webp),
     used with split only and fetched as they come into view.
+    An optional data["stretch"] of a world atlas lists [from, to, years, grain]
+    ages before its recorded years, where one step of the slider is that many
+    years. glacial (gzipped JSON) holds the coasts and ice sheets of those ages:
+    seas, ices, when and cells, as chronicle-world.js reads them, and shelves
+    the pictures of the drowned land, {day, night, print} to WebP paths.
     Article values are trusted editorial HTML. Shape paths are in thousandths
     of a degree, x east and y south. Positions are [latitude, longitude].
     Periods use Xatra's inclusive start and exclusive end.
@@ -95,6 +100,9 @@ def export(data, articles, relief, output, *, split=False, terms=None,
                 }
                 for style in ("day", "night", "print")
             }
+        if glacial:
+            files["glacial"] = store("glacial.bin", Path(glacial).read_bytes(), "application/octet-stream")
+            files["shelves"] = {style: store("relief.webp", Path(path).read_bytes(), "image/webp") for style, path in shelves.items()}
     terms_url = ""
     if terms:
         # Already gzip compressed. Fetch separately on the first passage query.
@@ -120,8 +128,9 @@ def export(data, articles, relief, output, *, split=False, terms=None,
         template = template.replace("@@MUSIC_JS@@", (ROOT / "chronicle-music.js").read_text())
         template = template.replace("@@WORLD_JS@@", (ROOT / "chronicle-world.js").read_text() if lines is not None else "")
     people = lines is not None  # a world names peoples without a state
-    template = template.replace("@@WORLD_KEY@@", '<div>People <span style="opacity: 0.28"></span></div>' if people else "")
-    template = template.replace("@@WORLD_KEY_PRINT@@", '<p><i style="opacity: 0.28"></i>People</p>' if people else "")
+    ways = [("archaic", "Other humans"), ("foragers", "Foragers"), ("farmers", "Farmers and herders" if data.get("stretch") else "People")]
+    template = template.replace("@@WORLD_KEY@@", "".join(f'<div data-way="{way}">{name} <span></span></div>' for way, name in ways) if people else "")
+    template = template.replace("@@WORLD_KEY_PRINT@@", "".join(f'<p data-way="{way}"><i></i>{name}</p>' for way, name in ways) if people else "")
     if "@@THEME@@" in template:
         theme = (ROOT / "chronicle-theme.js").read_text()
         def webp(path):

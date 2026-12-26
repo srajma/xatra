@@ -187,6 +187,11 @@ function createPrintRenderer() {
     const paint = traceId
       ? [...areas].sort((a, b) => Number(head(a) === traceId) - Number(head(b) === traceId))
       : areas;
+    world?.printTides(c, (g, x) => {
+      const t = tone(realmColor(x));
+      g.globalAlpha = x.life ? 0.5 : 0.42;
+      g.fillStyle = x.life ? t.ghost : t.faint;
+    });
     let under = !!world;
     for (const x of paint) {
       if (!area(x) || (world && !world.onView(x))) continue;
@@ -227,7 +232,7 @@ function createPrintRenderer() {
       const disputed = contested(x) || x.status === "revenue",
         vassal = x.status.startsWith("vassal"),
         low = grade(x) === "low",
-        wash = x.status === "people" ? t.ghost
+        wash = x.status === "people" ? (x.life ? t.ghost : t.faint)
           : x.status === "region" || x.status === "hegemony" ? t.faint
           : low ? t.faint : grade(x) === "medium" ? t.pale : t.wash;
       c.fillStyle = disputed ? t.wash : wash;
@@ -237,7 +242,7 @@ function createPrintRenderer() {
         c.fill(p, "evenodd");
         c.fillStyle = wash;
       }
-      c.globalAlpha = people ? 0.5 : x.status === "ascendancy" ? 0.78 : disputed ? 0.2 : 1;
+      c.globalAlpha = people ? (x.life ? 0.5 : 0.42) : x.status === "ascendancy" ? 0.78 : disputed ? 0.2 : 1;
       c.fill(p, "evenodd");
       c.globalAlpha = 1;
       const dotted = x.status === "ascendancy" ||
@@ -430,7 +435,7 @@ function createPrintRenderer() {
   // Sea, relief and graticule. Kept while the view stays put, and drawn
   // straight to the map, less finely, while it moves.
   function printGround(c) {
-    const key = [scale, lean, left, top, width, height, ratio, theme, world?.fresh];
+    const key = [scale, lean, left, top, width, height, ratio, theme, world?.fresh, world?.shore()];
     const lay = (g, quality) => {
       g.imageSmoothingQuality = quality;
       g.fillStyle = P.sea;
@@ -485,7 +490,7 @@ function createPrintRenderer() {
 
   let settle;
   function printTerritories(c, materialMap) {
-    const key = [areas, traceId, width, height, ratio, layers["Group vassals by overlord"], layers["Internal borders"], materialMap, theme];
+    const key = [areas, traceId, width, height, ratio, layers["Group vassals by overlord"], layers["Internal borders"], materialMap, theme, world?.shore()];
     const same = plate.key?.every((v, i) => v === key[i]);
     const still = same && plate.scale === scale && plate.lean === lean && plate.left === left && plate.top === top;
     const now = performance.now();
@@ -519,6 +524,7 @@ function createPrintRenderer() {
     printTerritories(c, materialMap);
     c.save();
     enter(c);
+    world?.glaciers(c);
     c.lineJoin = "round";
     for (const x of areas)
       if (area(x) && (hover === x || selected === x.id || quarter?.places.includes(x.id))) {

@@ -294,6 +294,7 @@
       margin: 2.4vh 0 1.2vh;
       font-variant-numeric: lining-nums;
     }
+    #date.long { font-size: clamp(44px, 3.7vw, 60px); letter-spacing: -2px }
     #date .circa { margin: 0 6px 0 0; font-style: italic }
     #date span {
       font:
@@ -471,6 +472,9 @@
       background: #e0b471bd;
       border: 1px solid var(--sample, #95582a);
     }
+    #key [data-way] span { opacity: 0.4 }
+    #key [data-way="foragers"] span { opacity: 0.22 }
+    #key [data-way="archaic"] span { opacity: 0.35; background: #9a948abd }
     #key span.dash {
       background: repeating-linear-gradient(
         120deg,
@@ -1425,11 +1429,27 @@
         body = $("body"),
         tip = $("tip");
       const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
-      const yearLabel = (y) => Math.abs(y) + (y < 0 ? " BCE" : " CE");
-      const range = (x) =>
-        x.period[0] === (x.period[1] - 1 || -1)
-          ? yearLabel(x.period[0])
-          : yearLabel(x.period[0]) + " – " + yearLabel(x.period[1] - 1 || -1);
+      // D.stretch lists [from, to, years, grain]: long ages before the recorded years, where one step of the
+      // slider is that many years, and dates are no finer than the grain.
+      const stretch = D.stretch || [], recorded = stretch.length ? stretch.at(-1)[1] : D.start;
+      // Where a year stands on the slider: at itself in the recorded years.
+      const dial = (y) => stretch.reduce((at, [a, b, years]) => (y < b ? at - (b - Math.max(a, y)) / years : at), Math.max(y, recorded));
+      function undial(at) {
+        if (at >= recorded) return Math.round(at);
+        for (let i = stretch.length, end = recorded; i--; ) {
+          const [a, b, years, grain] = stretch[i], from = end - (b - a) / years;
+          if (at >= from || !i) return clamp(Math.round((b - (end - at) * years) / grain) * grain, a, b);
+          end = from;
+        }
+      }
+      const grain = (y) => stretch.find(([, b]) => y < b)?.[3] || 1;
+      const million = (n) => Math.round(n / 1e4) / 100 + " million";
+      const count = (y) => ((y = Math.abs(y)) < 1e4 ? y : y < 1e6 ? y.toLocaleString("en") : million(y));
+      const yearLabel = (y) => count(y) + (y < 0 ? " BCE" : " CE");
+      const range = (x) => {
+        const [a, b] = x.period, last = stretch.length && b <= recorded ? b : b - 1 || -1;
+        return a === last ? yearLabel(a) : yearLabel(a) + " – " + yearLabel(last);
+      };
       let year = D.year,
         width,
         height,
@@ -1522,7 +1542,11 @@
         "Interpolated territory": true,
         "Low confidence": true,
       };
-      const active = (x) => x.period[0] <= year && year < x.period[1];
+      // A site or road of the long ages may stay in sight longer than it lasted (seen).
+      const active = (x) => {
+        const [a, b] = x.seen || x.period;
+        return a <= year && year < b;
+      };
       const contested = (x) =>
         x.status === "claimed" ||
         x.status === "contested" ||
@@ -1778,7 +1802,7 @@
         if (x.setting) return x.setting + " · " + grade(x) + " confidence";
         if (x.status === "region") return "Historical region · ruler uncertain";
         if (x.civil) return "Civilisation · " + grade(x) + " confidence";
-        if (x.status === "people") return "People or culture · " + grade(x) + " confidence";
+        if (x.status === "people") return (world?.ways[x.life] || "People or culture") + " · " + grade(x) + " confidence";
         if (x.status === "hegemony") return "Loose hegemony · " + grade(x) + " confidence";
         if (x.status === "ascendancy")
           return "Wider ascendancy · " + grade(x) + " confidence";
@@ -1806,23 +1830,18 @@
         map.height = height * ratio;
         draw();
         const n = width < 760 ? 3 : width < 1050 ? 5 : 9;
-        $("ticks").innerHTML = Array.from({ length: n }, (_, i) => {
-          const t = i / (n - 1),
-            y =
-              i === 0
-                ? D.start
-                : i === n - 1
-                  ? D.end
-                  : Math.round((D.start + (D.end - D.start) * t) / 100) * 100 ||
-                    1;
-          return (
-            '<span style="left:' +
-            (100 * (y - D.start)) / (D.end - D.start) +
-            '%">' +
-            (y < 0 ? Math.abs(y) + " BCE" : y) +
-            "</span>"
-          );
-        }).join("");
+        const place = (y) => (100 * (dial(y) - dial(D.start))) / (D.end - dial(D.start));
+        let years = Array.from({ length: n }, (_, i) =>
+          i === 0 ? D.start : i === n - 1 ? D.end : Math.round((D.start + ((D.end - D.start) * i) / (n - 1)) / 100) * 100 || 1);
+        if (stretch.length) {
+          // The turning points first, then what fits between them.
+          const gap = 9200 / $("scrub").clientWidth;
+          years = [];
+          for (const y of [D.start, D.end, recorded, -5e4, 1, -3e5, 1000, -12000, -1e6, -7000, -1500, 1500, -13e4, 500, -500, -2500, 1800, -2e6, -25000, -2000, -1000])
+            if (years.every((z) => Math.abs(place(z) - place(y)) > gap)) years.push(y);
+        }
+        $("ticks").innerHTML = years.map((y) =>
+          '<span style="left:' + place(y) + '%">' + (y < 0 ? count(y) + " BCE" : y) + "</span>").join("");
       }
       function go(v, y = year) {
         trace(null);
@@ -2513,7 +2532,7 @@
           }
           if (people && (!traceId || head(x) === traceId)) {
             // A culture without a state: a breath of colour within a thin line.
-            c.globalAlpha = world.FAINT;
+            c.globalAlpha = world.shade(x);
             c.fillStyle = realmColor(x);
             c.fill(path(x.shape), "evenodd");
             c.globalAlpha = 1;
@@ -2858,7 +2877,7 @@
           if (!area(e)) dot(e, world && scale < 9 ? 1.6 : 4, realmColor(e), "#fff5d6");
         if (layers.Events)
           for (const e of events)
-            if (e.year === year && e.pos && (!world || world.inFrame(e))) {
+            if ((e.year === year || lately(e)) && e.pos && (!world || world.inFrame(e))) {
               dot(e, 10, "#f3902733", themed("#b54c1d", "#ffb658"));
               dot(e, 4, "#fff4bc", "#983214");
               const [x, y] = point(e.pos);
@@ -3127,6 +3146,7 @@
             ctx.isPointInPath(path(e.shape), ...spot, "evenodd"),
         );
         ctx.restore();
+        if (world && !found.length) found.push(...[world.ashore(x, y)].filter(Boolean));
         return found.reverse();
       }
       function pick(x, y) {
@@ -3178,7 +3198,7 @@
             : 'data-ref="' + escapeText(x.ref) + '"') +
           ">" +
           (x.year
-            ? "<b>" + (x.approx ? "c. " : "") + yearLabel(x.year) + "</b>"
+            ? "<b>" + (x.approx || x.year < recorded ? "c. " : "") + yearLabel(x.year) + "</b>"
             : '<i style="--c:' + (atlasTheme.print ? tone(x.ink || color(x.id)).line : x.ink || color(x.id)) + '"></i>') +
           "<span>" +
           escapeText(x.name) +
@@ -3193,6 +3213,8 @@
       const landmarks = D.events
         .filter((e) => e.rank >= (D.world ? 4 : 3) && (!D.world || (e.pos && !e.approx && !e.twin)))
         .sort((a, b) => a.year - b.year);
+      // In the long ages an event stays marked while the slider moves on a little.
+      const lately = (e) => year < recorded && e.year < year && dial(year) - dial(e.year) < 7;
       const fade = $("fade");
       function dissolve(ms) {
         if (reduced.matches) return;
@@ -3217,11 +3239,11 @@
           ...(D.cities || []),
           ...(D.routes || []),
           ...(D.rivers || []).flatMap((r) => r.phases || []),
-        ].flatMap((x) => x.period),
+        ].flatMap((x) => x.seen || x.period),
       );
       for (const e of D.events) {
         changes.add(e.year);
-        changes.add(e.year === -1 ? 1 : e.year + 1);
+        changes.add(e.year === -1 ? 1 : e.year < recorded ? undial(dial(e.year) + 7) : e.year + 1);
       }
       // Fast playback can cross several years between paints.
       function crossesChange(from, to) {
@@ -3638,7 +3660,7 @@
         const frame = D.earlyViews?.find(([end]) => y < end)?.[1];
         const place = world?.locate();
         // The world keeps its view, and turns to early India only over India.
-        early = !!frame && (!world || place === "india");
+        early = !!frame && y >= recorded && (!world || place === "india");
         const oldView = view;
         if (!world && zoom === 1 && !panX && !panY &&
             (view === views[0] || D.earlyViews?.some(([, v]) => v === view)))
@@ -3738,7 +3760,9 @@
           return { title: chapters.map(x => x.name).join(" · "), results };
         }
         $("date").innerHTML =
-          (early ? "<span class=circa>c. </span>" : "") + Math.abs(year) + "<span>" + (year < 0 ? "BCE" : "CE") + "</span>";
+          (early ? "<span class=circa>c. </span>" : "") + (year > -1e6 ? count(year) : (-year / 1e6).toFixed(2)) +
+          "<span>" + (year > -1e6 ? "" : "million ") + (year < 0 ? "BCE" : "CE") + "</span>";
+        $("date").classList.toggle("long", year <= -1e4);
         const baseTitle = chapters.map((x) => x.name).join(" · ");
         const far = !world && D.regionalViews?.includes(views.indexOf(view));
         const inFrame = world ? world.inFrame : (x) =>
@@ -3777,6 +3801,8 @@
           '<span style="border:2px dashed ' + color(x.id) +
           ';background:color-mix(in srgb,' + color(x.id) + ' 32%,transparent)"></span>'
         ).join("<br>");
+        for (const row of $("key").querySelectorAll("[data-way]"))
+          row.hidden = !areas.some(x => x.status === "people" && (x.life || "farmers") === row.dataset.way);
         $("reachKey").hidden = !areas.some((x) => !x.members && x.status === "ascendancy");
         $("revenueKey").hidden = !areas.some((x) => x.status === "revenue");
         $("settingKey").hidden = !areas.some(x => x.setting && !x.culture && !x.reach && x.status === "region");
@@ -3789,10 +3815,10 @@
         if (landmark) {
           events = [landmark, ...events.filter((e) => e !== landmark)];
         }
-        $("scrub").value = year;
+        $("scrub").value = dial(year);
         $("scrub").style.setProperty(
           "--pct",
-          (100 * (year - D.start)) / (D.end - D.start) + "%",
+          (100 * (dial(year) - dial(D.start))) / (D.end - dial(D.start)) + "%",
         );
         $("scrub").setAttribute("aria-valuetext", yearLabel(year));
         const beforePolities = year < D.politicalStart;
@@ -4228,8 +4254,15 @@
           seen = new Set();
         let html = "";
         const date = q.match(/^(-?\d{1,4})\s*(bce?|ce|ad)?$/);
-        if (date) {
-          const y = Number(date[1]) * (date[2]?.startsWith("b") ? -1 : 1);
+        // "45,000 BCE", "2.6 million years ago", "12 ka"
+        const old = stretch.length && !date && q.match(/^(\d[\d,]*(?:\.\d+)?)\s*(?:(m|mya|ma|million)|(k|kya|ka|thousand))?\s*(bce?|years ago|ya|bp|ago)?$/);
+        if (old || date) {
+          let y = date && Number(date[1]) * (date[2]?.startsWith("b") ? -1 : 1);
+          if (old) {
+            y = Number(old[1].replaceAll(",", "")) * (old[2] ? 1e6 : old[3] ? 1e3 : 1);
+            y = Math.round(/a$|ago|bp/.test(old.slice(2).join(" ").trim()) ? 1950 - y : -y);
+            if (y < recorded) y = Math.round(y / grain(y)) * grain(y);
+          }
           if (y && y >= D.start && y <= D.end)
             html =
               '<button class="row" data-year="' +
@@ -4385,7 +4418,7 @@
             "<h4>Greater India &amp; thematic studies</h4>" +
             C.themes.map(([s, t, p, d]) => companionRow(s, t, p + " · " + d)).join("");
         } else if (tab === "eras") {
-          const eid = sub || (world ? (world.place === "world" ? C.eras[0][0].slice(4) : world.place) : early ? "m1" : "m2");
+          const eid = sub || (world ? (world.place === "world" ? C.eras[year < recorded ? 0 : 1][0].slice(4) : world.place) : early ? "m1" : "m2");
           const eRow = C.eras.find(([s]) => s === "era-" + eid) || C.eras[0];
           const list = C.dossiers.filter(([, , e]) => e === eid);
           content =
@@ -5006,6 +5039,22 @@
         function step() {
           const interval = 1000 / Math.min(speed, pace(year)?.[2] ?? speed);
           if (year >= D.end) return finish();
+          if (year < recorded) {
+            // The long ages pass by the slider's steps, as many a second as years are played later on.
+            const base = dial(year), since = performance.now();
+            const advance = () => {
+              const at = base + ((performance.now() - since) * speed) / 1000, next = undial(at);
+              if (next > year) showYear(next);
+              $("fast").hidden = at >= recorded;
+              if (at >= recorded) {
+                due = since + ((recorded - base) * 1000) / speed;
+                return step();
+              }
+              $("fast").textContent = "» " + count(speed * stretch.find(([, b]) => year < b)[2]) + " y/s";
+              timer = setTimeout(advance, 40);
+            };
+            return advance();
+          }
           const segment = fastPeriod(year);
           if (segment) {
             const [start, end, ms] = segment;
@@ -5062,17 +5111,17 @@
         showYear(events.find((x) => x.year > year)?.year ?? D.end);
       };
       const scrub = $("scrub");
-      scrub.min = D.start;
+      scrub.min = dial(D.start);
       scrub.max = D.end;
       scrub.oninput = () => {
         pause();
-        showYear(+scrub.value || (year < 0 ? 1 : -1));
+        showYear(undial(+scrub.value) || (year < 0 ? 1 : -1));
       };
       const counts = Array(160).fill(0);
       for (const e of D.events)
         counts[
           Math.floor(
-            ((e.year - D.start) / (D.end - D.start + 1)) * counts.length,
+            ((dial(e.year) - dial(D.start)) / (D.end - dial(D.start) + 1)) * counts.length,
           )
         ]++;
       $("marks").innerHTML = counts
@@ -5114,7 +5163,7 @@
           e.preventDefault();
           pause();
           const dir = e.key === "ArrowRight" ? 1 : -1;
-          showYear(year + dir || dir);
+          showYear(year + dir * grain(dir < 0 ? year - 1 : year) || dir);
         }
       };
       const reliefKey = $("key").innerHTML;

@@ -241,6 +241,10 @@ function createWorld() {
   // -- one year's picture: fills by colour, border lines by what they part
   const sideA = new Int32Array(lineCount).fill(-1), sideB = new Int32Array(lineCount).fill(-1);
   const folk = (x) => x.status === "people";
+  // Peoples and cultures are a breath of colour, so that states stand out: farmers and herders a shade
+  // darker than those who lived by hunting and gathering (x.life).
+  const ways = { archaic: "Other humans", foragers: "Foragers" };
+  const shade = (x) => ({ archaic: 0.14, foragers: 0.1 })[x.life] ?? 0.19;
   // Peoples and cultures are named small, so that states stand out.
   const folkSize = (span) => clamp(Math.round(9 + span * 0.011), 11, 13);
   const realm = (x) => (layers["Group vassals by overlord"] && !folk(x) ? head(x) : x.id);
@@ -253,7 +257,7 @@ function createWorld() {
     const fills = new Map();
     list.forEach((x, k) => {
       const dim = traceId && head(x) !== traceId;
-      const look = [realmColor(x), dim ? "dim" : folk(x) ? "people" : grade(x), x.beneath || 0, polled.has(x.id)].join();
+      const look = [realmColor(x), dim ? "dim" : folk(x) ? "people" + x.life : grade(x), x.beneath || 0, polled.has(x.id)].join();
       if (!fills.has(look)) fills.set(look, { x, dim, beneath: x.beneath, seated: polled.has(x.id), parts: [] });
       fills.get(look).parts.push(x);
       for (const l of outline[x.shape - first]) {
@@ -376,11 +380,157 @@ function createWorld() {
         if (tile.ready) c.drawImage(tile, x, y, side + 0.6 / scale, side + 0.6 / scale);
       }
     c.restore();
+    if (shore()?.[1]) {
+      c.save();
+      c.resetTransform();
+      c.drawImage(drown(), 0, 0);
+      c.restore();
+    }
     c.lineJoin = "round";
     c.lineWidth = 1200 / scale;
     c.strokeStyle = ink;
     c.stroke(rim);
     c.restore();
+  }
+  // -- the ice ages: land that the sea has drowned since, and the ice sheets. Outlines are
+  // steps in thousandths of a projected degree, fetched with the first year that needs them.
+  let ages = null;
+  const shelves = new Map(), flood = document.createElement("canvas");
+  const apart = (url) => (/^data:/.test(url) ? url : new URL(url, new URL(articleUrl, document.baseURI)).href);
+  // [year, how far the sea stands down, ice sheets] of the year shown.
+  function shore() {
+    if (year >= recorded || !D.glacial) return null;
+    if (!ages) {
+      ages = { when: [] };
+      unpack(apart(D.glacial)).then((got) => {
+        ages = got;
+        for (const [y] of got.when) changes.add(y);
+        world.fresh++;
+        redraw();
+      }, () => (ages = null));
+    }
+    return ages.when.findLast(([y]) => y <= year) || ages.when[0];
+  }
+  function traced(list, i) {
+    if (Array.isArray(list[i])) {
+      const p = new Path2D();
+      for (const ring of list[i]) {
+        let x = 0, y = 0;
+        for (let k = 0; k < ring.length; k += 2) p[k ? "lineTo" : "moveTo"]((x += ring[k]), (y += ring[k + 1]));
+        p.closePath();
+      }
+      list[i] = p;
+    }
+    return list[i];
+  }
+  const cell = (i) => {
+    const p = new Path2D();
+    ages.cells[i][2].forEach(([x, y], k) => p[k ? "lineTo" : "moveTo"](x, y));
+    p.closePath();
+    return p;
+  };
+  // Who holds the drowned land: whoever holds the coast nearest to it.
+  const tidal = (x) => (x.tidal ??= x.shelf.reduce((p, i) => (p.addPath(cell(i)), p), new Path2D()));
+  // The drowned land that lay dry, in its peoples' colours.
+  function drown() {
+    const style = atlasTheme.print ? "print" : atlasTheme.dark ? "night" : "day", url = D.shelves[style];
+    flood.width = map.width;
+    flood.height = map.height;
+    let picture = shelves.get(url);
+    if (!picture) {
+      shelves.set(url, (picture = new Image()));
+      picture.src = apart(url);
+      picture.decode().then(() => {
+        picture.ready = true;
+        world.fresh++;
+        redraw();
+      }, () => shelves.delete(url));
+    }
+    if (!picture.ready) return flood;
+    const g = flood.getContext("2d"), dry = traced(ages.seas, shore()[1] - 1);
+    g.setTransform(ratio, 0, 0, ratio, 0, 0);
+    enter(g);
+    g.save();
+    g.clip(dry, "evenodd");
+    g.imageSmoothingQuality = "high";
+    g.drawImage(picture, -1000 * half, -1000 * crown, 2000 * half, 2000 * crown);
+    g.globalCompositeOperation = "source-atop";
+    if (!atlasTheme.print)
+      for (const x of areas) {
+        if (!x.shelf || !folk(x)) continue;
+        const dim = traceId && head(x) !== traceId;
+        g.globalAlpha = dim ? 1 : shade(x);
+        g.fillStyle = dim ? themed("#f6f3e5a8", "#051726ab") : realmColor(x);
+        g.fill(tidal(x));
+      }
+    g.globalAlpha = 1;
+    g.lineWidth = 1500 / scale;
+    g.strokeStyle = atlasTheme.print ? P.coast : themed("#2f4a4d8c", "#cfe8ea52");
+    g.stroke(dry);
+    g.restore();
+    return flood;
+  }
+  // The same colours for Print, whose territories lie on a plate of their own.
+  function printTides(c, ink) {
+    if (!shore()?.[1]) return;
+    drown();
+    const g = flood.getContext("2d");
+    g.globalCompositeOperation = "source-atop";
+    g.fillStyle = P.ground || "#fff";
+    g.fillRect(-1e7, -1e7, 2e7, 2e7);
+    for (const x of areas) {
+      if (!x.shelf || !folk(x)) continue;
+      ink(g, x);
+      g.fill(tidal(x));
+    }
+    g.globalCompositeOperation = "source-over";
+    c.save();
+    c.globalAlpha = 1;
+    c.resetTransform();
+    c.drawImage(flood, 0, 0);
+    c.restore();
+  }
+  function glaciers(c) {
+    const now = shore();
+    if (!now) return;
+    const p = traced(ages.ices, now[2]);
+    c.save();
+    c.globalAlpha = 1;
+    c.fillStyle = atlasTheme.print ? (atlasTheme.dark ? "#c9d6dfd9" : "#fbfdfeec") : themed("#f7fbfcea", "#c7d9e4d9");
+    c.fill(p, "evenodd");
+    c.lineWidth = 900 / scale;
+    c.strokeStyle = themed("#7fa3b38c", "#eaf6fb80");
+    c.stroke(p);
+    c.restore();
+  }
+  const under = (p, lat, lon) => {
+    ctx.save();
+    ctx.resetTransform();
+    const hit = ctx.isPointInPath(p, 1000 * X(lon, lat), -1000 * Y(lat), "evenodd");
+    ctx.restore();
+    return hit;
+  };
+  // Seas that lay dry go unnamed. The lands in their place, and the ice, have names of their own.
+  function seas() {
+    const now = shore(), fits = ([, , , from = 0, to = 99]) => scale >= from && scale < to;
+    if (!now?.length) return D.seas.filter(fits);
+    const dry = now[1] ? traced(ages.seas, now[1] - 1) : null, ice = traced(ages.ices, now[2]);
+    const names = [...(D.iceage || []).filter(([lat, lon, , , , kind]) =>
+      kind === "ice" ? under(ice, lat, lon) : dry && under(dry, lat, lon) && !under(ice, lat, lon)),
+      ...D.seas.filter(([lat, lon]) => !(dry && under(dry, lat, lon)) && !under(ice, lat, lon))];
+    return names.filter(fits);
+  }
+  // The people on drowned land under the pointer.
+  function ashore(x, y) {
+    const now = shore();
+    if (!now?.[1]) return null;
+    const [u, v] = back(x, y);
+    ctx.save();
+    ctx.resetTransform();
+    const found = ctx.isPointInPath(traced(ages.seas, now[1] - 1), u, v, "evenodd") &&
+      areas.find((e) => e.shelf && ctx.isPointInPath(tidal(e), u, v));
+    ctx.restore();
+    return found || null;
   }
   function graticule(c, ink) {
     const step = scale < 9 ? 30 : scale < 26 ? 10 : 5;
@@ -402,8 +552,7 @@ function createWorld() {
     c.restore();
   }
 
-  // Peoples and cultures are a breath of colour, so that states stand out.
-  const FAINT = 0.13, folkInk = () => themed("#5b49351c", "#f4e2c016");
+  const folkInk = () => themed("#5b49351c", "#f4e2c016");
   // -- Relief theme
   const edges = document.createElement("canvas");
   function paint(c, s, materialMap) {
@@ -420,7 +569,7 @@ function createWorld() {
     };
     const wash = ({ x, dim, seated, path: p }) => {
       const faint = grade(x) === "low", people = folk(x);
-      c.globalAlpha = dim ? 1 : seated ? 0.2 : people ? FAINT : faint || x.status === "hegemony" ? 0.61 : grade(x) === "medium" ? 0.7 : 0.82;
+      c.globalAlpha = dim ? 1 : seated ? 0.2 : people ? shade(x) : faint || x.status === "hegemony" ? 0.61 : grade(x) === "medium" ? 0.7 : 0.82;
       c.fillStyle = dim ? themed("#f6f3e5a8", "#051726ab") : realmColor(x);
       c.fill(p, "evenodd");
       if (!dim && !people && faint) {
@@ -476,6 +625,7 @@ function createWorld() {
     if (layers["Internal borders"]) line(inner, themed("#4a362870", "#1a120c99"), 0.8);
     line(outer, "#4a3628bc", 1.5);
     line(outer, "#fff1c475", 0.5);
+    glaciers(c);
     c.lineCap = "butt";
     return true;
   }
@@ -530,7 +680,7 @@ function createWorld() {
   const timeline = D.events.filter((e) => !e.twin).sort((a, b) => a.year - b.year || b.rank - a.rank);
   // Events worth naming at this zoom, nearest in time first.
   function events() {
-    const rank = place === "world" ? 4 : scale < 14 ? 3 : scale < 30 ? 2 : 1;
+    const rank = place === "world" ? (year < recorded ? 3 : 4) : scale < 14 ? 3 : scale < 30 ? 2 : 1;
     const wanted = (e) => (!e.approx || early) &&
       (e.rank >= rank && (place === "world" || !e.pos ? place === "world" || e.region === place : inFrame(e)));
     let i = timeline.findIndex((e) => e.year >= year), j;
@@ -682,7 +832,7 @@ function createWorld() {
       p.some(([x, y]) => x > -50 && x < width + 50 && y > -50 && y < height + 50));
   });
   const towns = () => {
-    const f = wide(), least = scale < 12 ? 9 : scale < 20 ? 3 : scale < 42 ? 2 : 1;
+    const f = wide(), least = scale < 12 ? (year < recorded ? 3 : 9) : scale < 20 ? 3 : scale < 42 ? 2 : 1;
     return cities.filter((e) => (e.rank ?? (e.confidence === "high" ? 2 : 1)) >= least && inFrame(e, f));
   };
 
@@ -784,10 +934,10 @@ function createWorld() {
 
   const world = {
     fresh: 0, first, arc, path, bounds, onView, ground, graticule, paint, printLines, drawRivers, locate, events, rulers, letter, folk, folkSize, capitals, towns, paths,
-    covering, near, rank, find, visit, limits, rest, gloss, layout, middle, folkInk, FAINT,
+    covering, near, rank, find, visit, limits, rest, gloss, layout, middle, folkInk,
     // Outlined land, whose names follow the India Atlas's own rules.
     outlined: () => areas.filter((x) => !arc(x) && (!area(x) || (!far() && onView(x)))),
-    seas: () => D.seas.filter(([, , , from = 0, to = 99]) => scale >= from && scale < to),
+    seas, shore, glaciers, printTides, ashore, ways, shade,
     inFrame: (x) => inFrame(x),
     get place() { return place; },
     get opening() { return zoom === 1 && year === D.year; },
