@@ -8,6 +8,11 @@
         const left = years(Math.max(year, a), Math.min(b, end));
         if (rate < speed && left > 0) seconds += left * (1 / rate - 1 / speed);
       }
+      // The long ages before the recorded years: so many years to a tick.
+      for (const [a, b, step] of D.stretch || []) {
+        const left = b - Math.max(year, a);
+        if (left > 0) seconds += (left / step - left) / speed;
+      }
       for (const [a, b, ms] of D.fastForward || []) {
         if (year >= b) continue;
         const left = years(Math.max(year, a), b);

@@ -1868,3 +1868,12 @@ or supplies a position. Article keys are slugs and values are trusted HTML.
 Records link to a slug or slug#anchor via ref. Dates are annual, negative for
 BCE with no year zero. Periods exclude their end year. Events of rank 3 or
 higher form a guided tour. The exporter is independent of the Leaflet editor.
+
+For the whole world, set `data["world"]` and pass `lines=` (shared border lines,
+packed as `chronicle-world.js` describes) and `tiles=` (a folder of finer relief
+squares). Territories then share their borders, drawn in the equal-area Equal Earth
+projection with less detail the further out the map is. `data["stretch"]` compresses
+long ages before the recorded years into less of the slider, and `glacial=` and
+`shelves=` add the ice sheets and old coasts of those ages. The
+[world example](https://github.com/srajma/xatra-maps/tree/master/maps/world)
+packs them in topology.py and glacial.py.

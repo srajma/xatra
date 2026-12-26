@@ -48,7 +48,8 @@ const atlasTheme = (() => {
     get detail() { return detail; },
     get dark() { return dark; },
     get print() { return print; },
-    get aspect() { return print ? Math.cos(24 * Math.PI / 180) : 1; },
+    flat: false, // the map has a projection of its own
+    get aspect() { return print && !this.flat ? Math.cos(24 * Math.PI / 180) : 1; },
     picker() {
       if (!sources[2]) return "";
       return '<label class="map-style"><span>Theme</span><select id="map-style" aria-label="Map theme">' +

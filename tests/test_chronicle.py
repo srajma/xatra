@@ -82,3 +82,31 @@ def test_seats_packed_apart(tmp_path):
     packed = json.loads(gzip.decompress(base64.b64decode(blob)))["seats"]
     assert packed.startswith("data:application/octet-stream;base64,")
     assert json.loads(gzip.decompress(base64.b64decode(packed.split(",", 1)[1]))) == seats
+
+
+def test_world_atlas_files(tmp_path):
+    plate = tmp_path / "relief.webp"
+    plate.write_bytes(b"image")
+    squares = tmp_path / "squares"
+    squares.mkdir()
+    (squares / "day-0-1.webp").write_bytes(b"square")
+    data = {"title": "World", "world": True, "regions": []}
+    output = tmp_path / "world" / "index.html"
+    chronicle.export(
+        data, {"a": "Essay"}, plate, output, split=True,
+        dark_relief=plate, print_relief=plate, lines=b"XWA1", tiles=squares,
+        glacial=plate, shelves={"day": plate, "night": plate, "print": plate},
+    )
+    assert data == {"title": "World", "world": True, "regions": []}
+    text = output.read_text()
+    assert "@@" not in text and "function createWorld" in text
+    names = {f.name for f in output.parent.iterdir()} - {"index.html"}
+    assert all(name in text for name in names)  # a site's checks read them there
+    (lines,) = output.parent.glob("lines-*.bin")
+    assert gzip.decompress(lines.read_bytes()) == b"XWA1"
+    assert any((output.parent / name).read_bytes() == b"square" for name in names)
+
+    chronicle.export(data, {}, plate, tmp_path / "one.html", lines=b"XWA1", tiles=squares)
+    assert len(list(tmp_path.glob("*.bin"))) == 0
+    chronicle.export({"title": "India"}, {}, plate, tmp_path / "india.html")
+    assert "function createWorld" not in (tmp_path / "india.html").read_text()

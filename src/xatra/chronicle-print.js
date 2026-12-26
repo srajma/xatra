@@ -40,8 +40,8 @@ function createPrintRenderer() {
   function drawRoutes(c) {
     let svg = "";
     tracks = [];
-    for (const e of routes) {
-      const pts = e.points.map(point);
+    for (const [e, points] of (world ? world.paths() : routes).flatMap(e => (e.legs || [e.points]).map(leg => [e, leg]))) {
+      const pts = points.map(point);
       const bold = e.kind === "Campaigns",
         uncertain = e.confidence === "low";
       let d = "M" + pts[0].join(",");
@@ -79,7 +79,7 @@ function createPrintRenderer() {
         rest -= left;
       }
       if (run.length < 4) continue;
-      const weight = clamp(scale / 24, 0.85, 1.5) * (hover === e ? 1.25 : 1);
+      const weight = clamp(scale / 24, world ? 0.45 : 0.85, 1.5) * (hover === e ? 1.25 : 1);
       c.save();
       c.globalAlpha = bold || hover === e ? 1 : 0.85;
       arrow(c, run, routeInk(e),
@@ -132,7 +132,7 @@ function createPrintRenderer() {
     !x.culture && !x.members && !x.reach && !contested(x) &&
     x.status !== "revenue" && x.status !== "ascendancy";
   const realm = (x) =>
-    guide(x) || !layers["Group vassals by overlord"] ? x.id : head(x);
+    guide(x) || x.status === "people" || !layers["Group vassals by overlord"] ? x.id : head(x);
 
   // Hatch the clipped area in screen space. The lines keep their place
   // on the ground while the map is dragged.
@@ -169,7 +169,10 @@ function createPrintRenderer() {
     // By night the bare ground is a dark wash too, printed like the rest.
     if (P.ground) {
       c.fillStyle = P.ground;
-      c.fillRect(-left / across * 1000, -top / s, (width / across) * 1000, height / s);
+      c.save();
+      c.setTransform(ratio, 0, 0, ratio, 0, 0);
+      c.fillRect(0, 0, width, height);
+      c.restore();
     }
     // Without internal borders, outlines go to a sheet of their own. Only
     // the stretches along the limit of a whole realm are kept.
@@ -184,14 +187,27 @@ function createPrintRenderer() {
     const paint = traceId
       ? [...areas].sort((a, b) => Number(head(a) === traceId) - Number(head(b) === traceId))
       : areas;
+    world?.printTides(c, (g, x) => {
+      const t = tone(realmColor(x));
+      g.globalAlpha = x.life ? 0.5 : 0.42 + 0.5 * world.tilled(x);
+      g.fillStyle = x.life ? t.ghost : t.faint;
+    });
+    let under = !!world;
     for (const x of paint) {
-      if (!area(x)) continue;
+      if (!area(x) || (world && !world.onView(x))) continue;
+      if (under && !world.arc(x)) {
+        // The outlined land's own territories lie over its peoples.
+        world.printLines(c, s, true);
+        under = false;
+      }
+      const shared = world?.arc(x) && solid(x); // its border lines are drawn once, below
       const p = path(x.shape),
         t = tone(realmColor(x));
       if (traceId && head(x) !== traceId) {
         if (!solid(x)) continue;
         c.fillStyle = t.ghost;
         c.fill(p, "evenodd");
+        if (shared) continue;
         const l = whole ? rim.c : c;
         l.lineWidth = 0.6 / s;
         l.strokeStyle = t.faint;
@@ -216,14 +232,21 @@ function createPrintRenderer() {
       const disputed = contested(x) || x.status === "revenue",
         vassal = x.status.startsWith("vassal"),
         low = grade(x) === "low",
-        wash = x.status === "region" ? t.faint
+        wash = x.status === "people" ? (x.life ? t.ghost : t.faint)
+          : x.status === "region" || x.status === "hegemony" ? t.faint
           : low ? t.faint : grade(x) === "medium" ? t.pale : t.wash;
       c.fillStyle = disputed ? t.wash : wash;
-      c.globalAlpha = x.status === "ascendancy" ? 0.78 : disputed ? 0.2 : 1;
+      const people = x.status === "people";
+      if (people && !shared) {
+        c.fillStyle = "#fff";
+        c.fill(p, "evenodd");
+        c.fillStyle = wash;
+      }
+      c.globalAlpha = people ? (x.life ? 0.5 : 0.42 + 0.5 * (world?.tilled(x) || 0)) : x.status === "ascendancy" ? 0.78 : disputed ? 0.2 : 1;
       c.fill(p, "evenodd");
       c.globalAlpha = 1;
       const dotted = x.status === "ascendancy" ||
-        (low && !disputed && x.status !== "region" && !x.context);
+        (low && !disputed && x.status !== "region" && x.status !== "people" && !x.context);
       if (dotted || disputed || x.stripe) {
         c.save();
         c.clip(p, "evenodd");
@@ -241,6 +264,7 @@ function createPrintRenderer() {
         }
         c.restore();
       }
+      if (shared) continue;
       // The limits of outer powers are schematic. Give them no drawn line.
       if (x.context && x.status !== "ascendancy" && !disputed) continue;
       const l = whole && solid(x) ? rim.c : c;
@@ -288,6 +312,7 @@ function createPrintRenderer() {
       c.stroke(path(x.shape));
     }
     c.setLineDash([]);
+    world?.printLines(c, s);
     c.lineCap = "round";
     streams.forEach((p, i) => {
       if (i && scale < 17) return;
@@ -314,9 +339,11 @@ function createPrintRenderer() {
     const index = new Map(), pigment = [0], strength = [0];
     // Marks are spaced so that a rounding error in blending cannot turn one
     // into another. The blue level guards against a mix of two marks.
-    const mark = (k) => [k & 31, k >> 5, (k * 13) & 31].map((v) => v * 8 + 4);
+    // A world has more realms than ten bits can number: it lends two of the guard's.
+    const guard = world ? (k) => (k >> 10) | (((k * 13) & 7) << 2) : (k) => (k * 13) & 31;
+    const mark = (k) => [k & 31, (k >> 5) & 31, guard(k)].map((v) => v * 8 + 4);
     for (const x of areas) {
-      if (!area(x) || !solid(x)) continue;
+      if (!area(x) || !solid(x) || x.status === "people" || (world && !world.onView(x))) continue;
       const id = realm(x);
       let k = index.get(id);
       if (!k) {
@@ -324,7 +351,7 @@ function createPrintRenderer() {
         index.set(id, k);
         const [r, g, b] = tone(realmColor(x)).rgb;
         pigment.push(r | (g << 8) | (b << 16));
-        strength.push(traceId && head(x) !== traceId ? 0 : guide(x) || x.context ? 1 : 2);
+        strength.push(traceId && head(x) !== traceId ? 0 : guide(x) || x.context || x.status === "people" ? 1 : 2);
       }
       // A hairline closes the seam between a ruler and a vassal.
       q.strokeStyle = q.fillStyle = "rgb(" + mark(k) + ")";
@@ -340,8 +367,9 @@ function createPrintRenderer() {
         let k = 0;
         if (v >>> 24) {
           k = ((v >> 3) & 31) | (((v >> 11) & 31) << 5);
+          if (world) k |= ((v >> 19) & 3) << 10;
           // A blended pixel lies on a border. Lend it to a neighbour.
-          if (v >>> 24 < 255 || k >= pigment.length || ((k * 13) & 31) !== ((v >> 19) & 31))
+          if (v >>> 24 < 255 || k >= pigment.length || guard(k) !== ((v >> 19) & 31))
             k = (x && who[i - 1]) || (y && who[i - W]) || 0;
         }
         who[i] = k;
@@ -407,7 +435,7 @@ function createPrintRenderer() {
   // Sea, relief and graticule. Kept while the view stays put, and drawn
   // straight to the map, less finely, while it moves.
   function printGround(c) {
-    const key = [scale, left, top, width, height, ratio, theme];
+    const key = [scale, lean, left, top, width, height, ratio, theme, world?.fresh, world?.shore()];
     const lay = (g, quality) => {
       g.imageSmoothingQuality = quality;
       g.fillStyle = P.sea;
@@ -419,7 +447,8 @@ function createPrintRenderer() {
       const fine = atlasTheme.detail && basemap.detail && scale * ratio > 24;
       const enough = fine && left + (w + 3) * across < 0 && left + (e - 3) * across > width &&
         top - (n - 3) * scale < 0 && top - (so + 3) * scale > height;
-      if (!enough) place(atlasTheme.image, (basemap.bounds || D.bounds));
+      if (world) world.ground(g, P.sea);
+      else if (!enough) place(atlasTheme.image, (basemap.bounds || D.bounds));
       if (fine) place(atlasTheme.detail, basemap.detail);
       if (P.ground) {
         // Printed twice, the relief keeps its contrast under a dark wash.
@@ -429,6 +458,7 @@ function createPrintRenderer() {
         g.globalAlpha = 1;
         g.globalCompositeOperation = "source-over";
       }
+      if (world) return world.graticule(g, "#ffffff4d");
       const [west, south, east, north] = (basemap.bounds || D.bounds);
       g.beginPath();
       for (let x = west; x <= east; x += 5) {
@@ -460,9 +490,9 @@ function createPrintRenderer() {
 
   let settle;
   function printTerritories(c, materialMap) {
-    const key = [areas, traceId, width, height, ratio, layers["Group vassals by overlord"], layers["Internal borders"], materialMap, theme];
+    const key = [areas, traceId, width, height, ratio, layers["Group vassals by overlord"], layers["Internal borders"], materialMap, theme, world?.shore()];
     const same = plate.key?.every((v, i) => v === key[i]);
-    const still = same && plate.scale === scale && plate.left === left && plate.top === top;
+    const still = same && plate.scale === scale && plate.lean === lean && plate.left === left && plate.top === top;
     const now = performance.now();
     // During a gesture, move the finished plate and repaint as often as
     // this device can afford. Repaint sharply once the map comes to rest.
@@ -472,7 +502,7 @@ function createPrintRenderer() {
       settle = setTimeout(redraw, 180);
     } else if (!still) {
       paintTerritories(materialMap);
-      Object.assign(plate, { key, scale, left, top, time: performance.now() });
+      Object.assign(plate, { key, scale, lean, left, top, time: performance.now() });
       plate.cost = performance.now() - now;
     }
     const k = scale / plate.scale;
@@ -494,6 +524,7 @@ function createPrintRenderer() {
     printTerritories(c, materialMap);
     c.save();
     enter(c);
+    world?.glaciers(c);
     c.lineJoin = "round";
     for (const x of areas)
       if (area(x) && (hover === x || selected === x.id || quarter?.places.includes(x.id))) {
@@ -542,7 +573,7 @@ function createPrintRenderer() {
     }
     c.textAlign = "center";
     c.textBaseline = "middle";
-    for (const [lat, lon, name] of D.seas) {
+    for (const [lat, lon, name] of world ? world.seas() : D.seas) {
       const [x, y] = point([lat, lon]);
       const size = clamp(scale * 0.82, 12, 24);
       c.font = "italic 500 " + size + "px Lora,serif";
@@ -579,14 +610,17 @@ function createPrintRenderer() {
       c.stroke();
       hits.push([x, y, Math.max(size + 4, 7), e]);
     }
-    for (const e of cities) {
+    const towns = world ? world.towns() : cities,
+      courts = world ? world.capitals() : seats,
+      lettered = world ? world.outlined() : areas;
+    for (const e of towns) {
       if (materialMap && e.material) occupied.push([...point(pos(e)), 9, 9]);
       dot(e, e.symbol === "Fort" ? (scale > 55 ? 6 : 3) : e.symbol && e.symbol !== "Urban continuity" ? 4.2 : scale > 36 ? 2.7 : 2.1,
         e.symbol === "Fort" ? P.fort : e.symbol === "Literary port" ? P.port
           : e.symbol === "Archaeological site" || e.material ? P.site : P.town, P.ring);
     }
     if (layers.Capitals)
-      for (const e of seats) {
+      for (const e of courts) {
         if (e.model) {
           dot(e, scale < 34 ? 3.5 : 5.5, "transparent", P.accent);
           const [x, y] = point(pos(e));
@@ -599,11 +633,11 @@ function createPrintRenderer() {
           else dot(e, scale > 34 ? 3 : 2.2, P.seat, P.seatLine);
         }
       }
-    for (const e of areas)
+    for (const e of lettered)
       if (!area(e)) dot(e, scale > 34 ? 4 : 3.2, tone(realmColor(e)).line, P.ring);
     if (layers.Events)
       for (const e of events)
-        if (e.year === year && e.pos) {
+        if (e.year === year && e.pos && (!world || world.inFrame(e))) {
           dot(e, 9.5, P.accent + "18", P.accent);
           dot(e, 3.4, P.accent, P.ring);
           const [x, y] = point(e.pos);
@@ -616,7 +650,7 @@ function createPrintRenderer() {
       const large = fontSize >= 18 && !capital;
       c.letterSpacing = large ? fontSize * 0.1 + "px" : "0.2px";
       c.font =
-        (e.status === "region"
+        (e.status === "region" || e.status === "people"
           ? "italic 500 "
           : capital || large
             ? "500 "
@@ -731,8 +765,7 @@ function createPrintRenderer() {
           (offset) =>
             c.isPointInPath(
               path(anchor.shape),
-              ((x - left) * 1000) / across,
-              (y + offset - top) / s,
+              ...back(x, y + offset),
               "evenodd",
             ) && fits(x, y + offset, w, fontSize),
         );
@@ -749,7 +782,7 @@ function createPrintRenderer() {
       c.fillStyle =
         e.kind === "Cities"
           ? (e.material ? P.siteInk : P.minor)
-          : e.status === "region" && !e.culture
+          : (e.status === "region" || e.status === "people") && !e.culture
             ? P.region
             : t ? t.ink : P.ink;
       c.globalAlpha = capital ? 0.72 : 0.6;
@@ -757,7 +790,8 @@ function createPrintRenderer() {
       c.globalAlpha = 1;
       c.fillText(text, x, y);
       if (e.subtitle) {
-        c.font = "500 " + Math.max(10, fontSize * 0.7) + "px Lora,serif";
+        const small = world ? clamp(Math.round(fontSize * 0.55), 10, 13) : Math.max(10, fontSize * 0.7);
+        c.font = "500 " + small + "px Lora,serif";
         c.letterSpacing = "0px";
         const sy = y + fontSize / 2 + 8;
         const sw = c.measureText(e.subtitle).width;
@@ -773,9 +807,12 @@ function createPrintRenderer() {
     // Composed empires need a label over the centre of their holdings.
     // Snap the weighted centre to an actual member, never to an empty gap.
     const imperial = layers["Group vassals by overlord"] && scale < 34;
+    // The great sites of the long ages are named before their peoples.
+    if (year < recorded) for (const e of towns) if (e.rank > 3) label(e, e.name, 12, true);
+    if (world && layers.Names) world.letter(label, [labelLeft, labelTop, width, labelBottom], seen, true);
     if (layers.Names && imperial) {
       const groups = new Map();
-      for (const e of areas) {
+      for (const e of lettered) {
         if (!area(e) || guide(e) || contested(e) || ["revenue","ascendancy"].includes(e.status)) continue;
         const id = head(e);
         if (traceId && id !== traceId) continue;
@@ -791,7 +828,7 @@ function createPrintRenderer() {
         const span = Math.sqrt(g.mass) * scale;
         if (span < 115 || !g.parts.some(e => e.id !== id)) continue;
         const ruler = g.parts.find(e => e.id === id);
-        if (!ruler) continue;
+        if (!ruler || seen.has(id)) continue;
         const dist = e => Math.hypot(pos(e)[0]-g.lat/g.mass, pos(e)[1]-g.lon/g.mass);
         const name = ruler.name.split(" (")[0].toUpperCase();
         const size = clamp(Math.round(11 + span * 0.06), 15, name.length > 12 ? 21 : 28);
@@ -811,7 +848,7 @@ function createPrintRenderer() {
       featured.has(e.id) ? 0.5 :
       e.setting && (marching.has(e.id) || focus.has(e.id) || e.subtitle) ? 1 : guide(e) ? 3 : 2;
     if (layers.Names)
-      for (const e of [...areas].sort((a, b) => labelPriority(a) - labelPriority(b))) {
+      for (const e of [...lettered].sort((a, b) => labelPriority(a) - labelPriority(b))) {
         if (e.members) continue;
         if (traceId && head(e) !== traceId) continue;
         if (e.context && e.status !== "occupation" &&
@@ -841,23 +878,24 @@ function createPrintRenderer() {
             : clamp(Math.round(9 + span * 0.065), 11, 30);
         const name = e.setting && (e.subtitle || e.fullName) ? e.name :
           e.setting && scale < 72 && !(selected === e.id || (scale >= 34 && focus.has(e.id))) ? e.name.split(" (")[0] : e.context && e.status === "occupation"
-          ? (D.names[e.id] || e.name)
+          ? (called(e.id) || e.name)
           : scale >= 34 && !e.subtitle ? e.name : e.name.split(" (")[0];
         const text = size >= 18 ? name.toUpperCase() : name;
         if (label(e, text, size) ||
             (!(e.setting && e.subtitle) && name.includes(" (") && label(e, name.split(" (")[0], size)))
           seen.add(e.id);
       }
+    if (world && layers.Names) world.letter(label, [labelLeft, labelTop, width, labelBottom], seen);
     if (layers.Capitals)
-      for (const e of seats)
+      for (const e of courts)
         if (
           (!e.model || scale >= 86 || selected === e.id) &&
           (!traceId || head(e) === traceId) &&
           (scale >= 32 || areas.some((a) => a.id === e.id && area(a) > 40))
         )
           label(e, e.name.split(" (")[0], 12, true);
-    for (const e of cities)
-      if (scale > 13 || e.confidence === "high") label(e, e.name, 11, true);
+    for (const e of towns)
+      if (scale > 13 || year < recorded || (!world && e.confidence === "high")) label(e, e.name, 11, true);
     geoLabels(c, fits, labelLeft);
     c.letterSpacing = "0px";
   }
