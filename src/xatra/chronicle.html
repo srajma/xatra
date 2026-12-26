@@ -2986,9 +2986,13 @@
               y += offset[1];
             } else if (capital) {
               // A capital often shares its anchor with a polity name.
-              const other = [-25, 14, -40].find((dy) => fits(x, y + dy, w, fontSize));
-              if (!other) return false;
-              y += other;
+              const other = [-25, 14, -40].map((dy) => [0, dy]);
+              // A great site of the long ages is named beside its own mark if need be.
+              if (e.rank > 3) for (const dx of [14, 22, -14, -22]) other.push(...[-12, -22, -2].map((dy) => [dx + Math.sign(dx) * w / 2, dy]));
+              const offset = other.find(([dx, dy]) => fits(x + dx, y + dy, w, fontSize));
+              if (!offset) return false;
+              x += offset[0];
+              y += offset[1];
             } else {
             if (!area(e) || (fontSize < 16 && !["occupation", "region"].includes(e.status))) return false;
             // Keep a large realm's name on its main extent when a marker

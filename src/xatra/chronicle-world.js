@@ -835,7 +835,7 @@ function createWorld() {
   const towns = () => {
     const f = wide(), least = scale < 12 ? (year < recorded ? 3 : 9) : scale < 20 ? 3 : scale < 42 ? 2 : 1;
     return cities.filter((e) => (e.rank ?? (e.confidence === "high" ? 2 : 1)) >= least && inFrame(e, f))
-      .sort((a, b) => (b.rank || 0) - (a.rank || 0));
+      .sort((a, b) => (b.rank || 0) - (a.rank || 0) || b.period[0] - a.period[0]);
   };
 
   // Every territory that ever covered a point: count the lines crossed on the way east.
