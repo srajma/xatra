@@ -1871,7 +1871,9 @@ higher form a guided tour. The exporter is independent of the Leaflet editor.
 
 For the whole world, set `data["world"]` and pass `lines=` (shared border lines,
 packed as `chronicle-world.js` describes) and `tiles=` (a folder of finer relief
-squares). Territories then share their borders, drawn in a Miller projection with
-less detail the further out the map is. The
+squares). Territories then share their borders, drawn in the equal-area Equal Earth
+projection with less detail the further out the map is. `data["stretch"]` compresses
+long ages before the recorded years into less of the slider, and `glacial=` and
+`shelves=` add the ice sheets and old coasts of those ages. The
 [world example](https://github.com/srajma/xatra-maps/tree/master/maps/world)
-packs them in topology.py.
+packs them in topology.py and glacial.py.
