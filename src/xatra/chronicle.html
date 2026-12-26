@@ -1283,8 +1283,8 @@
     ><button id="home" title="Fit map"></button>
   </div>
   <button id="key" title="Map key">
-    <div id="politicalKey">Control <span></span><div id="courtsKey">Vassal <span style="border-style: dashed"></span></div>Low confidence <span class="low"></span><br />Claim or dispute
-    <span class="dash"></span>@@WORLD_KEY@@</div>
+    <div id="politicalKey"><div class="states">Control <span></span><div id="courtsKey">Vassal <span style="border-style: dashed"></span></div>Low confidence <span class="low"></span><br />Claim or dispute
+    <span class="dash"></span></div>@@WORLD_KEY@@</div>
     <div id="earlyKey" hidden>
       <div id="courtKey">Control <span></span></div>
       <div id="groupKey" hidden></div>
@@ -1296,12 +1296,12 @@
     </div>
     <div id="reachKey" hidden>Wider ascendancy <span style="border:1px dashed var(--sample, #b27933)"></span></div>
     <div id="revenueKey" hidden>Revenue rights <span style="background:repeating-linear-gradient(transparent 0 2px,var(--sample, #995a17) 2px 3px)"></span></div>
-    <div id="sitesKey" hidden>Excavation　<big style="color:var(--site, #146061)">◆</big><br>Literary port　<big style="color:var(--sample, #be5824)">■</big></div>
+    <div id="sitesKey" hidden>Excavation　<big style="color:var(--site, #146061)">◆</big><div class="ports">Literary port　<big style="color:var(--sample, #be5824)">■</big></div></div>
     <div id="riversKey" hidden>Flowing <span class="rflow"></span><br>Seasonal <span class="rseas"></span><br>Dry bed <span class="rdry"></span><br>Vanishing point <span class="rsink"></span></div>
   </button>
   <template id="print-key">
-    <div id="politicalKey"><p><i></i>Control</p><p id="courtsKey"><i class="vassal"></i>Vassal</p
-      ><p><i class="low"></i>Low confidence</p><p><i class="claim"></i>Claim or dispute</p>@@WORLD_KEY_PRINT@@</div>
+    <div id="politicalKey"><div class="states"><p><i></i>Control</p><p id="courtsKey"><i class="vassal"></i>Vassal</p
+      ><p><i class="low"></i>Low confidence</p><p><i class="claim"></i>Claim or dispute</p></div>@@WORLD_KEY_PRINT@@</div>
     <div id="earlyKey" hidden>
       <p id="courtKey"><i></i>Control</p>
       <div id="groupKey" hidden></div>
@@ -1313,7 +1313,7 @@
     </div>
     <p id="reachKey" hidden><i class="reach"></i>Wider ascendancy</p>
     <p id="revenueKey" hidden><i class="revenue"></i>Revenue rights</p>
-    <div id="sitesKey" hidden><p><i class="find"></i>Excavation</p><p><i class="port"></i>Literary port</p></div>
+    <div id="sitesKey" hidden><p><i class="find"></i>Excavation</p><p class="ports"><i class="port"></i>Literary port</p></div>
     <div id="riversKey" hidden><p><i class="rflow"></i>Flowing</p><p><i class="rseas"></i>Seasonal</p><p><i class="rdry"></i>Dry bed</p><p><i class="rsink"></i>Vanishing point</p></div>
   </template>
   <footer>
@@ -1442,7 +1442,7 @@
           end = from;
         }
       }
-      const grain = (y) => stretch.find(([, b]) => y < b)?.[3] || 1;
+      const grainOf = (y) => stretch.find(([, b]) => y < b)?.[3] || 1;
       const million = (n) => Math.round(n / 1e4) / 100 + " million";
       const count = (y) => ((y = Math.abs(y)) < 1e4 ? y : y < 1e6 ? y.toLocaleString("en") : million(y));
       const yearLabel = (y) => count(y) + (y < 0 ? " BCE" : " CE");
@@ -1835,9 +1835,9 @@
           i === 0 ? D.start : i === n - 1 ? D.end : Math.round((D.start + ((D.end - D.start) * i) / (n - 1)) / 100) * 100 || 1);
         if (stretch.length) {
           // The turning points first, then what fits between them.
-          const gap = 9200 / $("scrub").clientWidth;
+          const gap = 7300 / $("scrub").clientWidth;
           years = [];
-          for (const y of [D.start, D.end, recorded, -5e4, 1, -3e5, 1000, -12000, -1e6, -7000, -1500, 1500, -13e4, 500, -500, -2500, 1800, -2e6, -25000, -2000, -1000])
+          for (const y of [D.start, D.end, recorded, -5e4, -9000, 1, 1000, -1500, -2e6, -5e5, -2e5, -2e4, -6000, 1500, 500, -500, -2500, 1800, -2000, -1000])
             if (years.every((z) => Math.abs(place(z) - place(y)) > gap)) years.push(y);
         }
         $("ticks").innerHTML = years.map((y) =>
@@ -3044,6 +3044,8 @@
         // Composed empires need a label over the centre of their holdings.
         // Snap the weighted centre to an actual member, never to an empty gap.
         const imperial = layers["Group vassals by overlord"] && scale < 34;
+        // The great sites of the long ages are named before their peoples.
+        if (year < recorded) for (const e of towns) if (e.rank > 3) label(e, e.name, 12, true);
         if (world && layers.Names) world.letter(label, [labelLeft, labelTop, width, labelBottom], seen, true);
         if (layers.Names && imperial) {
           const groups = new Map();
@@ -3131,7 +3133,7 @@
             )
               label(e, e.name.split(" (")[0], 12, true);
         for (const e of towns)
-          if (scale > 13 || (!world && e.confidence === "high")) label(e, e.name, 11, true);
+          if (scale > 13 || year < recorded || (!world && e.confidence === "high")) label(e, e.name, 11, true);
         geoLabels(c, fits, labelLeft);
         c.letterSpacing = "0px";
       }
@@ -3803,6 +3805,10 @@
         ).join("<br>");
         for (const row of $("key").querySelectorAll("[data-way]"))
           row.hidden = !areas.some(x => x.status === "people" && (x.life || "farmers") === row.dataset.way);
+        if (world) {
+          for (const el of $("key").querySelectorAll(".states")) el.hidden = !areas.some(x => x.status !== "people");
+          for (const el of $("key").querySelectorAll(".ports")) el.hidden = !sites.some(x => x.symbol === "Literary port");
+        }
         $("reachKey").hidden = !areas.some((x) => !x.members && x.status === "ascendancy");
         $("revenueKey").hidden = !areas.some((x) => x.status === "revenue");
         $("settingKey").hidden = !areas.some(x => x.setting && !x.culture && !x.reach && x.status === "region");
@@ -4261,7 +4267,7 @@
           if (old) {
             y = Number(old[1].replaceAll(",", "")) * (old[2] ? 1e6 : old[3] ? 1e3 : 1);
             y = Math.round(/a$|ago|bp/.test(old.slice(2).join(" ").trim()) ? 1950 - y : -y);
-            if (y < recorded) y = Math.round(y / grain(y)) * grain(y);
+            if (y < recorded) y = Math.round(y / grainOf(y)) * grainOf(y);
           }
           if (y && y >= D.start && y <= D.end)
             html =
@@ -5163,7 +5169,7 @@
           e.preventDefault();
           pause();
           const dir = e.key === "ArrowRight" ? 1 : -1;
-          showYear(year + dir * grain(dir < 0 ? year - 1 : year) || dir);
+          showYear(year + dir * grainOf(dir < 0 ? year - 1 : year) || dir);
         }
       };
       const reliefKey = $("key").innerHTML;

@@ -242,9 +242,9 @@ function createWorld() {
   const sideA = new Int32Array(lineCount).fill(-1), sideB = new Int32Array(lineCount).fill(-1);
   const folk = (x) => x.status === "people";
   // Peoples and cultures are a breath of colour, so that states stand out: farmers and herders a shade
-  // darker than those who lived by hunting and gathering (x.life).
+  // darker than those who lived by hunting and gathering (x.life), and darkest while there are no states yet.
   const ways = { archaic: "Other humans", foragers: "Foragers" };
-  const shade = (x) => ({ archaic: 0.14, foragers: 0.1 })[x.life] ?? 0.19;
+  const shade = (x) => ({ archaic: 0.17, foragers: 0.12 })[x.life] ?? 0.2 + 0.12 * clamp((-2000 - year) / 1500, 0, 1);
   // Peoples and cultures are named small, so that states stand out.
   const folkSize = (span) => clamp(Math.round(9 + span * 0.011), 11, 13);
   const realm = (x) => (layers["Group vassals by overlord"] && !folk(x) ? head(x) : x.id);
@@ -281,7 +281,7 @@ function createWorld() {
         const kind = part(a, b);
         if (kind) set[kind].push(l);
       } else if (flags[l] === 1) set.coast.push(l);
-      else if (flags[l] !== 3 && !a.beneath) lines.outer.push(l);
+      else if (flags[l] !== 3 && !a.beneath) (folk(a) ? lines.folk : lines.outer).push(l);
       sideA[l] = sideB[l] = -1;
     }
     for (const f of fills.values()) {
@@ -495,7 +495,8 @@ function createWorld() {
     if (!now) return;
     const p = traced(ages.ices, now[2]);
     c.save();
-    c.globalAlpha = 1;
+    // What ice is left when the seas have risen fades from the map: it is part of the relief from then on.
+    c.globalAlpha = clamp((recorded - year) / 2200, 0, 1);
     c.fillStyle = atlasTheme.print ? (atlasTheme.dark ? "#c9d6dfd9" : "#fbfdfeec") : themed("#f7fbfcea", "#c7d9e4d9");
     c.fill(p, "evenodd");
     c.lineWidth = 900 / scale;
@@ -781,7 +782,7 @@ function createWorld() {
       const people = folk(g.x);
       const span = Math.sqrt(0.75 * g.mass + 0.25 * g.all) * scale * (g.x.prominent ? 1.6 : 1) * (people ? 0.55 : 1);
       return { ...g, people, span: g.x.isle && scale > 30 ? Math.max(span, 16) : span };
-    }).filter((g) => g.x.id === selected || (g.span > (g.people ? 26 : 15) && (g.inner.length || onView(g.x))));
+    }).filter((g) => g.x.id === selected || (g.span > (!g.people ? 15 : year < recorded ? 11 : 26) && (g.inner.length || onView(g.x))));
     order.sort((a, b) => (b.x.id === selected) - (a.x.id === selected) || b.span - a.span);
     for (const { id, x, people, span, all, inner } of order) {
       if (done.has(id) || (great && (people || span < (whole ? 44 : 110)))) continue;
@@ -833,7 +834,8 @@ function createWorld() {
   });
   const towns = () => {
     const f = wide(), least = scale < 12 ? (year < recorded ? 3 : 9) : scale < 20 ? 3 : scale < 42 ? 2 : 1;
-    return cities.filter((e) => (e.rank ?? (e.confidence === "high" ? 2 : 1)) >= least && inFrame(e, f));
+    return cities.filter((e) => (e.rank ?? (e.confidence === "high" ? 2 : 1)) >= least && inFrame(e, f))
+      .sort((a, b) => (b.rank || 0) - (a.rank || 0));
   };
 
   // Every territory that ever covered a point: count the lines crossed on the way east.

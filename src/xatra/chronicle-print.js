@@ -807,6 +807,8 @@ function createPrintRenderer() {
     // Composed empires need a label over the centre of their holdings.
     // Snap the weighted centre to an actual member, never to an empty gap.
     const imperial = layers["Group vassals by overlord"] && scale < 34;
+    // The great sites of the long ages are named before their peoples.
+    if (year < recorded) for (const e of towns) if (e.rank > 3) label(e, e.name, 12, true);
     if (world && layers.Names) world.letter(label, [labelLeft, labelTop, width, labelBottom], seen, true);
     if (layers.Names && imperial) {
       const groups = new Map();
@@ -893,7 +895,7 @@ function createPrintRenderer() {
         )
           label(e, e.name.split(" (")[0], 12, true);
     for (const e of towns)
-      if (scale > 13 || (!world && e.confidence === "high")) label(e, e.name, 11, true);
+      if (scale > 13 || year < recorded || (!world && e.confidence === "high")) label(e, e.name, 11, true);
     geoLabels(c, fits, labelLeft);
     c.letterSpacing = "0px";
   }

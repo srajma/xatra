@@ -95,6 +95,7 @@ def test_world_atlas_files(tmp_path):
     chronicle.export(
         data, {"a": "Essay"}, plate, output, split=True,
         dark_relief=plate, print_relief=plate, lines=b"XWA1", tiles=squares,
+        glacial=plate, shelves={"day": plate, "night": plate, "print": plate},
     )
     assert data == {"title": "World", "world": True, "regions": []}
     text = output.read_text()
