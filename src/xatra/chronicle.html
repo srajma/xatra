@@ -472,7 +472,7 @@
       background: #e0b471bd;
       border: 1px solid var(--sample, #95582a);
     }
-    #key [data-way] span { opacity: 0.4 }
+    #key [data-way] span { opacity: 0.85 }
     #key [data-way="foragers"] span { opacity: 0.22 }
     #key [data-way="archaic"] span { opacity: 0.35; background: #9a948abd }
     #key span.dash {
@@ -3808,7 +3808,7 @@
           ';background:color-mix(in srgb,' + color(x.id) + ' 32%,transparent)"></span>'
         ).join("<br>");
         for (const row of $("key").querySelectorAll("[data-way]"))
-          row.hidden = !areas.some(x => x.status === "people" && (x.life || "farmers") === row.dataset.way);
+          row.hidden = !world.lived(row.dataset.way);
         if (world) {
           for (const el of $("key").querySelectorAll(".states")) el.hidden = !areas.some(x => x.status !== "people");
           for (const el of $("key").querySelectorAll(".ports")) el.hidden = !sites.some(x => x.symbol === "Literary port");

@@ -241,10 +241,17 @@ function createWorld() {
   // -- one year's picture: fills by colour, border lines by what they part
   const sideA = new Int32Array(lineCount).fill(-1), sideB = new Int32Array(lineCount).fill(-1);
   const folk = (x) => x.status === "people";
-  // Peoples and cultures are a breath of colour, so that states stand out: farmers and herders a shade
-  // darker than those who lived by hunting and gathering (x.life), and darkest while there are no states yet.
+  // Peoples and cultures are a breath of colour, so that states stand out: farmers and herders darker than
+  // those who lived by hunting and gathering (x.life).
   const ways = { archaic: "Other humans", foragers: "Foragers" };
-  const shade = (x) => ({ archaic: 0.17, foragers: 0.12 })[x.life] ?? 0.2 + 0.12 * clamp((-2000 - year) / 1500, 0, 1);
+  // How strongly farmland stands out, 0 to 1: fully while it is new, so that its first patches can be seen on
+  // the whole world, and no longer once there are states. Less where it is argued over.
+  const tilled = (x) => (x.life ? 0 : clamp((recorded - year) / 3700, 0, 1) * (grade(x) === "low" ? 0.4 : 1));
+  // A patch of a few pixels needs more contrast than a country to be seen at all.
+  const small = (x) => clamp(1 - (area(x) * scale * scale) / 1200, 0, 1);
+  const shade = (x) => ({ archaic: 0.17, foragers: 0.12 })[x.life] ?? 0.2 + 0.12 * clamp((-2000 - year) / 1500, 0, 1) + tilled(x) * (0.24 + 0.34 * small(x));
+  // Is any land of this way of life large enough to see here, for the key?
+  const lived = (way) => areas.some((x) => folk(x) && (x.life || "farmers") === way && area(x) * scale * scale > 40 && onView(x));
   // Peoples and cultures are named small, so that states stand out.
   const folkSize = (span) => clamp(Math.round(9 + span * 0.011), 11, 13);
   const realm = (x) => (layers["Group vassals by overlord"] && !folk(x) ? head(x) : x.id);
@@ -257,7 +264,7 @@ function createWorld() {
     const fills = new Map();
     list.forEach((x, k) => {
       const dim = traceId && head(x) !== traceId;
-      const look = [realmColor(x), dim ? "dim" : folk(x) ? "people" + x.life : grade(x), x.beneath || 0, polled.has(x.id)].join();
+      const look = [realmColor(x), dim ? "dim" : folk(x) ? "people" + x.life + (grade(x) === "low") : grade(x), x.beneath || 0, polled.has(x.id)].join();
       if (!fills.has(look)) fills.set(look, { x, dim, beneath: x.beneath, seated: polled.has(x.id), parts: [] });
       fills.get(look).parts.push(x);
       for (const l of outline[x.shape - first]) {
@@ -780,14 +787,14 @@ function createWorld() {
     }
     const order = [...realms.values()].map((g) => {
       const people = folk(g.x);
-      const span = Math.sqrt(0.75 * g.mass + 0.25 * g.all) * scale * (g.x.prominent ? 1.6 : 1) * (people ? 0.55 : 1);
+      const span = Math.sqrt(0.75 * g.mass + 0.25 * g.all) * scale * (g.x.prominent ? 1.6 : 1) * (people ? 0.55 * (1 + 2 * tilled(g.x)) : 1);
       return { ...g, people, span: g.x.isle && scale > 30 ? Math.max(span, 16) : span };
     }).filter((g) => g.x.id === selected || (g.span > (!g.people ? 15 : year < recorded ? 11 : 26) && (g.inner.length || onView(g.x))));
     order.sort((a, b) => (b.x.id === selected) - (a.x.id === selected) || b.span - a.span);
     for (const { id, x, people, span, all, inner } of order) {
       if (done.has(id) || (great && (people || span < (whole ? 44 : 110)))) continue;
       if ((outlined.get(id) || 0) > all && scale < 24) continue;
-      const size = people ? folkSize(span / 0.55) : clamp(Math.round(9.5 + span * 0.052), 11, 28);
+      const size = people ? folkSize(span / 0.55 / (1 + 2 * tilled(x))) : clamp(Math.round(9.5 + span * 0.052), 11, 28);
       const name = (x.id === id ? x.name : called(id) || x.name).split(" (")[0], text = size >= 18 ? name.toUpperCase() : name;
       // A realm of many parts is named on the one nearest its middle.
       let anchors = [x];
@@ -800,7 +807,7 @@ function createWorld() {
         const [u, v] = point(pos(x));
         anchors = [14, -14].map((j) => ({ pos: placeAt(u, v + j), shape: x.shape })).concat(x);
       }
-      if (whole && !people && span > 20) {
+      if (whole && (!people || tilled(x) > 0.5) && span > 20) {
         // Among crowded marks a small realm's name may stand a little off its middle.
         const [u, v] = point(pos(anchors[0]));
         for (const [i, j] of [[0, -13], [0, 13], [0, -22], [0, 22], [-24, 0], [24, 0]]) anchors.push({ pos: placeAt(u + i, v + j), shape: x.shape });
@@ -939,7 +946,7 @@ function createWorld() {
     covering, near, rank, find, visit, limits, rest, gloss, layout, middle, folkInk,
     // Outlined land, whose names follow the India Atlas's own rules.
     outlined: () => areas.filter((x) => !arc(x) && (!area(x) || (!far() && onView(x)))),
-    seas, shore, glaciers, printTides, ashore, ways, shade,
+    seas, shore, glaciers, printTides, ashore, ways, shade, tilled, lived,
     inFrame: (x) => inFrame(x),
     get place() { return place; },
     get opening() { return zoom === 1 && year === D.year; },

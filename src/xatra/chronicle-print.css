@@ -465,7 +465,7 @@
       background: #eec68c;
       border: 1px solid #a5713a;
     }
-    #key [data-way] i { opacity: 0.45 }
+    #key [data-way] i { opacity: 0.9 }
     #key [data-way="foragers"] i { opacity: 0.24 }
     #key [data-way="archaic"] i { opacity: 0.38; background: #b5afa6 }
     #key .vassal {

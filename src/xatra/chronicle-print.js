@@ -189,7 +189,7 @@ function createPrintRenderer() {
       : areas;
     world?.printTides(c, (g, x) => {
       const t = tone(realmColor(x));
-      g.globalAlpha = x.life ? 0.5 : 0.42;
+      g.globalAlpha = x.life ? 0.5 : 0.42 + 0.5 * world.tilled(x);
       g.fillStyle = x.life ? t.ghost : t.faint;
     });
     let under = !!world;
@@ -242,7 +242,7 @@ function createPrintRenderer() {
         c.fill(p, "evenodd");
         c.fillStyle = wash;
       }
-      c.globalAlpha = people ? (x.life ? 0.5 : 0.42) : x.status === "ascendancy" ? 0.78 : disputed ? 0.2 : 1;
+      c.globalAlpha = people ? (x.life ? 0.5 : 0.42 + 0.5 * (world?.tilled(x) || 0)) : x.status === "ascendancy" ? 0.78 : disputed ? 0.2 : 1;
       c.fill(p, "evenodd");
       c.globalAlpha = 1;
       const dotted = x.status === "ascendancy" ||
