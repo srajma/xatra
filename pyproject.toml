@@ -17,6 +17,11 @@ dependencies = [
     "orjson>=3.10.0",
 ]
 
+[project.urls]
+Homepage = "https://xatra.indike.org/"
+Editor = "https://old.xatra.indike.org/"
+Repository = "https://github.com/srajma/xatra"
+
 [project.scripts]
 xatra-install-data = "xatra.data_installer:main"
 xatra-simplify-data = "xatra.simplify_data:main"
