@@ -5,9 +5,17 @@ import gzip
 import hashlib
 import html
 import json
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).parent
+# Preload the plates of the reader's theme, chosen as in chronicle-theme.js.
+PLATE_HINT = """try {
+  const [day, night, print, detail] = @@PLATES@@;
+  for (const href of print && localStorage.getItem("xatra-style") === "print" ? [print, detail]
+    : [night && localStorage.getItem("xatra-theme") === "dark" ? night : day])
+    if (href) document.head.append(Object.assign(document.createElement("link"), { rel: "preload", as: "image", href }));
+} catch {}"""
 
 
 def encode(data):
@@ -22,7 +30,13 @@ def pack(obj):
 def export(data, articles, relief, output, *, split=False, terms=None,
            template=None, dark_relief=None, print_relief=None, detail=None, music=None,
            lines=None, tiles=None, glacial=None, shelves=None):
-    """Write one offline HTML, or defer article download with split=True.
+    """Write one offline HTML, or a small page beside its files with split=True.
+
+    split=True writes the map data, relief plates, articles, soundtracks and
+    other archives as files with content-hashed names next to the page, which
+    names each of them in plain text. The page stays under half a megabyte, so
+    search engines read it whole, and starts fetching the first map's files
+    from its head.
 
     A custom template string may use the same @@ placeholders for static atlases.
     Templates with @@THEME@@ include the atlas theme script. Pass a matching
@@ -74,11 +88,7 @@ def export(data, articles, relief, output, *, split=False, terms=None,
     if data.get("seats") is not None:
         data = dict(data)
         blob = pack(data.pop("seats"))
-        if split:
-            data["seats"] = f"seats-{hashlib.sha256(blob).hexdigest()[:16]}.bin"
-            (output.parent / data["seats"]).write_bytes(blob)
-        else:
-            data["seats"] = "data:application/octet-stream;base64," + encode(blob)
+        data["seats"] = store("seats.bin", blob, "application/octet-stream")
     files = {}
     if data.get("polls"):
         # The seats of other parliaments: one file a country, fetched as it comes into view.
@@ -87,11 +97,12 @@ def export(data, articles, relief, output, *, split=False, terms=None,
             {**{k: v for k, v in book.items() if k != "data"}, "url": store(f"polls-{book['id']}.bin", pack(book["data"]), "application/octet-stream")}
             for book in data.pop("polls")
         ]
+    if (split or lines is not None) and isinstance(data.get("seats"), str) and (template is None or "@@FILES@@" in template):
+        data = dict(data)
+        files["seats"] = data.pop("seats")
     if lines is not None:
         # A world is large. Keep its parts out of the page, named in plain text.
         files["lines"] = store("lines.bin", gzip.compress(lines, compresslevel=9, mtime=0), "application/octet-stream")
-        if isinstance(data.get("seats"), str):
-            files["seats"] = data.pop("seats")
         if tiles and split:
             files["tiles"] = {
                 style: {
@@ -131,19 +142,22 @@ def export(data, articles, relief, output, *, split=False, terms=None,
     ways = [("archaic", "Other humans"), ("foragers", "Foragers"), ("farmers", "Farmers and herders" if data.get("stretch") else "People")]
     template = template.replace("@@WORLD_KEY@@", "".join(f'<div data-way="{way}">{name} <span></span></div>' for way, name in ways) if people else "")
     template = template.replace("@@WORLD_KEY_PRINT@@", "".join(f'<p data-way="{way}"><i></i>{name}</p>' for way, name in ways) if people else "")
+    data_url = store("data.bin", pack(data), "application/octet-stream")
+    plates = []
     if "@@THEME@@" in template:
         theme = (ROOT / "chronicle-theme.js").read_text()
-        def webp(path):
-            if path and split and lines is not None:
-                return store("relief.webp", Path(path).read_bytes(), "image/webp")
-            return "data:image/webp;base64," + encode(Path(path).read_bytes()) if path else ""
-
-        if lines is not None:
-            theme = theme.replace("data:image/webp;base64,@@RELIEF@@", webp(relief))
-
-        night = webp(dark_relief)
-        theme = theme.replace("@@PRINT@@", webp(print_relief)).replace("@@DETAIL@@", webp(detail))
-        template = template.replace("@@THEME@@", theme.replace("@@NIGHT@@", night))
+        plates = [store("relief.webp", Path(path).read_bytes(), "image/webp") if path else ""
+                  for path in (relief, dark_relief, print_relief, detail)]
+        for mark, url in zip(("data:image/webp;base64,@@RELIEF@@", "@@NIGHT@@", "@@PRINT@@", "@@DETAIL@@"), plates):
+            theme = theme.replace(mark, url)
+        template = template.replace("@@THEME@@", theme)
+    if split:
+        # Fetch the first map's files while the rest of the page is still arriving.
+        hints = "".join(f'<link rel="preload" href="{url}" as="fetch" crossorigin />\n'
+                        for url in (data_url, files.get("lines")) if url)
+        if plates:
+            hints += "<script>" + PLATE_HINT.replace("@@PLATES@@", json.dumps(plates)) + "</script>\n"
+        template = re.sub(r'<meta name="viewport"[^>]*>\n?', lambda m: m[0] + hints, template, count=1)
     result = (
         template.replace("@@TITLE@@", html.escape(data["title"]))
         .replace(
@@ -154,8 +168,7 @@ def export(data, articles, relief, output, *, split=False, terms=None,
         )
         .replace("@@LICENSE@@", (ROOT / "Lora-OFL.txt").read_text())
         .replace("@@RELIEF@@", encode(Path(relief).read_bytes()))
-        .replace("data:application/octet-stream;base64,@@DATA@@", store("data.bin", pack(data), "application/octet-stream")
-                 if lines is not None else "data:application/octet-stream;base64," + encode(pack(data)))
+        .replace("data:application/octet-stream;base64,@@DATA@@", data_url)
         .replace("@@FILES@@", json.dumps(files, separators=(",", ":")))
         .replace("@@ARTICLES@@", archive_url)
         .replace("@@TERMS@@", terms_url)

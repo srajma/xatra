@@ -1844,8 +1844,10 @@ The timing chart shows:
 
 `xatra.chronicle.export(data, articles, relief, output, split=False)` writes a
 portable interactive canvas atlas for a large, trusted chronology. Set
-`split=True` on a website to load the compressed article archive on demand.
-Serve the resulting HTML and binary together. Use a modern browser with
+`split=True` on a website: the page then holds only its text, styles and player
+(under 0.5 MB, so search engines read it whole), and the map data, relief plates,
+articles and soundtracks are files with content-hashed names beside it, safe to
+cache for good. Serve the resulting HTML and its files together. Use a modern browser with
 DecompressionStream. The [India example](https://github.com/srajma/xatra-maps/tree/master/maps/india)
 includes the Xatra territory compiler, data schema in build.py and browser checks.
 
