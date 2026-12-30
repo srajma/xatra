@@ -46,9 +46,36 @@ def test_chronicle_export(tmp_path):
         assert "@@" not in text
         assert "A &amp; B" in text
         if split:
-            (path,) = tmp_path.glob("*.bin")
+            (path,) = tmp_path.glob("articles-*.bin")
             assert path.name in text
             assert json.loads(gzip.decompress(path.read_bytes())) == articles
+
+
+def test_split_page_stays_small(tmp_path):
+    """Search engines read the first 2 MB of a page: data and plates go beside it, whatever the template."""
+    plates = {}
+    for name in ("relief", "dark_relief", "print_relief", "detail"):
+        plates[name] = tmp_path / f"{name}.webp"
+        plates[name].write_bytes(name.encode() * 200_000)
+    relief = plates.pop("relief")
+    data = {"title": "Atlas", "regions": [str(i) for i in range(300_000)], "seats": {"elections": []}}
+    custom = """<html><meta name="viewport" content="width=device-width" /><title>@@TITLE@@</title>
+<script>const dataURL="data:application/octet-stream;base64,@@DATA@@", articlesURL="@@ARTICLES@@";
+@@THEME@@</script></html>"""
+    for name, template in (("chronicle", None), ("custom", custom)):
+        output = tmp_path / name / "index.html"
+        chronicle.export(data, {}, relief, output, split=True, template=template, **plates)
+        text = output.read_text()
+        assert len(text.encode()) < 600_000 and "@@" not in text
+        assert "data:application/octet-stream" not in text and "data:image/webp" not in text
+        files = {f.name for f in output.parent.iterdir()} - {"index.html"}
+        assert len([f for f in files if f.startswith("relief-")]) == 4
+        (packed,) = output.parent.glob("data-*.bin")
+        apart = json.loads(gzip.decompress(packed.read_bytes()))
+        assert all(f'"{f}"' in text or f == apart.get("seats") for f in files)
+        assert ("seats" in apart) == (template is not None)  # a template without @@FILES@@ finds them in the data
+        assert f'<link rel="preload" href="{packed.name}" as="fetch" crossorigin />' in text
+        assert text.index('rel="preload"') < text.index("<title>")
 
 
 def test_embedded_map_styles(tmp_path):

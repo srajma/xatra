@@ -1403,7 +1403,7 @@
     }
     @@THEME@@
     @@MUSIC_JS@@
-    // The parts of a world atlas: border lines, finer relief, seats.
+    // Parts kept out of the data: seats and, for a world atlas, border lines and finer relief.
     const files = @@FILES@@;
     Promise.all([
       unpack("data:application/octet-stream;base64,@@DATA@@"),
@@ -1412,7 +1412,7 @@
       document.fonts.load("500 16px Lora", "Aśoka"),
     ])
       .then(async ([data, lines]) => {
-        if (lines) Object.assign(data, files, { lines });
+        Object.assign(data, files, lines && { lines });
         // Exports must never race the first modern frame against a lazy fetch.
         if (window.xatraRender && typeof data.seats === "string")
           data.seats = await unpack(data.seats);
