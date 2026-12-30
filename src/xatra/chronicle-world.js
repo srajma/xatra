@@ -689,7 +689,9 @@ function createWorld() {
   // Events worth naming at this zoom, nearest in time first.
   function events() {
     const rank = place === "world" ? (year < recorded ? 3 : 4) : scale < 14 ? 3 : scale < 30 ? 2 : 1;
-    const wanted = (e) => (!e.approx || early) &&
+    // Of an event told twice, once with an approximate date, each view names its own.
+    const away = (e) => e.view && e.view !== (early ? "early" : "late");
+    const wanted = (e) => (!e.approx || early) && !away(e) &&
       (e.rank >= rank && (place === "world" || !e.pos ? place === "world" || e.region === place : inFrame(e)));
     let i = timeline.findIndex((e) => e.year >= year), j;
     if (i < 0) i = timeline.length;
@@ -698,7 +700,7 @@ function createWorld() {
     // Both neighbours in time and a page of others.
     for (let n = 0; i > 0 && n < 40; ) if (wanted(timeline[--i])) found.push(timeline[i]), n++;
     for (let n = 0; j < timeline.length && n < 60; j++)
-      if (wanted(timeline[j]) || (timeline[j].year === year && timeline[j].rank >= rank - 1 && timeline[j].pos && inFrame(timeline[j])))
+      if (wanted(timeline[j]) || (timeline[j].year === year && !away(timeline[j]) && timeline[j].rank >= rank - 1 && timeline[j].pos && inFrame(timeline[j])))
         found.push(timeline[j]), n++;
     return found.sort((a, b) => Math.abs(a.year - year) - Math.abs(b.year - year) || b.rank - a.rank);
   }
