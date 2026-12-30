@@ -1,6 +1,6 @@
 # Xatra: The Matplotlib of Maps
 
-Xatra is the matplotlib of maps. You can create historical maps (static or dynamic, i.e. with a time slider), data maps, maps of administrative regions, whatever. Example maps produced with `xatra` can be seen [here](https://srajma.github.io/maps/).
+Xatra is the matplotlib of maps. You can create historical maps (static or dynamic, i.e. with a time slider), data maps, maps of administrative regions, whatever. Live historical atlases built with `xatra` can be explored at [xatra.indike.org](https://xatra.indike.org/) (see also older examples [here](https://srajma.github.io/maps/)).
 
 ![](examples/nations_indosphere.png)
 
@@ -32,7 +32,7 @@ This installs `xatra`, then downloads GADM administrative boundaries, Natural Ea
 
 ## Releasing
 
-Bump `version` in `pyproject.toml` and merge to `master`: the *Publish to PyPI* workflow tests, builds, publishes and tags the release, and xatra-gui (indike.org/xatra) picks it up and redeploys on its own.
+Bump `version` in `pyproject.toml` and merge to `master`: the *Publish to PyPI* workflow tests, builds, publishes and tags the release, and xatra-gui ([old.xatra.indike.org](https://old.xatra.indike.org/)) picks it up and redeploys on its own.
 
 ## Example: Historical map
 
