@@ -4257,7 +4257,7 @@
         ...D.events,
         ...(D.routes || []),
         ...(D.cities || []),
-      ].map((x) => [normalize(x.name + " " + (D.aliases?.[x.id] || "")), x]);
+      ].map((x) => [normalize(x.name + " " + (x.aka || "") + " " + (D.aliases?.[x.id] || "")), x]);
       const indexOfEntry = new Map(searchIndex.map(([, x], i) => [x, i]));
       function results(input) {
         const q = normalize(input.trim()),
