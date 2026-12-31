@@ -4398,6 +4398,10 @@
           };
           matches.sort((a, b) => priority(a) - priority(b));
         }
+        else if (!world && q) {
+          const whole = new Set(matches.filter(([, x]) => x.name && normalize(x.name).split(" (")[0] === q));
+          matches.sort((a, b) => whole.has(b) - whole.has(a));
+        }
         if (world && q) world.rank(matches, q);
         for (const [name, x] of matches) {
           const key = world && x.status ? x.id : [x.id, name, x.year || x.period[0]].join("/");
