@@ -2790,6 +2790,13 @@
         return x > -60 && x < width + 60 && y > -30 && y < height + 30;
       };
       const outstanding = (list) => list.filter((e) => revealed(e) && inWindow(e));
+      // The key explains only the marks that are out at this zoom.
+      function explain(towns, shrines) {
+        const signs = new Set(shrines.map((x) => ruined(x) ? "lost" : x.type));
+        $("buddingKey").hidden = !towns.some(budding);
+        $("monumentsKey").hidden = !signs.size;
+        for (const el of $("monumentsKey").children) el.hidden = !signs.has(el.dataset.sign);
+      }
       let moving = 0, printMap;
       @@PRINT_JS@@
       @@WORLD_JS@@
@@ -2942,6 +2949,7 @@
           shrines = outstanding(monuments),
           courts = world ? world.capitals() : seats,
           lettered = world ? world.outlined() : areas;
+        explain(towns, shrines);
         for (const e of [...shrines].reverse()) sign(c, e, themed("#fffbefd9", "#102a37d9"));
         for (const e of towns) {
           if (materialMap && e.material) occupied.push([...point(pos(e)), 9, 9]);
@@ -3913,9 +3921,6 @@
         $("cultureKey").hidden = !areas.some(x => x.culture);
         $("findKey").hidden = !sites.some(x => x.material);
         $("sitesKey").hidden = early || !sites.some((x) => x.symbol === "Literary port" || x.symbol === "Archaeological site");
-        $("buddingKey").hidden = !cities.some(budding);
-        for (const el of $("monumentsKey").children) el.hidden = !monuments.some((x) => (ruined(x) ? "lost" : x.type) === el.dataset.sign);
-        $("monumentsKey").hidden = !monuments.length;
         $("riversKey").hidden = !layers.Rivers || !(D.rivers || []).some((x) => x.phases?.length);
         $("chapter").textContent = far ? view[0] : baseTitle;
         if (landmark) {
