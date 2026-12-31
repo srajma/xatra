@@ -896,6 +896,8 @@ function createPrintRenderer() {
           seen.add(e.id);
       }
     if (world && layers.Names) world.letter(label, [labelLeft, labelTop, width, labelBottom], seen);
+    // What was destroyed is what a viewer should notice first.
+    for (const e of shrines) if (ruined(e)) label(e, e.name, 11, true);
     if (layers.Capitals)
       for (const e of courts)
         if (
@@ -906,7 +908,7 @@ function createPrintRenderer() {
           label(e, e.name.split(" (")[0], 12, true);
     for (const e of towns)
       if (e.tier || scale > 13 || year < recorded || (!world && e.confidence === "high")) label(e, e.name, e.tier > 4 ? 12 : 11, true);
-    for (const e of shrines) label(e, e.name, 11, true);
+    for (const e of shrines) if (!ruined(e)) label(e, e.name, 11, true);
     geoLabels(c, fits, labelLeft);
     c.letterSpacing = "0px";
   }

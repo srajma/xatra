@@ -504,7 +504,7 @@
       border: 1.5px solid #b5451d;
     }
     #monumentsKey { display: flex; justify-content: flex-end; gap: 7px; padding: 3px 0 1px }
-    #monumentsKey canvas { width: 14px; height: 14px }
+    #monumentsKey canvas { position: static; width: 14px; height: 14px }
     #key [hidden] { display: none }
     .dark #key span.rflow { border-top-color: #6ebee4; }
     .dark #key span.rseas { border-top-color: #5faed4; }
@@ -1286,7 +1286,7 @@
     ><button id="home" title="Fit map"></button>
   </div>
   <button id="key" title="Map key">
-    <div id="politicalKey"><div class="states">Control <span></span><div id="courtsKey">Vassal <span style="border-style: dashed"></span></div>Low confidence <span class="low"></span><br />Claim or dispute
+    <div id="politicalKey"><div class="states">Control <span></span><br><div id="courtsKey">Vassal <span style="border-style: dashed"></span></div>Low confidence <span class="low"></span><br />Claim or dispute
     <span class="dash"></span></div>@@WORLD_KEY@@</div>
     <div id="earlyKey" hidden>
       <div id="courtKey">Control <span></span></div>
@@ -1559,7 +1559,7 @@
       };
       // A listed city or monument has a tier, from 5 for the greatest down to 1. It shows once the map is
       // drawn at this many pixels a degree, so that more come out as one zooms in.
-      const TIERS = { Cities: [0, 80, 48, 30, 15, D.world ? 9 : 0], Monuments: [0, 92, 58, 36, 20, D.world ? 12 : 0] };
+      const TIERS = { Cities: [0, 80, 48, 30, 15, D.world ? 9 : 0], Monuments: [0, 92, 60, 40, 28, D.world ? 14 : 0] };
       const revealed = (e) => !e.tier || e.id === selected || scale >= TIERS[e.kind][e.tier];
       const listed = (e) => e.kind === "Cities" || e.kind === "Monuments";
       // Before the year it counts as a city from, a place is a settlement known from digs.
@@ -1819,9 +1819,10 @@
         if (x.proposed) return "Proposed campaign · " + grade(x) + " confidence";
         if (x.kind && x.tier) {
           const what = MONUMENTS[x.type] || x.material || (x.symbol === "Fort" ? "Fort" : "City");
-          return ruined(x) ? what + " · destroyed in " + yearLabel(x.period[1])
+          return ruined(x) ? what + " · destroyed " + yearLabel(x.period[1]) + (x.lost === "destroyed" ? "" : " · " + x.lost)
             : budding(x) ? "Settlement known from digs · city from " + yearLabel(x.full)
-            : what + " · " + range(x.full > x.period[0] ? { period: [x.full, x.period[1]] } : x);
+            : what + " · " + (x.period[1] > D.end ? "since " + yearLabel(Math.max(x.full ?? -1e9, x.period[0]))
+              : range(x.full > x.period[0] ? { period: [x.full, x.period[1]] } : x));
         }
         if (x.kind && x.material) return x.material + " · " + range(x);
         if (x.kind) return (x.symbol || x.kind) + " · " + x.confidence + " confidence";
@@ -3216,6 +3217,8 @@
               seen.add(e.id);
           }
         if (world && layers.Names) world.letter(label, [labelLeft, labelTop, width, labelBottom], seen);
+        // What was destroyed is what a viewer should notice first.
+        for (const e of shrines) if (ruined(e)) label(e, e.name, 11, true);
         if (layers.Capitals)
           for (const e of courts)
             if (
@@ -3226,7 +3229,7 @@
               label(e, e.name.split(" (")[0], 12, true);
         for (const e of towns)
           if (e.tier || scale > 13 || year < recorded || (!world && e.confidence === "high")) label(e, e.name, e.tier > 4 ? 12 : 11, true);
-        for (const e of shrines) label(e, e.name, 11, true);
+        for (const e of shrines) if (!ruined(e)) label(e, e.name, 11, true);
         geoLabels(c, fits, labelLeft);
         c.letterSpacing = "0px";
       }
