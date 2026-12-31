@@ -4388,7 +4388,8 @@
             const earlyMatch = (x.year ?? x.period[0]) < cutoff;
             const word = name.startsWith(q) || name.includes(" " + q);
             if (!earlyMatch) return 4;
-            return (word ? 0 : 2) + (x.period && active(x) ? 0 : 1);
+            // A people or a realm goes before a town that shares the name.
+            return (word ? 0 : 2) + (x.period && active(x) ? 0 : 1) + (x.tier ? 0.5 : 0);
           };
           matches.sort((a, b) => priority(a) - priority(b));
         }
