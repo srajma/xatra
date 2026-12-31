@@ -4330,7 +4330,16 @@
       // Build the full-text index only on demand. Keep the initial map payload
       // independent of the length of the accompanying essays.
       let evidenceSections;
-      let compOrigin = "all";
+      // The kinds of companion.polities and companion.parties, by index.
+      const identities = [
+        ["Native", "Of India, with a religion of India"],
+        ["Native origin, foreign religion", "Of India, with a religion or ideology from abroad"],
+        ["Native origin, centrifugal", "Of India, set apart from a common Hindu identity"],
+        ["Foreign origin, native religion", "From abroad, with a religion of India"],
+        ["Foreign origin, syncretic religion", "From abroad, joining the gods of India to its own"],
+        ["Foreign origin, foreign religion", "From abroad, with a religion or ideology from abroad"],
+      ];
+      let compIdentity = "all";
       function companionRow(slug, title, sub) {
         return (
           '<button class="row" data-ref="' +
@@ -4453,27 +4462,17 @@
             (world ? "<h4>Polities and peoples (" : "<h4>Polity dossiers (") +
             list.length +
             ")</h4>" +
-            list.map(([s, t, , o]) => companionRow(s, t, o)).join("");
+            list.map(([s, t]) => companionRow(s, t)).join("");
         } else if (tab === "polities") {
-          compOrigin = sub || "all";
+          compIdentity = sub || "all";
           content =
-            '<input id="polFilter" type="search" aria-label="Filter polities" placeholder="Filter polity dossiers">' +
+            '<input id="polFilter" type="search" aria-label="Filter polities" placeholder="' + (C.polities ? "Filter polities and parties" : "Filter polity dossiers") + '">' +
             '<div class="comp-pills">' +
-            (world ? [] : [
-              ["all", "All"],
-              ["native", "Native"],
-              ["naturalised", "Naturalised"],
-              ["foreign", "Foreign"],
-            ])
+            (C.polities ? [["all", "All", ""], ...identities.map(([label, tip], i) => [String(i), label, tip])] : [])
               .map(
-                ([k, lbl]) =>
-                  '<button class="' +
-                  (compOrigin === k ? "on" : "") +
-                  '" data-comp="polities:' +
-                  k +
-                  '">' +
-                  lbl +
-                  "</button>",
+                ([k, label, tip]) =>
+                  '<button class="' + (compIdentity === k ? "on" : "") + '" data-comp="polities:' + k + '"' +
+                  (tip ? ' title="' + tip + '"' : "") + ">" + label + "</button>",
               )
               .join("") +
             '</div><div id="polList"></div>';
@@ -4504,18 +4503,27 @@
       }
       function renderPolities(qRaw) {
         const q = normalize(qRaw.trim());
-        const list = (D.companion?.dossiers || []).filter(
-          ([s, t, , o]) =>
-            (compOrigin === "all" || o === compOrigin) &&
-            (!q || normalize(t + " " + s).includes(q)),
-        );
+        const C = D.companion || {};
+        if (C.polities) {
+          const section = (rows, one, many) => {
+            const found = rows.filter(([, name, , k]) =>
+              (compIdentity === "all" || String(k) === compIdentity) && (!q || normalize(name).includes(q)));
+            return found.length
+              ? "<h4>" + found.length + " " + (found.length === 1 ? one : many) + "</h4>" + found.map(([ref, name, period, k]) =>
+                  companionRow(ref, name, range({ period }) + (compIdentity === "all" ? " · " + identities[k][0] : ""))).join("")
+              : "";
+          };
+          $("polList").innerHTML = section(C.polities, "polity", "polities") + section(C.parties, "party", "parties") || "<p>No matches</p>";
+          return;
+        }
+        const list = (C.dossiers || []).filter(([s, t]) => !q || normalize(t + " " + s).includes(q));
         $("polList").innerHTML =
           "<h4>" +
           list.length +
           " dossiers</h4>" +
           list
             .slice(0, 150)
-            .map(([s, t, e, o]) => companionRow(s, t, world ? compEraMap.get(e)?.[1] || "" : e.toUpperCase() + " · " + o))
+            .map(([s, t, e]) => companionRow(s, t, compEraMap.get(e)?.[1] || ""))
             .join("") +
           (list.length > 150 ? "<p>Type to narrow results…</p>" : "");
       }
