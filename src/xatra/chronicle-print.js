@@ -610,12 +610,19 @@ function createPrintRenderer() {
       c.stroke();
       hits.push([x, y, Math.max(size + 4, 7), e]);
     }
-    const towns = world ? world.towns() : cities,
+    const towns = world ? world.towns() : outstanding(cities),
+      shrines = outstanding(monuments),
       courts = world ? world.capitals() : seats,
       lettered = world ? world.outlined() : areas;
+    for (const e of [...shrines].reverse()) sign(c, e, P.ring);
     for (const e of towns) {
       if (materialMap && e.material) occupied.push([...point(pos(e)), 9, 9]);
-      dot(e, e.symbol === "Fort" ? (scale > 55 ? 6 : 3) : e.symbol && e.symbol !== "Urban continuity" ? 4.2 : scale > 36 ? 2.7 : 2.1,
+      if (budding(e)) {
+        c.globalAlpha = 0.62;
+        dot(e, scale > 36 ? 3 : 2.3, P.ring, P.town);
+        c.globalAlpha = 1;
+      } else if (e.tier && !e.symbol) dot(e, (scale > 36 ? 3 : 2.3) + (e.tier > 3 ? 0.5 : 0), P.town, P.ring);
+      else dot(e, e.symbol === "Fort" ? (scale > 55 ? 6 : 3) : e.symbol && e.symbol !== "Urban continuity" ? 4.2 : scale > 36 ? 2.7 : 2.1,
         e.symbol === "Fort" ? P.fort : e.symbol === "Literary port" ? P.port
           : e.symbol === "Archaeological site" || e.material ? P.site : P.town, P.ring);
     }
@@ -650,7 +657,7 @@ function createPrintRenderer() {
       const large = fontSize >= 18 && !capital;
       c.letterSpacing = large ? fontSize * 0.1 + "px" : "0.2px";
       c.font =
-        (e.status === "region" || e.status === "people"
+        (e.status === "region" || e.status === "people" || budding(e)
           ? "italic 500 "
           : capital || large
             ? "500 "
@@ -751,9 +758,11 @@ function createPrintRenderer() {
           y += offset[1];
         } else if (capital) {
           // A capital often shares its anchor with a polity name.
-          const other = [-25, 14, -40].find((dy) => fits(x, y + dy, w, fontSize));
+          const beside = e.tier ? [14, 22, -14, -22].flatMap((dx) => [-12, -22, -2].map((dy) => [dx + Math.sign(dx) * w / 2, dy])) : [];
+          const other = [[0, -25], [0, 14], [0, -40], ...beside].find(([dx, dy]) => fits(x + dx, y + dy, w, fontSize));
           if (!other) return false;
-          y += other;
+          x += other[0];
+          y += other[1];
         } else {
         if (!area(e) || (fontSize < 16 && !["occupation", "region"].includes(e.status))) return false;
         // Keep a large realm's name on its main extent when a marker
@@ -780,8 +789,9 @@ function createPrintRenderer() {
       const t = capital || !e.status ? null : tone(realmColor(e));
       c.strokeStyle = t && !guide(e) ? t.halo : P.halo;
       c.fillStyle =
-        e.kind === "Cities"
-          ? (e.material ? P.siteInk : P.minor)
+        e.kind === "Monuments" ? monumentInk(e)
+          : e.kind === "Cities"
+          ? budding(e) ? P.minor + "b0" : (e.material ? P.siteInk : P.minor)
           : (e.status === "region" || e.status === "people") && !e.culture
             ? P.region
             : t ? t.ink : P.ink;
@@ -889,13 +899,14 @@ function createPrintRenderer() {
     if (layers.Capitals)
       for (const e of courts)
         if (
-          (!e.model || scale >= 86 || selected === e.id) &&
+          (!e.model || (scale >= 86 && !cities.some((x) => near(x, e))) || selected === e.id) &&
           (!traceId || head(e) === traceId) &&
-          (scale >= 32 || areas.some((a) => a.id === e.id && area(a) > 40))
+          (scale >= 32 || (e.tier && scale >= TIERS.Cities[e.tier]) || areas.some((a) => a.id === e.id && area(a) > 40))
         )
           label(e, e.name.split(" (")[0], 12, true);
     for (const e of towns)
-      if (scale > 13 || year < recorded || (!world && e.confidence === "high")) label(e, e.name, 11, true);
+      if (e.tier || scale > 13 || year < recorded || (!world && e.confidence === "high")) label(e, e.name, e.tier > 4 ? 12 : 11, true);
+    for (const e of shrines) label(e, e.name, 11, true);
     geoLabels(c, fits, labelLeft);
     c.letterSpacing = "0px";
   }
