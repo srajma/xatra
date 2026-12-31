@@ -2884,6 +2884,8 @@
               occupied.push([x, y, 18, 18]);
             }
         const seen = new Set(), written = [];
+        // A short name drops its bracket, unless that tells two halves of one realm apart.
+        const brief = (name) => /\((West|East|North|South)\)$/.test(name) ? name : name.split(" (")[0];
         function label(e, text, fontSize, capital = false, anchor = e) {
           let [x, y] = point(pos(anchor));
           // A state named after its town needs the name once.
@@ -2994,24 +2996,27 @@
               x += offset[0];
               y += offset[1];
             } else {
-            if (!area(e) || (fontSize < 16 && !["occupation", "region"].includes(e.status))) return false;
+            if (!area(e) || (fontSize < 16 && scale < 34 && !["occupation", "region"].includes(e.status))) return false;
             // Keep a large realm's name on its main extent when a marker
             // occupies the anchor. Only shift to another interior point.
-            const offsets = [-1, 1, -2, 2].map((n) => n * fontSize);
+            const offsets = [-1, 1, -2, 2].map((n) => [0, n * fontSize]);
+            // A small state near its own seat may also move sideways, close up.
+            if (fontSize < 16) for (const n of [-0.5, 0.5]) offsets.push(...[0, -1, 1, -2, 2].map((m) => [n * w, m * fontSize]));
             c.save();
             c.resetTransform();
-            const dy = offsets.find(
-              (offset) =>
+            const shift = offsets.find(
+              ([dx, dy]) =>
                 c.isPointInPath(
                   path(anchor.shape),
-                  (x - left) / s,
-                  (y + offset - top) / s,
+                  (x + dx - left) / s,
+                  (y + dy - top) / s,
                   "evenodd",
-                ) && fits(x, y + offset, w, fontSize),
+                ) && fits(x + dx, y + dy, w, fontSize),
             );
             c.restore();
-            if (!dy) return false;
-            y += dy;
+            if (!shift) return false;
+            x += shift[0];
+            y += shift[1];
             }
           }
           if (stacked) y -= 7;
@@ -3121,10 +3126,10 @@
             const name = e.setting && (e.subtitle || e.fullName) ? e.name :
               e.setting && scale < 72 && !(selected === e.id || (scale >= 34 && focus.has(e.id))) ? e.name.split(" (")[0] : e.context && e.status === "occupation"
               ? (called(e.id) || e.name)
-              : scale >= 34 && !e.subtitle ? e.name : e.name.split(" (")[0];
+              : scale >= 34 && !e.subtitle ? e.name : brief(e.name);
             const text = size >= 18 ? name.toUpperCase() : name;
             if (label(e, text, size) ||
-                (!(e.setting && e.subtitle) && name.includes(" (") && label(e, name.split(" (")[0], size)))
+                (!(e.setting && e.subtitle) && brief(name) !== name && label(e, brief(name), size)))
               seen.add(e.id);
           }
         if (world && layers.Names) world.letter(label, [labelLeft, labelTop, width, labelBottom], seen);
