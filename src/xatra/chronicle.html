@@ -503,6 +503,9 @@
       background: radial-gradient(#b5451d 0 2px, transparent 2.4px);
       border: 1.5px solid #b5451d;
     }
+    #monumentsKey { display: flex; justify-content: flex-end; gap: 7px; padding: 3px 0 1px }
+    #monumentsKey canvas { position: static; width: 14px; height: 14px }
+    #key [hidden] { display: none }
     .dark #key span.rflow { border-top-color: #6ebee4; }
     .dark #key span.rseas { border-top-color: #5faed4; }
     .dark #key span.rdry { border-top-color: #86b6ca; }
@@ -1283,7 +1286,7 @@
     ><button id="home" title="Fit map"></button>
   </div>
   <button id="key" title="Map key">
-    <div id="politicalKey"><div class="states">Control <span></span><div id="courtsKey">Vassal <span style="border-style: dashed"></span></div>Low confidence <span class="low"></span><br />Claim or dispute
+    <div id="politicalKey"><div class="states">Control <span></span><br><div id="courtsKey">Vassal <span style="border-style: dashed"></span></div>Low confidence <span class="low"></span><br />Claim or dispute
     <span class="dash"></span></div>@@WORLD_KEY@@</div>
     <div id="earlyKey" hidden>
       <div id="courtKey">Control <span></span></div>
@@ -1297,6 +1300,8 @@
     <div id="reachKey" hidden>Wider ascendancy <span style="border:1px dashed var(--sample, #b27933)"></span></div>
     <div id="revenueKey" hidden>Revenue rights <span style="background:repeating-linear-gradient(transparent 0 2px,var(--sample, #995a17) 2px 3px)"></span></div>
     <div id="sitesKey" hidden>Excavation　<big style="color:var(--site, #146061)">◆</big><div class="ports">Literary port　<big style="color:var(--sample, #be5824)">■</big></div></div>
+    <div id="buddingKey" hidden title="A settlement known from digs, before texts name it as a city">Before the city　<big style="color:var(--site, #146061)">○</big></div>
+    <div id="monumentsKey" hidden></div>
     <div id="riversKey" hidden>Flowing <span class="rflow"></span><br>Seasonal <span class="rseas"></span><br>Dry bed <span class="rdry"></span><br>Vanishing point <span class="rsink"></span></div>
   </button>
   <template id="print-key">
@@ -1314,6 +1319,8 @@
     <p id="reachKey" hidden><i class="reach"></i>Wider ascendancy</p>
     <p id="revenueKey" hidden><i class="revenue"></i>Revenue rights</p>
     <div id="sitesKey" hidden><p><i class="find"></i>Excavation</p><p class="ports"><i class="port"></i>Literary port</p></div>
+    <p id="buddingKey" hidden title="A settlement known from digs, before texts name it as a city"><i class="budding"></i>Before the city</p>
+    <div id="monumentsKey" hidden></div>
     <div id="riversKey" hidden><p><i class="rflow"></i>Flowing</p><p><i class="rseas"></i>Seasonal</p><p><i class="rdry"></i>Dry bed</p><p><i class="rsink"></i>Vanishing point</p></div>
   </template>
   <footer>
@@ -1505,7 +1512,9 @@
       let view = views[0],
         routes = [],
         cities = [],
+        monuments = [],
         tracks = [];
+      const near = (a, b) => Math.hypot(a.pos[0] - b.pos[0], a.pos[1] - b.pos[1]) < 0.14;
       const guide = (x) =>
         !!x.members ||
         x.status === "region" ||
@@ -1519,6 +1528,7 @@
         ] || color(e.id);
       const layers = {
         Cities: true,
+        ...(D.monuments?.length ? { Monuments: true } : {}),
         ...(D.earlyViews ? { "Vedic polities": true, Archaeology: true } : {}),
         ...(D.regions.some(x => x.iran) ? { "Early Iran": false } : {}),
         Campaigns: true,
@@ -1547,6 +1557,16 @@
         const [a, b] = x.seen || x.period;
         return a <= year && year < b;
       };
+      // A listed city or monument has a tier, from 5 for the greatest down to 1. It shows once the map is
+      // drawn at this many pixels a degree, so that more come out as one zooms in.
+      const TIERS = { Cities: [0, 80, 48, 30, 15, D.world ? 9 : 0], Monuments: [0, 92, 60, 40, 28, D.world ? 14 : 0] };
+      const revealed = (e) => !e.tier || e.id === selected || scale >= TIERS[e.kind][e.tier];
+      const listed = (e) => e.kind === "Cities" || e.kind === "Monuments";
+      // Before the year it counts as a city from, a place is a settlement known from digs.
+      const budding = (e) => year < e.full;
+      // A monument stays marked for a while after its destruction (seen runs on past period).
+      const ruined = (e) => !!e.lost && year >= e.period[1];
+      const MONUMENTS = { cave: "Rock-cut caves", stupa: "Stūpa or monastery", temple: "Temple", school: "University", edict: "Aśokan edict" };
       const contested = (x) =>
         x.status === "claimed" ||
         x.status === "contested" ||
@@ -1797,6 +1817,13 @@
       function status(x) {
         if (x.model) return x.realm + " · low confidence";
         if (x.proposed) return "Proposed campaign · " + grade(x) + " confidence";
+        if (x.kind && x.tier) {
+          const what = MONUMENTS[x.type] || x.material || (x.symbol === "Fort" ? "Fort" : "City");
+          return ruined(x) ? what + " · destroyed " + yearLabel(x.period[1]) + (x.lost === "destroyed" ? "" : " · " + x.lost)
+            : budding(x) ? "Settlement known from digs · city from " + yearLabel(x.full)
+            : what + " · " + (x.period[1] > D.end ? "since " + yearLabel(Math.max(x.full ?? -1e9, x.period[0]))
+              : range(x.full > x.period[0] ? { period: [x.full, x.period[1]] } : x));
+        }
         if (x.kind && x.material) return x.material + " · " + range(x);
         if (x.kind) return (x.symbol || x.kind) + " · " + x.confidence + " confidence";
         if (x.setting) return x.setting + " · " + grade(x) + " confidence";
@@ -2709,6 +2736,67 @@
         return seated;
       }
 
+      // The sign of a monument about a point: the mouth of a cave, a stūpa, a temple's spire, a court of
+      // cells, a pillar. A destroyed one is a red cross.
+      const SIGNS = {
+        temple: [[[-0.9, 0.95], [-0.9, 0.55], [-0.62, 0.55], [-0.4, -0.45], [0, -1.15], [0.4, -0.45], [0.62, 0.55], [0.9, 0.55], [0.9, 0.95]]],
+        school: [[[-1, -0.8], [1, -0.8], [1, 0.9], [-1, 0.9]], [[-0.45, -0.25], [-0.45, 0.35], [0.45, 0.35], [0.45, -0.25]]],
+        edict: [[[-0.65, 1], [-0.65, 0.65], [-0.24, 0.65], [-0.24, -0.5], [-0.6, -0.5], [-0.6, -1], [0.6, -1], [0.6, -0.5], [0.24, -0.5], [0.24, 0.65], [0.65, 0.65], [0.65, 1]]],
+        lost: [[[-0.95, -0.6], [-0.6, -0.95], [0, -0.35], [0.6, -0.95], [0.95, -0.6], [0.35, 0], [0.95, 0.6], [0.6, 0.95], [0, 0.35], [-0.6, 0.95], [-0.95, 0.6], [-0.35, 0]]],
+      };
+      const inkOf = (lost) => lost ? themed("#c4161c", "#ff7b72") : themed("#6d3a86", "#dcb8f3");
+      const monumentInk = (e) => inkOf(ruined(e));
+      function emblem(c, kind, x, y, r, ink) {
+        c.beginPath();
+        if (kind === "cave") {
+          c.moveTo(x - r, y + 0.85 * r);
+          c.arc(x, y, r, Math.PI, 0);
+          c.lineTo(x + r, y + 0.85 * r);
+          c.closePath();
+          c.moveTo(x + 0.4 * r, y + 0.85 * r);
+          c.arc(x, y + 0.15 * r, 0.4 * r, 0, Math.PI, true);
+          c.lineTo(x - 0.4 * r, y + 0.85 * r);
+          c.closePath();
+        } else if (kind === "stupa") {
+          c.moveTo(x - r, y + 0.9 * r);
+          c.lineTo(x - r, y + 0.6 * r);
+          c.lineTo(x - 0.85 * r, y + 0.6 * r);
+          c.arc(x, y + 0.45 * r, 0.85 * r, Math.PI, 1.42 * Math.PI);
+          c.lineTo(x - 0.2 * r, y - 1.1 * r);
+          c.lineTo(x + 0.2 * r, y - 1.1 * r);
+          c.arc(x, y + 0.45 * r, 0.85 * r, 1.58 * Math.PI, 0);
+          c.lineTo(x + r, y + 0.6 * r);
+          c.lineTo(x + r, y + 0.9 * r);
+          c.closePath();
+        } else for (const ring of SIGNS[kind] || SIGNS.temple) {
+          ring.forEach(([a, b], i) => c[i ? "lineTo" : "moveTo"](x + a * r, y + b * r));
+          c.closePath();
+        }
+        c.lineJoin = "round";
+        c.lineWidth = 2.4;
+        c.stroke();
+        c.fillStyle = ink;
+        c.fill("evenodd");
+      }
+      function sign(c, e, halo) {
+        const [x, y] = point(pos(e)), r = (e.tier > 3 ? 5 : 4.2) * (scale > 48 ? 1.25 : 1);
+        c.strokeStyle = halo;
+        emblem(c, ruined(e) ? "lost" : e.type, x, y, r, monumentInk(e));
+        hits.push([x, y, Math.max(r + 3, 8), e]);
+      }
+      // What the present scale brings out, within the window, the greatest first.
+      const inWindow = (e) => {
+        const [x, y] = point(pos(e));
+        return x > -60 && x < width + 60 && y > -30 && y < height + 30;
+      };
+      const outstanding = (list) => list.filter((e) => revealed(e) && inWindow(e));
+      // The key explains only the marks that are out at this zoom.
+      function explain(towns, shrines) {
+        const signs = new Set(shrines.map((x) => ruined(x) ? "lost" : x.type));
+        $("buddingKey").hidden = !towns.some(budding);
+        $("monumentsKey").hidden = !signs.size;
+        for (const el of $("monumentsKey").children) el.hidden = !signs.has(el.dataset.sign);
+      }
       let moving = 0, printMap;
       @@PRINT_JS@@
       @@WORLD_JS@@
@@ -2857,12 +2945,20 @@
           c.stroke();
           hits.push([x, y, Math.max(size + 4, 7), e]);
         }
-        const towns = world ? world.towns() : cities,
+        const towns = world ? world.towns() : outstanding(cities),
+          shrines = outstanding(monuments),
           courts = world ? world.capitals() : seats,
           lettered = world ? world.outlined() : areas;
+        explain(towns, shrines);
+        for (const e of [...shrines].reverse()) sign(c, e, themed("#fffbefd9", "#102a37d9"));
         for (const e of towns) {
           if (materialMap && e.material) occupied.push([...point(pos(e)), 9, 9]);
-          dot(e, e.symbol === "Fort" ? (scale > 55 ? 6 : 3) : e.symbol && e.symbol !== "Urban continuity" ? 4.2 : scale > 36 ? 2.6 : 1.9,
+          if (budding(e)) {
+            c.globalAlpha = 0.62;
+            dot(e, scale > 36 ? 3 : 2.3, themed("#fffbef", "#102a37"), themed("#166463", "#91eee3"));
+            c.globalAlpha = 1;
+          } else if (e.tier && !e.symbol) dot(e, (scale > 36 ? 3 : 2.3) + (e.tier > 3 ? 0.5 : 0), themed("#166463", "#91eee3"), themed("#fffbef", "#102a37"));
+          else dot(e, e.symbol === "Fort" ? (scale > 55 ? 6 : 3) : e.symbol && e.symbol !== "Urban continuity" ? 4.2 : scale > 36 ? 2.6 : 1.9,
             e.symbol === "Fort" ? "#fff1c8" : e.symbol === "Literary port" ? "#ffd084" : themed("#166463", "#91eee3"), themed("#fffbef", "#102a37"));
         }
         if (layers.Capitals)
@@ -2891,7 +2987,7 @@
           if (capital || !area(e)) y += 12;
           c.letterSpacing = fontSize >= 18 ? "1.6px" : "0.25px";
           c.font =
-            (e.status === "region" || e.status === "people"
+            (e.status === "region" || e.status === "people" || budding(e)
               ? "italic 500 "
               : capital
                 ? "500 "
@@ -2988,7 +3084,7 @@
               // A capital often shares its anchor with a polity name.
               const other = [-25, 14, -40].map((dy) => [0, dy]);
               // A great site of the long ages is named beside its own mark if need be.
-              if (e.rank > 3) for (const dx of [14, 22, -14, -22]) other.push(...[-12, -22, -2].map((dy) => [dx + Math.sign(dx) * w / 2, dy]));
+              if (e.rank > 3 || e.tier) for (const dx of [14, 22, -14, -22]) other.push(...[-12, -22, -2].map((dy) => [dx + Math.sign(dx) * w / 2, dy]));
               const offset = other.find(([dx, dy]) => fits(x + dx, y + dy, w, fontSize));
               if (!offset) return false;
               x += offset[0];
@@ -3019,8 +3115,9 @@
           c.lineWidth = capital ? 2.6 : 3;
           c.strokeStyle = themed("#fff8e4ba", "#0e1926c9");
           c.fillStyle =
-            e.kind === "Cities"
-              ? themed("#184c4d", "#b5fff1")
+            e.kind === "Monuments" ? monumentInk(e)
+              : e.kind === "Cities"
+              ? budding(e) ? themed("#184c4d9c", "#b5fff19c") : themed("#184c4d", "#b5fff1")
               : e.culture ? (materialMap ? themed("#202e30", "#fff7de") : themed("#235f5c", "#9fe9df"))
               : e.status === "region" || e.status === "people"
                 ? (e.status === "people" ? themed("#6b6353", "#bdb394") : themed("#564e3e", "#e4d6b1"))
@@ -3128,16 +3225,20 @@
               seen.add(e.id);
           }
         if (world && layers.Names) world.letter(label, [labelLeft, labelTop, width, labelBottom], seen);
+        // The place looked for comes first, then what was destroyed.
+        const first = (e) => ruined(e) || (e.tier && e.id === selected);
+        for (const e of [...towns, ...shrines]) if (first(e)) label(e, e.name, 11, true);
         if (layers.Capitals)
           for (const e of courts)
             if (
-              (!e.model || scale >= 86 || selected === e.id) &&
+              (!e.model || (scale >= 86 && !cities.some((x) => near(x, e))) || selected === e.id) &&
               (!traceId || head(e) === traceId) &&
-              (scale >= 32 || areas.some((a) => a.id === e.id && area(a) > 40))
+              (scale >= 32 || (e.tier && scale >= TIERS.Cities[e.tier]) || areas.some((a) => a.id === e.id && area(a) > 40))
             )
               label(e, e.name.split(" (")[0], 12, true);
         for (const e of towns)
-          if (scale > 13 || year < recorded || (!world && e.confidence === "high")) label(e, e.name, 11, true);
+          if (!first(e) && (e.tier || scale > 13 || year < recorded || (!world && e.confidence === "high"))) label(e, e.name, e.tier > 4 ? 12 : 11, true);
+        for (const e of shrines) if (!first(e)) label(e, e.name, 11, true);
         geoLabels(c, fits, labelLeft);
         c.letterSpacing = "0px";
       }
@@ -3159,7 +3260,7 @@
         if (early) {
           // A find and a seat may coincide. The centre of the diamond opens
           // the excavation, its surrounding ring opens the seat proposal.
-          const targets = hits.filter(([, , , e, w]) => !w && (e.model || e.kind === "Cities" || e.approx));
+          const targets = hits.filter(([, , , e, w]) => !w && (e.model || listed(e) || e.approx));
           let near, best = Infinity;
           for (const [a, b, radius, e] of targets) {
             const d = Math.hypot(a - x, b - y);
@@ -3172,13 +3273,13 @@
           if (near) return near;
         }
         for (const [a, b, radius, e, w] of hits)
-          if (!w && e.kind === "Cities" && Math.hypot(a - x, b - y) < radius) return e;
+          if (!w && listed(e) && Math.hypot(a - x, b - y) < radius) return e;
         // With seats shown, the seat under the pointer outranks territory
         // names, rivers and ranges; markers and city names stay on top.
         const seat = seatAt(x, y);
         for (let i = hits.length - 1; i >= 0; i--) {
           const [a, b, r, e, w] = hits[i];
-          if (seat && w && e.kind !== "Cities") continue;
+          if (seat && w && !listed(e)) continue;
           if (Math.abs(a - x) < (w || r) && Math.abs(b - y) < r) return e;
         }
         ctx.save();
@@ -3195,7 +3296,7 @@
           '" ' +
           (jump
             ? 'data-year="' +
-              (x.year ?? x.period[0]) +
+              (x.year ?? x.full ?? x.period[0]) +
               '" data-id="' +
               escapeText(x.id) +
               '" data-match="' +
@@ -3243,9 +3344,10 @@
           ...D.capitals,
           ...D.chapters.filter(c => c.quarters),
           ...(D.cities || []),
+          ...(D.monuments || []),
           ...(D.routes || []),
           ...(D.rivers || []).flatMap((r) => r.phases || []),
-        ].flatMap((x) => x.seen || x.period),
+        ].flatMap((x) => [...(x.seen || x.period), ...(x.full ? [x.full] : []), ...(x.lost ? [x.period[1]] : [])]),
       );
       for (const e of D.events) {
         changes.add(e.year);
@@ -3731,19 +3833,19 @@
         if (traceId)
           trace(areas.some((x) => head(x) === traceId) ? traceId : null);
         seats = D.capitals.filter(x => active(x) && (!x.model || visible(x)));
-        cities = (early ? layers.Archaeology : layers.Cities)
-          ? (D.cities || []).filter(
-              (x) =>
-                active(x) &&
-                visible(x) &&
-                (x.material || !layers.Capitals ||
-                  !seats.some(
-                    (s) =>
-                      Math.hypot(s.pos[0] - x.pos[0], s.pos[1] - x.pos[1]) <
-                      0.14,
-                  )),
-            )
-          : [];
+        cities = (D.cities || []).filter(
+          (x) =>
+            layers[early && x.material ? "Archaeology" : "Cities"] &&
+            active(x) &&
+            visible(x) &&
+            (x.material || !layers.Capitals || !seats.some((s) => !s.model && near(s, x))),
+        );
+        // A dig at a listed city gives way to the city.
+        const proper = cities.filter((x) => x.tier && !x.material);
+        if (proper.length)
+          cities = cities.filter((x) => !x.material || !proper.some((c) => near(c, x)))
+            .sort((a, b) => (b.tier || 0) - (a.tier || 0));
+        monuments = layers.Monuments ? D.monuments.filter(active).sort((a, b) => b.tier - a.tier) : [];
         routes = (D.routes || [])
           .filter((x) => layers[x.kind] && active(x) && visible(x))
           .sort(
@@ -4257,6 +4359,7 @@
         ...D.events,
         ...(D.routes || []),
         ...(D.cities || []),
+        ...(D.monuments || []),
       ].map((x) => [normalize(x.name + " " + (D.aliases?.[x.id] || "")), x]);
       const indexOfEntry = new Map(searchIndex.map(([, x], i) => [x, i]));
       function results(input) {
@@ -4291,9 +4394,14 @@
             const earlyMatch = (x.year ?? x.period[0]) < cutoff;
             const word = name.startsWith(q) || name.includes(" " + q);
             if (!earlyMatch) return 4;
-            return (word ? 0 : 2) + (x.period && active(x) ? 0 : 1);
+            // A people or a realm goes before a town that shares the name.
+            return (word ? 0 : 2) + (x.period && active(x) ? 0 : 1) + (x.tier ? 0.5 : 0);
           };
           matches.sort((a, b) => priority(a) - priority(b));
+        }
+        else if (!world && q) {
+          const whole = new Set(matches.filter(([, x]) => x.name && normalize(x.name).split(" (")[0] === q));
+          matches.sort((a, b) => whole.has(b) - whole.has(a));
         }
         if (world && q) world.rank(matches, q);
         for (const [name, x] of matches) {
@@ -4729,6 +4837,7 @@
             if (item.confidence === "low") layers["Low confidence"] = true;
           }
           if (item?.culture || (item?.kind && item.material)) layers.Archaeology = true;
+          if (item && listed(item)) layers[item.kind] = true;
           if (item?.model || item?.material) {
             if (item.confidence === "low") layers["Low confidence"] = true;
             if (item.model) layers.Capitals = true;
@@ -4757,8 +4866,11 @@
               Math.abs(lon - view[2]) > view[3] * 0.43 ||
               Math.abs(lat - view[1]) > view[4] * 0.43;
             if (distant || area(found) < 10 || found.context) {
+              // Near enough for a listed place to show.
+              const wanted = found.tier && scale / zoom && (1.1 * TIERS[found.kind || "Cities"][found.tier]) / (scale / zoom);
               zoom =
-                found.context || item?.points
+                wanted ? clamp(wanted, 2, 20)
+                : found.context || item?.points
                   ? 1.25
                   : area(found) < 1
                     ? 3.5
@@ -4821,6 +4933,10 @@
           form.querySelector(":checked").focus();
         };
       }
+      const layerTips = {
+        Cities: "Each shows while it was lived in. Zoom in for more.",
+        Monuments: "Caves, stūpas, temples and universities outside the listed cities, while they were in use. Zoom in for more.",
+      };
       $("options").onclick = $("key").onclick = () =>
         show(
           "Map layers",
@@ -4828,7 +4944,7 @@
             .filter(([k]) => (early || (k !== "Vedic polities" && (!world || k !== "Archaeology"))) && (k !== "Early Iran" || year < iranEnd))
             .map(
               ([k, v]) =>
-                '<button class="row" aria-pressed="' + v + '" data-layer="' +
+                '<button class="row"' + (layerTips[k] ? ' title="' + layerTips[k] + '"' : "") + ' aria-pressed="' + v + '" data-layer="' +
                 k +
                 '"><span>' +
                 k +
@@ -5191,6 +5307,16 @@
         tones.clear();
         geoInk = geographyPalette();
         $("key").innerHTML = atlasTheme.print ? $("print-key").innerHTML : reliefKey;
+        if (D.monuments?.length) for (const [kind, name] of [...Object.entries(MONUMENTS), ["lost", "Destroyed, shown for a while after"]]) {
+          const el = document.createElement("canvas"), c = el.getContext("2d");
+          el.width = el.height = 42;
+          el.title = name;
+          el.dataset.sign = kind;
+          c.scale(3, 3);
+          c.strokeStyle = "#0000";
+          emblem(c, kind, 7, 7.2, 5, inkOf(kind === "lost"));
+          $("monumentsKey").append(el);
+        }
         tally();
       }
       syncStyle();
