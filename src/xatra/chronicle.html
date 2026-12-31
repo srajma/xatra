@@ -3225,8 +3225,9 @@
               seen.add(e.id);
           }
         if (world && layers.Names) world.letter(label, [labelLeft, labelTop, width, labelBottom], seen);
-        // What was destroyed is what a viewer should notice first.
-        for (const e of shrines) if (ruined(e)) label(e, e.name, 11, true);
+        // The place looked for comes first, then what was destroyed.
+        const first = (e) => ruined(e) || (e.tier && e.id === selected);
+        for (const e of [...towns, ...shrines]) if (first(e)) label(e, e.name, 11, true);
         if (layers.Capitals)
           for (const e of courts)
             if (
@@ -3236,8 +3237,8 @@
             )
               label(e, e.name.split(" (")[0], 12, true);
         for (const e of towns)
-          if (e.tier || scale > 13 || year < recorded || (!world && e.confidence === "high")) label(e, e.name, e.tier > 4 ? 12 : 11, true);
-        for (const e of shrines) if (!ruined(e)) label(e, e.name, 11, true);
+          if (!first(e) && (e.tier || scale > 13 || year < recorded || (!world && e.confidence === "high"))) label(e, e.name, e.tier > 4 ? 12 : 11, true);
+        for (const e of shrines) if (!first(e)) label(e, e.name, 11, true);
         geoLabels(c, fits, labelLeft);
         c.letterSpacing = "0px";
       }
@@ -4866,7 +4867,7 @@
               Math.abs(lat - view[1]) > view[4] * 0.43;
             if (distant || area(found) < 10 || found.context) {
               // Near enough for a listed place to show.
-              const wanted = found.tier && scale / zoom && (1.1 * TIERS[found.kind][found.tier]) / (scale / zoom);
+              const wanted = found.tier && scale / zoom && (1.1 * TIERS[found.kind || "Cities"][found.tier]) / (scale / zoom);
               zoom =
                 wanted ? clamp(wanted, 2, 20)
                 : found.context || item?.points
