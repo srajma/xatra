@@ -632,7 +632,7 @@ function createPrintRenderer() {
           dot(e, scale < 34 ? 3.5 : 5.5, "transparent", P.accent);
           const [x, y] = point(pos(e));
           occupied.push([x, y, 10, scale < 34 ? 5 : 10]);
-        } else if (harbour(e)) anchor(c, e, P.ring, P.seat);
+        } else if (harbour(e)) anchor(c, e, P.ring, P.ink);
         else {
           // The seat of a minor court is a plain point until enlarged.
           const land = areas.find((a) => a.id === e.id && area(a));
