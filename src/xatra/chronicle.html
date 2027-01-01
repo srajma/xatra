@@ -4426,7 +4426,7 @@
         ...(D.routes || []),
         ...(D.cities || []),
         ...(D.monuments || []),
-      ].map((x) => [normalize(x.name + " " + (D.aliases?.[x.id] || "")), x]);
+      ].map((x) => [normalize([x.name, D.aliases?.[x.id], x.at, ...(x.also || [])].filter(Boolean).join(" ")), x]);
       const indexOfEntry = new Map(searchIndex.map(([, x], i) => [x, i]));
       function results(input) {
         const q = normalize(input.trim()),
@@ -4466,17 +4466,20 @@
           matches.sort((a, b) => priority(a) - priority(b));
         }
         else if (!world && q) {
-          const whole = new Set(matches.filter(([, x]) => x.name && normalize(x.name).split(" (")[0] === q));
+          // By its own name, by another of a town's names, or by the place it is at today.
+          const whole = new Set(matches.filter(([, x]) => x.name &&
+            [x.name.split(" (")[0], x.at?.split(",")[0] || "", ...(x.also || [])].some((n) => normalize(n) === q)));
           matches.sort((a, b) => whole.has(b) - whole.has(a));
         }
         if (world && q) world.rank(matches, q);
         for (const [name, x] of matches) {
-          const key = world && x.status ? x.id : [x.id, name, x.year || x.period[0]].join("/");
+          // A town or a monument once for each name it bore.
+          const key = world && x.status ? x.id : [x.id, name, listed(x) ? x.name : x.year || x.period[0]].join("/");
           if (seen.has(key)) continue;
           seen.add(key);
           html += row(
             x,
-            [x.realm, x.status && world?.gloss(x), x.year ? "" : range(x)].filter(Boolean).join(" · "),
+            [x.realm, x.at, x.status && world?.gloss(x), x.year ? "" : range(x)].filter(Boolean).join(" · "),
             // Earlier generations open their genealogy without moving the map.
             !(x.figure && x.year < D.start),
           );
@@ -4723,7 +4726,7 @@
       function search() {
         show(
           "Find in the atlas",
-          '<input id="query" type="search" placeholder="Kingdom, ruler, event or year" aria-label="Search">' +
+          '<input id="query" type="search" placeholder="Kingdom, ruler, place, event or year" aria-label="Search">' +
             (D.gradeGuide ? '<button class="link" data-library="1">Search all evidence →</button>' : "") +
             '<div id="results"></div>',
         );
