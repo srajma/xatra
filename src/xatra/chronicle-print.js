@@ -589,9 +589,7 @@ function createPrintRenderer() {
         for (const [dx, dy] of [[-1,1],[-1,-1],[-.5,-1],[-.5,-.4],[0,-.4],[0,-1],[.5,-1],[.5,-.4],[1,-.4],[1,1]])
           c.lineTo(x + size * dx, y + size * dy);
         c.closePath();
-      } else if (e.symbol === "Literary port")
-        c.rect(x - size, y - size, size * 2, size * 2);
-      else if (e.symbol === "Archaeological site") {
+      } else if (e.symbol === "Archaeological site") {
         c.moveTo(x, y - size);
         c.lineTo(x + size, y);
         c.lineTo(x, y + size);
@@ -622,9 +620,10 @@ function createPrintRenderer() {
         c.globalAlpha = 0.62;
         dot(e, scale > 36 ? 3 : 2.3, P.ring, P.town);
         c.globalAlpha = 1;
-      } else if (e.tier && !e.symbol) dot(e, (scale > 36 ? 3 : 2.3) + (e.tier > 3 ? 0.5 : 0), P.town, P.ring);
+      } else if (harbour(e)) anchor(c, e, P.ring, e.port ? P.town : P.port);
+      else if (e.tier && !e.symbol) dot(e, (scale > 36 ? 3 : 2.3) + (e.tier > 3 ? 0.5 : 0), P.town, P.ring);
       else dot(e, e.symbol === "Fort" ? (scale > 55 ? 6 : 3) : e.symbol && e.symbol !== "Urban continuity" ? 4.2 : scale > 36 ? 2.7 : 2.1,
-        e.symbol === "Fort" ? P.fort : e.symbol === "Literary port" ? P.port
+        e.symbol === "Fort" ? P.fort
           : e.symbol === "Archaeological site" || e.material ? P.site : P.town, P.ring);
     }
     if (layers.Capitals)

@@ -504,7 +504,7 @@
       border: 1.5px solid #b5451d;
     }
     #monumentsKey { display: flex; justify-content: flex-end; gap: 7px; padding: 3px 0 1px }
-    #monumentsKey canvas { position: static; width: 14px; height: 14px }
+    #monumentsKey canvas, #key canvas[data-port] { position: static; width: 14px; height: 14px; vertical-align: -2px }
     #key [hidden] { display: none }
     .dark #key span.rflow { border-top-color: #6ebee4; }
     .dark #key span.rseas { border-top-color: #5faed4; }
@@ -1299,7 +1299,8 @@
     </div>
     <div id="reachKey" hidden>Wider ascendancy <span style="border:1px dashed var(--sample, #b27933)"></span></div>
     <div id="revenueKey" hidden>Revenue rights <span style="background:repeating-linear-gradient(transparent 0 2px,var(--sample, #995a17) 2px 3px)"></span></div>
-    <div id="sitesKey" hidden>Excavation　<big style="color:var(--site, #146061)">◆</big><div class="ports">Literary port　<big style="color:var(--sample, #be5824)">■</big></div></div>
+    <div id="sitesKey" hidden>Excavation　<big style="color:var(--site, #146061)">◆</big><div class="ports">Literary port　<canvas data-port="literary"></canvas></div></div>
+    <div id="portKey" hidden>Port　<canvas data-port="city"></canvas></div>
     <div id="buddingKey" hidden title="A settlement known from digs, before texts name it as a city">Before the city　<big style="color:var(--site, #146061)">○</big></div>
     <div id="monumentsKey" hidden></div>
     <div id="riversKey" hidden>Flowing <span class="rflow"></span><br>Seasonal <span class="rseas"></span><br>Dry bed <span class="rdry"></span><br>Vanishing point <span class="rsink"></span></div>
@@ -1318,7 +1319,8 @@
     </div>
     <p id="reachKey" hidden><i class="reach"></i>Wider ascendancy</p>
     <p id="revenueKey" hidden><i class="revenue"></i>Revenue rights</p>
-    <div id="sitesKey" hidden><p><i class="find"></i>Excavation</p><p class="ports"><i class="port"></i>Literary port</p></div>
+    <div id="sitesKey" hidden><p><i class="find"></i>Excavation</p><p class="ports"><canvas data-port="literary"></canvas>Literary port</p></div>
+    <p id="portKey" hidden><canvas data-port="city"></canvas>Port</p>
     <p id="buddingKey" hidden title="A settlement known from digs, before texts name it as a city"><i class="budding"></i>Before the city</p>
     <div id="monumentsKey" hidden></div>
     <div id="riversKey" hidden><p><i class="rflow"></i>Flowing</p><p><i class="rseas"></i>Seasonal</p><p><i class="rdry"></i>Dry bed</p><p><i class="rsink"></i>Vanishing point</p></div>
@@ -1818,7 +1820,7 @@
         if (x.model) return x.realm + " · low confidence";
         if (x.proposed) return "Proposed campaign · " + grade(x) + " confidence";
         if (x.kind && x.tier) {
-          const what = MONUMENTS[x.type] || x.material || (x.symbol === "Fort" ? "Fort" : "City");
+          const what = MONUMENTS[x.type] || x.material || (x.symbol === "Fort" ? "Fort" : harbour(x) ? "Port" : "City");
           return ruined(x) ? what + " · destroyed " + yearLabel(x.period[1]) + (x.lost === "destroyed" ? "" : " · " + x.lost)
             : budding(x) ? "Settlement known from digs · city from " + yearLabel(x.full)
             : what + " · " + (x.period[1] > D.end ? "since " + yearLabel(Math.max(x.full ?? -1e9, x.period[0]))
@@ -2748,6 +2750,25 @@
       const monumentInk = (e) => inkOf(ruined(e));
       function emblem(c, kind, x, y, r, ink) {
         c.beginPath();
+        if (kind === "port") {
+          // An anchor is drawn by its lines: ring, shank, stock and arms.
+          c.arc(x, y - 0.78 * r, 0.3 * r, 0, 2 * Math.PI);
+          for (const [a, b, u, v] of [[0, -0.48, 0, 1], [-0.52, -0.1, 0.52, -0.1]]) {
+            c.moveTo(x + a * r, y + b * r);
+            c.lineTo(x + u * r, y + v * r);
+          }
+          c.moveTo(x + 0.95 * r, y + 0.25 * r);
+          c.quadraticCurveTo(x + 0.8 * r, y + r, x, y + r);
+          c.quadraticCurveTo(x - 0.8 * r, y + r, x - 0.95 * r, y + 0.25 * r);
+          c.lineCap = c.lineJoin = "round";
+          c.lineWidth = 1.3 + 0.55 * r;
+          c.stroke();
+          c.strokeStyle = ink;
+          c.lineWidth = 0.3 * r;
+          c.stroke();
+          c.lineCap = "butt";
+          return;
+        }
         if (kind === "cave") {
           c.moveTo(x - r, y + 0.85 * r);
           c.arc(x, y, r, Math.PI, 0);
@@ -2778,6 +2799,13 @@
         c.fillStyle = ink;
         c.fill("evenodd");
       }
+      const harbour = (e) => e.symbol === "Literary port" || (e.port && year >= e.port[0] && year < e.port[1]);
+      function anchor(c, e, halo, ink) {
+        const [x, y] = point(pos(e)), r = (e.tier > 3 ? 5 : 4.2) * (scale > 48 ? 1.25 : 1);
+        c.strokeStyle = halo;
+        emblem(c, "port", x, y, r, ink);
+        hits.push([x, y, r + 3, e]);
+      }
       function sign(c, e, halo) {
         const [x, y] = point(pos(e)), r = (e.tier > 3 ? 5 : 4.2) * (scale > 48 ? 1.25 : 1);
         c.strokeStyle = halo;
@@ -2794,6 +2822,8 @@
       function explain(towns, shrines) {
         const signs = new Set(shrines.map((x) => ruined(x) ? "lost" : x.type));
         $("buddingKey").hidden = !towns.some(budding);
+        const ports = towns.filter((x) => harbour(x) && !budding(x));
+        $("portKey").hidden = !ports.some((x) => x.port);
         $("monumentsKey").hidden = !signs.size;
         for (const el of $("monumentsKey").children) el.hidden = !signs.has(el.dataset.sign);
       }
@@ -2924,9 +2954,7 @@
             for (const [dx, dy] of [[-1,1],[-1,-1],[-.5,-1],[-.5,-.4],[0,-.4],[0,-1],[.5,-1],[.5,-.4],[1,-.4],[1,1]])
               c.lineTo(x + size * dx, y + size * dy);
             c.closePath();
-          } else if (e.symbol === "Literary port")
-            c.rect(x - size, y - size, size * 2, size * 2);
-          else if (e.symbol === "Archaeological site") {
+          } else if (e.symbol === "Archaeological site") {
             c.moveTo(x, y - size);
             c.lineTo(x + size, y);
             c.lineTo(x, y + size);
@@ -2957,9 +2985,10 @@
             c.globalAlpha = 0.62;
             dot(e, scale > 36 ? 3 : 2.3, themed("#fffbef", "#102a37"), themed("#166463", "#91eee3"));
             c.globalAlpha = 1;
-          } else if (e.tier && !e.symbol) dot(e, (scale > 36 ? 3 : 2.3) + (e.tier > 3 ? 0.5 : 0), themed("#166463", "#91eee3"), themed("#fffbef", "#102a37"));
+          } else if (harbour(e)) anchor(c, e, themed("#fffbefd9", "#102a37d9"), e.port ? themed("#166463", "#91eee3") : themed("#be5824", "#ffd084"));
+          else if (e.tier && !e.symbol) dot(e, (scale > 36 ? 3 : 2.3) + (e.tier > 3 ? 0.5 : 0), themed("#166463", "#91eee3"), themed("#fffbef", "#102a37"));
           else dot(e, e.symbol === "Fort" ? (scale > 55 ? 6 : 3) : e.symbol && e.symbol !== "Urban continuity" ? 4.2 : scale > 36 ? 2.6 : 1.9,
-            e.symbol === "Fort" ? "#fff1c8" : e.symbol === "Literary port" ? "#ffd084" : themed("#166463", "#91eee3"), themed("#fffbef", "#102a37"));
+            e.symbol === "Fort" ? "#fff1c8" : themed("#166463", "#91eee3"), themed("#fffbef", "#102a37"));
         }
         if (layers.Capitals)
           for (const e of courts) {
@@ -5307,6 +5336,13 @@
         tones.clear();
         geoInk = geographyPalette();
         $("key").innerHTML = atlasTheme.print ? $("print-key").innerHTML : reliefKey;
+        for (const el of $("key").querySelectorAll("canvas[data-port]")) {
+          el.width = el.height = 42;
+          const c = el.getContext("2d"), city = el.dataset.port === "city";
+          c.scale(3, 3);
+          c.strokeStyle = "#0000";
+          emblem(c, "port", 7, 7.2, 5, atlasTheme.print ? (city ? P.town : P.port) : city ? themed("#166463", "#91eee3") : themed("#be5824", "#ffd084"));
+        }
         if (D.monuments?.length) for (const [kind, name] of [...Object.entries(MONUMENTS), ["lost", "Destroyed, shown for a while after"]]) {
           const el = document.createElement("canvas"), c = el.getContext("2d");
           el.width = el.height = 42;
