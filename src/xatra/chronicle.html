@@ -4466,10 +4466,11 @@
           matches.sort((a, b) => priority(a) - priority(b));
         }
         else if (!world && q) {
-          // By its own name, by another of a town's names, or by the place it is at today.
-          const whole = new Set(matches.filter(([, x]) => x.name &&
-            [x.name.split(" (")[0], x.at?.split(",")[0] || "", ...(x.also || [])].some((n) => normalize(n) === q)));
-          matches.sort((a, b) => whole.has(b) - whole.has(a));
+          // By its own name, then by another of a town's names or the place it is at today.
+          const whole = ([, x]) => !x.name ? 0 : normalize(x.name).split(" (")[0] === q ? 2
+            : [x.at?.split(",")[0] || "", ...(x.also || [])].some((n) => normalize(n) === q) ? 1 : 0;
+          const own = new Map(matches.map((m) => [m, whole(m)]));
+          matches.sort((a, b) => own.get(b) - own.get(a));
         }
         if (world && q) world.rank(matches, q);
         for (const [name, x] of matches) {
