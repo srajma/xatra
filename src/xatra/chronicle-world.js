@@ -797,7 +797,9 @@ function createWorld() {
       if (done.has(id) || (great && (people || span < (whole ? 44 : 110)))) continue;
       if ((outlined.get(id) || 0) > all && scale < 24) continue;
       const size = people ? folkSize(span / 0.55 / (1 + 2 * tilled(x))) : clamp(Math.round(9.5 + span * 0.052), 11, 28);
-      const name = (x.id === id ? x.name : called(id) || x.name).split(" (")[0], text = size >= 18 ? name.toUpperCase() : name;
+      const full = x.id === id ? x.name : called(id) || x.name;
+      // The bracket goes, unless it tells two halves of one realm apart.
+      const name = /\((West|East|North|South)\)$/.test(full) ? full : full.split(" (")[0], text = size >= 18 ? name.toUpperCase() : name;
       // A realm of many parts is named on the one nearest its middle.
       let anchors = [x];
       if (inner.length > 1) {
