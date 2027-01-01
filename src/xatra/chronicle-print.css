@@ -483,6 +483,7 @@
     #monumentsKey canvas, #key canvas[data-port] { position: static; width: 15px; height: 15px }
     #key canvas[data-port] { margin: 0 2px }
     #key .budding { width: 9px; height: 9px; margin: 0 5px; border-radius: 50%; background: none; border: 1.5px solid #4f8a7d }
+
     #monumentsKey { justify-content: flex-start }
     #key .setting {
       background: #f7ead3;
@@ -1174,3 +1175,4 @@
         animation: none;
       }
     }
+#key i.sans, :root.dark #key i.sans { width: 19px; height: auto; background: none; border: 0; font-style: normal; font-weight: 600; font-size: 11px; text-align: center; font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif }
