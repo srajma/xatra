@@ -2823,7 +2823,7 @@
         const signs = new Set(shrines.map((x) => ruined(x) ? "lost" : x.type));
         $("buddingKey").hidden = !towns.some(budding);
         const ports = towns.filter((x) => harbour(x) && !budding(x));
-        $("portKey").hidden = !ports.some((x) => x.port);
+        $("portKey").hidden = !ports.some((x) => x.port) && !(layers.Capitals && seats.some(harbour));
         $("monumentsKey").hidden = !signs.size;
         for (const el of $("monumentsKey").children) el.hidden = !signs.has(el.dataset.sign);
       }
@@ -2996,7 +2996,8 @@
               dot(e, scale < 34 ? 3.5 : 5.5, "transparent", "#ffe397");
               const [x, y] = point(pos(e));
               occupied.push([x, y, 10, scale < 34 ? 5 : 10]);
-            } else dot(e, zoom > 2 ? 3 : 2, themed("#602c1b", "#ffe69c"), themed("#fff9ec", "#2f2418"));
+            } else if (harbour(e)) anchor(c, e, themed("#fffbefd9", "#102a37d9"), themed("#602c1b", "#ffe69c"));
+            else dot(e, zoom > 2 ? 3 : 2, themed("#602c1b", "#ffe69c"), themed("#fff9ec", "#2f2418"));
           }
         for (const e of lettered)
           if (!area(e)) dot(e, world && scale < 9 ? 1.6 : 4, realmColor(e), "#fff5d6");
@@ -3264,7 +3265,7 @@
               (!traceId || head(e) === traceId) &&
               (scale >= 32 || (e.tier && scale >= TIERS.Cities[e.tier]) || areas.some((a) => a.id === e.id && area(a) > 40))
             )
-              label(e, e.name.split(" (")[0], 12, true);
+              label(e, e.label || e.name.split(" (")[0], 12, true);
         for (const e of towns)
           if (!first(e) && (e.tier || scale > 13 || year < recorded || (!world && e.confidence === "high"))) label(e, e.name, e.tier > 4 ? 12 : 11, true);
         for (const e of shrines) if (!first(e)) label(e, e.name, 11, true);
@@ -4307,7 +4308,7 @@
       }
       function inspect(x, overlap = []) {
         if (x.seat) return seatPanel(x);
-        if (!x.status) return read(x.ref);
+        if (!x.status) return read(x.town || x.ref);
         selected = x.id;
         draw();
         const related = figures.filter(f => f.id === x.id);

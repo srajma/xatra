@@ -632,7 +632,8 @@ function createPrintRenderer() {
           dot(e, scale < 34 ? 3.5 : 5.5, "transparent", P.accent);
           const [x, y] = point(pos(e));
           occupied.push([x, y, 10, scale < 34 ? 5 : 10]);
-        } else {
+        } else if (harbour(e)) anchor(c, e, P.ring, P.seat);
+        else {
           // The seat of a minor court is a plain point until enlarged.
           const land = areas.find((a) => a.id === e.id && area(a));
           const minor = scale < 34 && (!land || Math.sqrt(area(land)) * scale < (land.status === "control" ? 30 : 62));
@@ -906,7 +907,7 @@ function createPrintRenderer() {
           (!traceId || head(e) === traceId) &&
           (scale >= 32 || (e.tier && scale >= TIERS.Cities[e.tier]) || areas.some((a) => a.id === e.id && area(a) > 40))
         )
-          label(e, e.name.split(" (")[0], 12, true);
+          label(e, e.label || e.name.split(" (")[0], 12, true);
     for (const e of towns)
       if (!first(e) && (e.tier || scale > 13 || year < recorded || (!world && e.confidence === "high"))) label(e, e.name, e.tier > 4 ? 12 : 11, true);
     for (const e of shrines) if (!first(e)) label(e, e.name, 11, true);
