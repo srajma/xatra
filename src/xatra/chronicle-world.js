@@ -874,7 +874,7 @@ function createWorld() {
   function rank(matches, q) {
     const weigh = (entry) => {
       const [name, x] = entry;
-      const own = normalize(x.name), word = own === q || normalize(gloss(x)) === q ? 0 : own.startsWith(q) ? 1 : name.startsWith(q) || name.includes(" " + q) ? 2 : 4;
+      const own = normalize(x.name), word = own === q || normalize(gloss(x)) === q ? 0 : own.startsWith(q) || (" " + normalize(x.aka || "")).includes(" " + q) ? 1 : name.startsWith(q) || name.includes(" " + q) ? 2 : 4;
       const kind = x.shape != null ? (x.status === "people" ? 0.3 : 0) : x.year ? 0.5 - (x.rank || 0) * 0.06 : x.realm ? 0.6 - (x.rank || 0) * 0.06 : 0.7;
       return word + kind - Math.min(0.25, Math.sqrt(area(x)) * 0.006) - (x.period && active(x) ? 0.4 : 0);
     };
