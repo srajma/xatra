@@ -479,6 +479,11 @@
       background: repeating-linear-gradient(120deg, #fff8ea 0 2.5px, #dfa862 2.5px 4.5px);
       border-style: dashed;
     }
+    #monumentsKey { display: flex; gap: 8px; padding: 4px 0 1px 2px }
+    #monumentsKey canvas, #key canvas[data-port] { position: static; width: 15px; height: 15px }
+    #key canvas[data-port] { margin: 0 2px }
+    #key .budding { width: 9px; height: 9px; margin: 0 5px; border-radius: 50%; background: none; border: 1.5px solid #4f8a7d }
+    #monumentsKey { justify-content: flex-start }
     #key .setting {
       background: #f7ead3;
       border: 1px dotted #a08a6c;
@@ -518,8 +523,7 @@
       background: repeating-linear-gradient(#3b322a 0 2px, #d59b55 2px 3px);
     }
     #key .seat,
-    #key .find,
-    #key .port {
+    #key .find {
       width: 9px;
       height: 9px;
       margin: 0 5px;
@@ -536,24 +540,12 @@
       border: 1px solid #fffcf5;
       box-shadow: 0 0 0 0.6px #1d5a55;
     }
-    #key .port {
-      width: 8px;
-      height: 8px;
-      border-radius: 1px;
-      background: #c98a2d;
-      border: 1px solid #fffcf5;
-      box-shadow: 0 0 0 0.6px #6d4712;
-    }
     :root.dark #key .seat {
       background: transparent;
       border-color: var(--accent);
     }
     :root.dark #key .find {
       background: #55bdb0;
-      border-color: #17181a;
-    }
-    :root.dark #key .port {
-      background: #dda44c;
       border-color: #17181a;
     }
     #key .rflow,
