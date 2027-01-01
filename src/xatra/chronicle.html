@@ -2760,13 +2760,14 @@
           c.moveTo(x + 0.95 * r, y + 0.25 * r);
           c.quadraticCurveTo(x + 0.8 * r, y + r, x, y + r);
           c.quadraticCurveTo(x - 0.8 * r, y + r, x - 0.95 * r, y + 0.25 * r);
+          c.save();
           c.lineCap = c.lineJoin = "round";
           c.lineWidth = 1.3 + 0.55 * r;
           c.stroke();
           c.strokeStyle = ink;
           c.lineWidth = 0.3 * r;
           c.stroke();
-          c.lineCap = "butt";
+          c.restore();
           return;
         }
         if (kind === "cave") {
