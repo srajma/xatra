@@ -612,7 +612,7 @@ function createPrintRenderer() {
       shrines = outstanding(monuments),
       courts = world ? world.capitals() : seats,
       lettered = world ? world.outlined() : areas;
-    explain(towns, shrines);
+    explain(towns, shrines, courts);
     for (const e of [...shrines].reverse()) sign(c, e, P.ring);
     for (const e of towns) {
       if (materialMap && e.material) occupied.push([...point(pos(e)), 9, 9]);

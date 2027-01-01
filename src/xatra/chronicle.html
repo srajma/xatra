@@ -2820,11 +2820,10 @@
       };
       const outstanding = (list) => list.filter((e) => revealed(e) && inWindow(e));
       // The key explains only the marks that are out at this zoom.
-      function explain(towns, shrines) {
+      function explain(towns, shrines, courts) {
         const signs = new Set(shrines.map((x) => ruined(x) ? "lost" : x.type));
         $("buddingKey").hidden = !towns.some(budding);
-        const ports = towns.filter((x) => harbour(x) && !budding(x));
-        $("portKey").hidden = !ports.some((x) => x.port) && !(layers.Capitals && seats.some(harbour));
+        $("portKey").hidden = ![...towns, ...(layers.Capitals ? courts : [])].some((x) => x.port && harbour(x) && !budding(x) && inWindow(x));
         $("monumentsKey").hidden = !signs.size;
         for (const el of $("monumentsKey").children) el.hidden = !signs.has(el.dataset.sign);
       }
@@ -2978,7 +2977,7 @@
           shrines = outstanding(monuments),
           courts = world ? world.capitals() : seats,
           lettered = world ? world.outlined() : areas;
-        explain(towns, shrines);
+        explain(towns, shrines, courts);
         for (const e of [...shrines].reverse()) sign(c, e, themed("#fffbefd9", "#102a37d9"));
         for (const e of towns) {
           if (materialMap && e.material) occupied.push([...point(pos(e)), 9, 9]);
