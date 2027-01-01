@@ -589,9 +589,7 @@ function createPrintRenderer() {
         for (const [dx, dy] of [[-1,1],[-1,-1],[-.5,-1],[-.5,-.4],[0,-.4],[0,-1],[.5,-1],[.5,-.4],[1,-.4],[1,1]])
           c.lineTo(x + size * dx, y + size * dy);
         c.closePath();
-      } else if (e.symbol === "Literary port")
-        c.rect(x - size, y - size, size * 2, size * 2);
-      else if (e.symbol === "Archaeological site") {
+      } else if (e.symbol === "Archaeological site") {
         c.moveTo(x, y - size);
         c.lineTo(x + size, y);
         c.lineTo(x, y + size);
@@ -614,7 +612,7 @@ function createPrintRenderer() {
       shrines = outstanding(monuments),
       courts = world ? world.capitals() : seats,
       lettered = world ? world.outlined() : areas;
-    explain(towns, shrines);
+    explain(towns, shrines, courts);
     for (const e of [...shrines].reverse()) sign(c, e, P.ring);
     for (const e of towns) {
       if (materialMap && e.material) occupied.push([...point(pos(e)), 9, 9]);
@@ -622,9 +620,10 @@ function createPrintRenderer() {
         c.globalAlpha = 0.62;
         dot(e, scale > 36 ? 3 : 2.3, P.ring, P.town);
         c.globalAlpha = 1;
-      } else if (e.tier && !e.symbol) dot(e, (scale > 36 ? 3 : 2.3) + (e.tier > 3 ? 0.5 : 0), P.town, P.ring);
+      } else if (harbour(e)) anchor(c, e, P.ring, e.port ? P.town : P.port);
+      else if (e.tier && !e.symbol) dot(e, (scale > 36 ? 3 : 2.3) + (e.tier > 3 ? 0.5 : 0), P.town, P.ring);
       else dot(e, e.symbol === "Fort" ? (scale > 55 ? 6 : 3) : e.symbol && e.symbol !== "Urban continuity" ? 4.2 : scale > 36 ? 2.7 : 2.1,
-        e.symbol === "Fort" ? P.fort : e.symbol === "Literary port" ? P.port
+        e.symbol === "Fort" ? P.fort
           : e.symbol === "Archaeological site" || e.material ? P.site : P.town, P.ring);
     }
     if (layers.Capitals)
@@ -633,7 +632,8 @@ function createPrintRenderer() {
           dot(e, scale < 34 ? 3.5 : 5.5, "transparent", P.accent);
           const [x, y] = point(pos(e));
           occupied.push([x, y, 10, scale < 34 ? 5 : 10]);
-        } else {
+        } else if (harbour(e)) anchor(c, e, P.ring, P.ink);
+        else {
           // The seat of a minor court is a plain point until enlarged.
           const land = areas.find((a) => a.id === e.id && area(a));
           const minor = scale < 34 && (!land || Math.sqrt(area(land)) * scale < (land.status === "control" ? 30 : 62));
@@ -907,7 +907,7 @@ function createPrintRenderer() {
           (!traceId || head(e) === traceId) &&
           (scale >= 32 || (e.tier && scale >= TIERS.Cities[e.tier]) || areas.some((a) => a.id === e.id && area(a) > 40))
         )
-          label(e, e.name.split(" (")[0], 12, true);
+          label(e, e.label || e.name.split(" (")[0], 12, true);
     for (const e of towns)
       if (!first(e) && (e.tier || scale > 13 || year < recorded || (!world && e.confidence === "high"))) label(e, e.name, e.tier > 4 ? 12 : 11, true);
     for (const e of shrines) if (!first(e)) label(e, e.name, 11, true);
