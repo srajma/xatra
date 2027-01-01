@@ -571,6 +571,12 @@
     }
     #key .rseas { border-top-style: dashed; border-top-color: #5098b8; }
     #key .rdry { border-top-style: dotted; border-top-color: #7ba5b8; }
+    #key .rwet {
+      height: 2px;
+      border: 0;
+      border-radius: 0;
+      background: repeating-linear-gradient(90deg, #5098b8 0 3px, transparent 3px 7px);
+    }
     #key .rsink {
       width: 10px;
       height: 10px;
@@ -582,6 +588,7 @@
     :root.dark #key .rflow { border-top-color: #6cb1d2; }
     :root.dark #key .rseas { border-top-color: #64a1c2; }
     :root.dark #key .rdry { border-top-color: #5b8196; }
+    :root.dark #key .rwet { background: repeating-linear-gradient(90deg, #64a1c2 0 3px, transparent 3px 7px); }
     :root.dark #key .rsink {
       background: radial-gradient(#f4976c 0 2.1px, transparent 2.5px);
       border-color: #f4976c;

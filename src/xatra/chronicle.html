@@ -494,6 +494,12 @@
     }
     #key span.rseas { border-top-style: dashed; border-top-color: #2e8bb8; }
     #key span.rdry { border-top-style: dotted; border-top-color: #6386a1; }
+    #key span.rwet {
+      height: 2px;
+      vertical-align: middle;
+      border: 0;
+      background: repeating-linear-gradient(90deg, #2e8bb8 0 3px, transparent 3px 7px);
+    }
     #key span.rsink {
       width: 9px;
       height: 9px;
@@ -509,6 +515,7 @@
     .dark #key span.rflow { border-top-color: #6ebee4; }
     .dark #key span.rseas { border-top-color: #5faed4; }
     .dark #key span.rdry { border-top-color: #86b6ca; }
+    .dark #key span.rwet { background: repeating-linear-gradient(90deg, #5faed4 0 3px, transparent 3px 7px); }
     .dark #key span.rsink {
       background: radial-gradient(#f4976c 0 2px, transparent 2.4px);
       border-color: #f4976c;
@@ -1302,7 +1309,7 @@
     <div id="sitesKey" hidden>Excavation　<big style="color:var(--site, #146061)">◆</big><div class="ports">Literary port　<big style="color:var(--sample, #be5824)">■</big></div></div>
     <div id="buddingKey" hidden title="A settlement known from digs, before texts name it as a city">Before the city　<big style="color:var(--site, #146061)">○</big></div>
     <div id="monumentsKey" hidden></div>
-    <div id="riversKey" hidden>Flowing <span class="rflow"></span><br>Seasonal <span class="rseas"></span><br>Dry bed <span class="rdry"></span><br>Vanishing point <span class="rsink"></span></div>
+    <div id="riversKey" hidden>Flowing <span class="rflow"></span><br>Seasonal <span class="rseas"></span><br>Good rains only <span class="rwet"></span><br>Dry bed <span class="rdry"></span><br>Vanishing point <span class="rsink"></span></div>
   </button>
   <template id="print-key">
     <div id="politicalKey"><div class="states"><p><i></i>Control</p><p id="courtsKey"><i class="vassal"></i>Vassal</p
@@ -1321,7 +1328,7 @@
     <div id="sitesKey" hidden><p><i class="find"></i>Excavation</p><p class="ports"><i class="port"></i>Literary port</p></div>
     <p id="buddingKey" hidden title="A settlement known from digs, before texts name it as a city"><i class="budding"></i>Before the city</p>
     <div id="monumentsKey" hidden></div>
-    <div id="riversKey" hidden><p><i class="rflow"></i>Flowing</p><p><i class="rseas"></i>Seasonal</p><p><i class="rdry"></i>Dry bed</p><p><i class="rsink"></i>Vanishing point</p></div>
+    <div id="riversKey" hidden><p><i class="rflow"></i>Flowing</p><p><i class="rseas"></i>Seasonal</p><p><i class="rwet"></i>Good rains only</p><p><i class="rdry"></i>Dry bed</p><p><i class="rsink"></i>Vanishing point</p></div>
   </template>
   <footer>
     <div class="inline" id="controls">
@@ -1930,15 +1937,70 @@
       }
       const geoPath = (x) => (x.p2d ??= new Path2D(warp(x.path)));
       const geoPathOf = (obj, k) => (obj["_p2d_" + k] ??= new Path2D(warp(obj[k])));
-      const riverPhase = (x) =>
-        x.phases?.find((p) => p.period[0] <= year && year < p.period[1]) || null;
+      // A river whose water comes and goes has reaches: a line, the distance of its points, and dated
+      // keyframes of how far down each kind of flow comes, [year, all year, each monsoon, after good rains,
+      // in great floods, dry bed]. Between keyframes every end moves evenly, so the course changes year by year.
+      const FLOWS = ["flow", "seasonal", "wet", "wet", "dry"];
+      const RIVER_STEP = 3; // km: no finer change is worth a new picture
+      function riverEnds(r, y) {
+        const k = r.keys,
+          i = k.findIndex((q) => q[0] >= y),
+          b = k[i < 0 ? k.length - 1 : i],
+          a = k[i - 1] || b,
+          f = b[0] === a[0] ? 0 : (y - a[0]) / (b[0] - a[0]),
+          top = r.km[0],
+          tail = r.km.at(-1);
+        return b.slice(1).map((v, j) => {
+          const d = a[j + 1] + (v - a[j + 1]) * f;
+          return d >= tail ? tail : d <= top ? top : Math.min(tail, top + Math.round((d - top) / RIVER_STEP) * RIVER_STEP);
+        });
+      }
+      // The point `d` km down a reach, and the part of it between two distances as a path.
+      function riverAt(r, d) {
+        let i = r.km.findIndex((v) => v >= d);
+        if (i < 1) i = i < 0 ? r.km.length - 1 : 1;
+        const f = clamp((d - r.km[i - 1]) / (r.km[i] - r.km[i - 1] || 1), 0, 1),
+          [x, y] = r.line[i - 1],
+          [u, v] = r.line[i];
+        return [Math.round(x + (u - x) * f), Math.round(y + (v - y) * f)];
+      }
+      const riverPart = (r, a, b) =>
+        "M" + [riverAt(r, a), ...r.line.filter((_, i) => r.km[i] > a && r.km[i] < b), riverAt(r, b)].join(" ");
+      function riverPhase(x) {
+        if (!x.reaches) return null;
+        if (x.seenYear === year) return x.now;
+        x.seenYear = year;
+        const said = x.phases.find((p) => p.period[0] <= year && year < p.period[1]) || x.phases.at(-1),
+          ends = x.reaches.map((r) => riverEnds(r, year)),
+          lost = x.sinks?.findLast(([y]) => y <= year)?.[1],
+          key = said.period[0] + "/" + lost + "/" + ends.join("/");
+        if (x.now?.key === key) return x.now;
+        const now = { ...said, key };
+        x.reaches.forEach((r, i) => {
+          let from = r.km[0];
+          ends[i].forEach((to, j) => {
+            if (to <= from) return;
+            now[FLOWS[j]] = (now[FLOWS[j]] || "") + riverPart(r, from, to);
+            now.state ??= FLOWS[j];
+            from = to;
+          });
+          // The river is lost where the water of good years ends.
+          const sink = ends[i][2];
+          if (r.sink && lost && sink > r.km[0] && sink < r.km.at(-1)) {
+            const [lon, lat] = riverAt(r, sink);
+            now.terminus = [-lat / 1000, lon / 1000];
+            now.terminusLabel = lost;
+          }
+        });
+        return (x.now = now);
+      }
       const isHotRiver = (x) =>
         hover === x || geoFocus === x || !!(geoFocus?.phases && x.phases && geoFocus.name === x.name);
       const rivers = () => (layers.Rivers ? D.rivers || [] : []);
       const ranges = () => (layers.Mountains ? D.ranges || [] : []);
       const geoPhaseKey = () =>
         rivers()
-          .map((x) => (x.phases ? x.phases.indexOf(riverPhase(x)) : ""))
+          .map((x) => riverPhase(x)?.key)
           .join(",");
       const riverRank = () => (scale >= 44 ? 3 : scale >= 19 ? 2 : 1);
       const rangeRank = () => (scale >= 40 ? 3 : scale >= 17 ? 2 : 1);
@@ -2021,6 +2083,7 @@
                 seasW = w * 0.9;
               const segs = [
                 [ph.dry, [1.1 / s, Math.max(4.5, dryW * 2.1) / s], dryW, geoInk.formerHalo, geoInk.riverOld, "dry"],
+                [ph.wet, [Math.max(2.2, seasW * 0.9) / s, Math.max(5, seasW * 2.2) / s], seasW * 0.85, geoInk.riverHalo, hot ? geoInk.riverHot : geoInk.riverSeasonal, "wet"],
                 [ph.seasonal, [Math.max(6, seasW * 2.2) / s, Math.max(5.5, seasW * 2.0) / s], seasW, geoInk.riverHalo, hot ? geoInk.riverHot : geoInk.riverSeasonal, "seasonal"],
                 [ph.flow, [], w, geoInk.riverHalo, hot ? geoInk.riverHot : geoInk.river, "flow"],
               ];
@@ -2180,6 +2243,7 @@
         for (const x of rivers()) {
           if (!onScreen(x.box)) continue;
           const ph = riverPhase(x);
+          if (ph && !ph.state) continue;
           const hot = isHotRiver(x);
           // Draw the desert vanishing point (e.g. Vinaśana) when a phased river has one this year.
           if (ph?.terminus) {
@@ -2260,6 +2324,7 @@
           if (ph) {
             return (
               (ph.flow && ctx.isPointInStroke(geoPathOf(ph, "flow"), px, py)) ||
+              (ph.wet && ctx.isPointInStroke(geoPathOf(ph, "wet"), px, py)) ||
               (ph.seasonal && ctx.isPointInStroke(geoPathOf(ph, "seasonal"), px, py)) ||
               (ph.dry && ctx.isPointInStroke(geoPathOf(ph, "dry"), px, py))
             );
@@ -3346,7 +3411,6 @@
           ...(D.cities || []),
           ...(D.monuments || []),
           ...(D.routes || []),
-          ...(D.rivers || []).flatMap((r) => r.phases || []),
         ].flatMap((x) => [...(x.seen || x.period), ...(x.full ? [x.full] : []), ...(x.lost ? [x.period[1]] : [])]),
       );
       for (const e of D.events) {
@@ -3354,7 +3418,9 @@
         changes.add(e.year === -1 ? 1 : e.year < recorded ? undial(dial(e.year) + 7) : e.year + 1);
       }
       // Fast playback can cross several years between paints.
+      const riverCourses = (y) => rivers().map((x) => x.reaches?.map((r) => riverEnds(r, y)).join("/")).join("/");
       function crossesChange(from, to) {
+        if (riverCourses(from) !== riverCourses(to)) return true;
         for (let t = from + 1; t <= to; t++) if (changes.has(t)) return true;
         return false;
       }
