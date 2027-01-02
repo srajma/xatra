@@ -1529,6 +1529,7 @@
         return out;
       }
       const drawn = (shape) => (D.world ? (shape.warped ??= warp(shape[2])) : shape[2]);
+      let corridorCanvas;
       let view = views[0],
         routes = [],
         cities = [],
@@ -2401,13 +2402,32 @@
             // A power's road across country it did not rule: a narrow translucent band in its colour.
             const line = new Path2D("M" + pts.map(p => p.join(",")).join(" L"));
             tracks.push([line, e]);
+            // Drawn apart so that its edges stay opaque and its colour reads over any fill.
+            const band = (corridorCanvas ??= document.createElement("canvas"));
+            if (band.width !== c.canvas.width || band.height !== c.canvas.height) {
+              band.width = c.canvas.width;
+              band.height = c.canvas.height;
+            }
+            const b = band.getContext("2d");
+            b.setTransform(1, 0, 0, 1, 0, 0);
+            b.globalCompositeOperation = "source-over";
+            b.globalAlpha = 1;
+            b.clearRect(0, 0, band.width, band.height);
+            b.setTransform(c.getTransform());
+            b.lineCap = "round";
+            b.lineJoin = "round";
+            const width = clamp(scale * 0.13, 3.5, 14) * slim;
+            b.lineWidth = width;
+            b.strokeStyle = routeInk(e);
+            b.stroke(line);
+            b.globalCompositeOperation = "destination-out";
+            b.globalAlpha = hover === e ? 0.2 : 0.4;
+            b.lineWidth = Math.max(width - 3.2, 1);
+            b.stroke(line);
             c.save();
-            c.lineCap = "round";
-            c.lineJoin = "round";
-            c.globalAlpha = hover === e ? 0.75 : 0.5;
-            c.lineWidth = clamp(scale * 0.13, 3.5, 14) * slim;
-            c.strokeStyle = routeInk(e);
-            c.stroke(line);
+            c.setTransform(1, 0, 0, 1, 0, 0);
+            c.globalAlpha = 0.9;
+            c.drawImage(band, 0, 0);
             c.restore();
             continue;
           }
