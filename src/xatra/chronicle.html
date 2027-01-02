@@ -476,7 +476,8 @@
     #key span.sans { width: auto; height: auto; background: none; border: 0; font-weight: 600; color: var(--site, #146061) }
     .sans { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif }
     #tip small.sans { display: block }
-    #modernKey.open::after { content: attr(title); display: block; max-width: 170px; margin-top: 3px; white-space: normal; font-size: 11px; line-height: 1.3; opacity: 0.8 }
+    #key span.corridor { height: 5px; border: 0; border-radius: 3px; opacity: 0.6 }
+    #modernKey.open::after, #corridorKey.open::after { content: attr(title); display: block; max-width: 170px; margin-top: 3px; white-space: normal; font-size: 11px; line-height: 1.3; opacity: 0.8 }
     #key [data-way="foragers"] span { opacity: 0.22 }
     #key [data-way="archaic"] span { opacity: 0.35; background: #9a948abd }
     #key span.dash {
@@ -1311,6 +1312,7 @@
       <div id="findKey">Excavation　<big style="color:var(--site, #146061)">◆</big></div>@@WORLD_KEY@@
     </div>
     <div id="reachKey" hidden>Wider ascendancy <span style="border:1px dashed var(--sample, #b27933)"></span></div>
+    <div id="corridorKey" hidden title="A power's road through country it did not rule">Road corridor <span class="corridor"></span></div>
     <div id="revenueKey" hidden>Revenue rights <span style="background:repeating-linear-gradient(transparent 0 2px,var(--sample, #995a17) 2px 3px)"></span></div>
     <div id="sitesKey" hidden>Excavation　<big style="color:var(--site, #146061)">◆</big><div class="ports">Literary port　<canvas data-port="literary"></canvas></div></div>
     <div id="portKey" hidden>Port　<canvas data-port="city"></canvas></div>
@@ -1332,6 +1334,7 @@
       <p id="findKey"><i class="find"></i>Excavation</p>@@WORLD_KEY_PRINT@@
     </div>
     <p id="reachKey" hidden><i class="reach"></i>Wider ascendancy</p>
+    <p id="corridorKey" hidden title="A power's road through country it did not rule"><i class="corridor"></i>Road corridor</p>
     <p id="revenueKey" hidden><i class="revenue"></i>Revenue rights</p>
     <div id="sitesKey" hidden><p><i class="find"></i>Excavation</p><p class="ports"><canvas data-port="literary"></canvas>Literary port</p></div>
     <p id="portKey" hidden><canvas data-port="city"></canvas>Port</p>
@@ -1552,6 +1555,7 @@
         Trade: true,
         Transmission: true,
         Migration: true,
+        ...(D.routes?.some(x => x.kind === "Corridors") ? { Corridors: true } : {}),
         ...(D.world ? { Peoples: true } : {}),
         "Historical regions": true,
         "Outer centres": true,
@@ -2393,6 +2397,20 @@
         const slim = world ? clamp(scale / 15, 0.5, 1) : 1;
         for (const [e, points] of (world ? world.paths() : routes).flatMap(e => (e.legs || [e.points]).map(leg => [e, leg]))) {
           const pts = points.map(point);
+          if (e.kind === "Corridors") {
+            // A power's road across country it did not rule: a narrow translucent band in its colour.
+            const line = new Path2D("M" + pts.map(p => p.join(",")).join(" L"));
+            tracks.push([line, e]);
+            c.save();
+            c.lineCap = "round";
+            c.lineJoin = "round";
+            c.globalAlpha = hover === e ? 0.75 : 0.5;
+            c.lineWidth = clamp(scale * 0.13, 3.5, 14) * slim;
+            c.strokeStyle = routeInk(e);
+            c.stroke(line);
+            c.restore();
+            continue;
+          }
           const ink = routeInk(e),
             bold = e.kind === "Campaigns",
             uncertain = e.confidence === "low";
@@ -3973,7 +3991,8 @@
           .filter((x) => layers[x.kind] && active(x) && visible(x))
           .sort(
             (a, b) =>
-              Number(a.kind === "Campaigns") - Number(b.kind === "Campaigns"),
+              Number(a.kind === "Campaigns") - Number(b.kind === "Campaigns") ||
+              Number(b.kind === "Corridors") - Number(a.kind === "Corridors"),
           );
         figures = early ? D.figures.filter((x) => x.year >= D.start && Math.abs(x.year - year) <= 15)
           .sort((a, b) =>
@@ -4040,6 +4059,9 @@
         }
         $("reachKey").hidden = !areas.some((x) => !x.members && x.status === "ascendancy");
         $("revenueKey").hidden = !areas.some((x) => x.status === "revenue");
+        const corridor = routes.find((x) => x.kind === "Corridors");
+        $("corridorKey").hidden = !corridor;
+        if (corridor) $("corridorKey").querySelector(".corridor").style.background = routeInk(corridor);
         $("settingKey").hidden = !areas.some(x => x.setting && !x.culture && !x.reach && x.status === "region");
         $("seatKey").hidden = !layers.Capitals || !seats.some(x => x.model);
         $("cultureKey").hidden = !areas.some(x => x.culture);
@@ -5068,12 +5090,13 @@
         };
       }
       const layerTips = {
+        Corridors: "A power's road through country it did not rule, between its own lands.",
         Cities: "Each shows while it was lived in. Zoom in for more.",
         Monuments: "Caves, stūpas, temples and universities outside the listed cities, while they were in use. Zoom in for more.",
       };
       // A tap on the key's "Modern name" or "Monuments" row says what it means (phones have no hover), without opening the layers.
       $("key").addEventListener("click", (e) => {
-        const row = e.target.closest && e.target.closest("#modernKey, #monumentsKey");
+        const row = e.target.closest && e.target.closest("#modernKey, #monumentsKey, #corridorKey");
         if (!row) return;
         e.stopImmediatePropagation();
         row.classList.toggle("open");

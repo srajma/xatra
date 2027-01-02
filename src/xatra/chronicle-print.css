@@ -500,6 +500,12 @@
     #key .revenue {
       background: repeating-linear-gradient(#fdf1dc 0 2px, #d79a52 2px 3px);
     }
+    #key .corridor {
+      height: 5px;
+      border: 0;
+      border-radius: 3px;
+      opacity: 0.6;
+    }
     :root.dark #key i {
       background: #8a6134;
       border-color: #dfa761;
